@@ -5,7 +5,7 @@ deployed by `.github/workflows/deploy.yml` through the GitHub OIDC role.
 
 | Piece | What it does | Cost |
 | --- | --- | --- |
-| DynamoDB table `mnl-website` | The data model in [data-model.md](data-model.md), on-demand billing, point-in-time recovery on | Storage is far under the 25 GB free tier. Requests are pennies: a game night with 30 phones polling every 3 seconds is about 100k reads, roughly $0.03. Point-in-time recovery adds a few cents a month. |
+| DynamoDB table `mnl-website-data` | The data model in [data-model.md](data-model.md), on-demand billing, point-in-time recovery on | Storage is far under the 25 GB free tier. Requests are pennies: a game night with 30 phones polling every 3 seconds is about 100k reads, roughly $0.03. Point-in-time recovery adds a few cents a month. |
 | Lambda `mnl-website-api` behind a Function URL | The whole API (`src/api`), including the stats engine | Free tier is 1M requests and 400,000 GB-seconds a month, forever. A Function URL itself costs nothing. CloudWatch logs are free under 5 GB. |
 | Cognito user pool (Essentials) with a hosted sign-in page | Sign in with Google or an emailed code. No passwords stored by us. | Free for the first 10,000 monthly active users. The default email sender is free but capped at 50 emails a day. |
 | S3 state bucket | OpenTofu state (already exists) | Cents |

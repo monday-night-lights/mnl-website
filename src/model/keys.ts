@@ -1,0 +1,89 @@
+/**
+ * Single-table DynamoDB layout.
+ *
+ * Every page on the site is one Query on one partition:
+ *
+ *   PK               SK                                        Item
+ *   ---------------  ----------------------------------------  ------------------
+ *   LEAGUE           TEAM#<teamId>                             Team
+ *   LEAGUE           PLAYER#<playerId>                         Player (directory)
+ *   LEAGUE           SEASON#<seasonId>                         Season (list)
+ *   SEASON#<id>      META                                      Season
+ *   SEASON#<id>      TEAM#<teamId>                             SeasonTeam
+ *   SEASON#<id>      STINT#<playerId>#<startDate>#<teamId>     RosterStint
+ *   SEASON#<id>      GAME#<date>#<gameId>                      Game (schedule copy)
+ *   SEASON#<id>      TOTAL#<playerId>#<teamId>#<R|S>           SeasonTotal (old seasons)
+ *   GAME#<id>        META                                      Game
+ *   GAME#<id>        LINEUP#<teamId>#<playerId>                Lineup
+ *   GAME#<id>        EVENT#<eventId>                           PlayEvent
+ *   GAME#<id>        LINE#<teamId>#<playerId>                  StatLine
+ *   PLAYER#<id>      META                                      Player
+ *   PLAYER#<id>      LINE#<date>#<gameId>#<teamId>             StatLine (copy)
+ *   PLAYER#<id>      TOTAL#<seasonId>#<teamId>#<R|S>           SeasonTotal (copy)
+ *
+ * Event ids sort by time (e.g. ULIDs), so live polling is
+ * Query(PK = GAME#id, SK > EVENT#<last seen eventId>).
+ *
+ * Standings and leaderboards are computed from the season's games and
+ * StatLines by the engine rather than stored, so they can never drift.
+ * A season is under 1,000 StatLines, well inside one Query page set.
+ */
+
+export const LEAGUE_PK = 'LEAGUE';
+
+const subFlag = (isSub: boolean) => (isSub ? 'S' : 'R');
+
+export const keys = {
+  team: (teamId: string) => ({ PK: LEAGUE_PK, SK: `TEAM#${teamId}` }),
+  playerDirectory: (playerId: string) => ({ PK: LEAGUE_PK, SK: `PLAYER#${playerId}` }),
+  seasonList: (seasonId: string) => ({ PK: LEAGUE_PK, SK: `SEASON#${seasonId}` }),
+
+  season: (seasonId: string) => ({ PK: `SEASON#${seasonId}`, SK: 'META' }),
+  seasonTeam: (seasonId: string, teamId: string) => ({ PK: `SEASON#${seasonId}`, SK: `TEAM#${teamId}` }),
+  stint: (seasonId: string, playerId: string, startDate: string, teamId: string) => ({
+    PK: `SEASON#${seasonId}`,
+    SK: `STINT#${playerId}#${startDate}#${teamId}`,
+  }),
+  seasonGame: (seasonId: string, date: string, gameId: string) => ({
+    PK: `SEASON#${seasonId}`,
+    SK: `GAME#${date}#${gameId}`,
+  }),
+  seasonTotal: (seasonId: string, playerId: string, teamId: string, isSub: boolean) => ({
+    PK: `SEASON#${seasonId}`,
+    SK: `TOTAL#${playerId}#${teamId}#${subFlag(isSub)}`,
+  }),
+
+  game: (gameId: string) => ({ PK: `GAME#${gameId}`, SK: 'META' }),
+  lineup: (gameId: string, teamId: string, playerId: string) => ({
+    PK: `GAME#${gameId}`,
+    SK: `LINEUP#${teamId}#${playerId}`,
+  }),
+  playEvent: (gameId: string, eventId: string) => ({ PK: `GAME#${gameId}`, SK: `EVENT#${eventId}` }),
+  gameStatLine: (gameId: string, teamId: string, playerId: string) => ({
+    PK: `GAME#${gameId}`,
+    SK: `LINE#${teamId}#${playerId}`,
+  }),
+
+  player: (playerId: string) => ({ PK: `PLAYER#${playerId}`, SK: 'META' }),
+  playerStatLine: (playerId: string, date: string, gameId: string, teamId: string) => ({
+    PK: `PLAYER#${playerId}`,
+    SK: `LINE#${date}#${gameId}#${teamId}`,
+  }),
+  playerSeasonTotal: (playerId: string, seasonId: string, teamId: string, isSub: boolean) => ({
+    PK: `PLAYER#${playerId}`,
+    SK: `TOTAL#${seasonId}#${teamId}#${subFlag(isSub)}`,
+  }),
+} as const;
+
+/** SK prefixes for begins_with queries. */
+export const prefixes = {
+  teams: 'TEAM#',
+  players: 'PLAYER#',
+  seasons: 'SEASON#',
+  stints: 'STINT#',
+  games: 'GAME#',
+  totals: 'TOTAL#',
+  lineups: 'LINEUP#',
+  events: 'EVENT#',
+  lines: 'LINE#',
+} as const;

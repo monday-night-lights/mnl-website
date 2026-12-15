@@ -58,6 +58,9 @@ export function scheduleRows(games: ScheduleGame[]): ScheduleRow[] {
 
 const RESULT_TEXT = { REG: 'Regulation', OT: 'Overtime', SO: 'Shootout', FORFEIT: 'Forfeit' } as const;
 
+/** Entries typed in as jokes, not real players. */
+const IGNORED_PLAYERS = new Set(["cipps' ghost"]);
+
 export function normalizeLog(
   style: LogStyle,
   csvRows: Record<string, string>[],
@@ -84,6 +87,10 @@ export function normalizeLog(
     if (!r.Player?.trim()) continue;
     if (/^(\?|empty\b.*)$/i.test(r.Player.trim())) {
       issues.push({ kind: 'placeholder-player', detail: `${(r.Date ?? '').slice(0, 10)}: "${r.Player.trim()}"` });
+      continue;
+    }
+    if (IGNORED_PLAYERS.has(r.Player.trim().toLowerCase())) {
+      issues.push({ kind: 'placeholder-player', detail: `${date}: "${r.Player.trim()}" (joke entry, dropped)` });
       continue;
     }
     if (!validDates.has(date)) {

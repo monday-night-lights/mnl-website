@@ -182,6 +182,18 @@ describe('name answers', () => {
     expect(aliasesToCsv(out).split('\n')[0]).toBe('Spelling,Player');
     void loadAliases;
   });
+  it('joins chains of SAME answers under the most-used spelling', async () => {
+    const { applyNameAnswers } = await import('../src/import/history/aliases.js');
+    const out = applyNameAnswers({}, {
+      maybe: [
+        { 'Name A': 'Pete', 'Name B': 'Pistol Pete', 'Seasons (A / B)': '5 / 4', 'YOUR ANSWER (SAME / DIFFERENT)': 'SAME' },
+        { 'Name A': 'Pistol', 'Name B': 'Pistol Pete', 'Seasons (A / B)': '8 / 4', 'YOUR ANSWER (SAME / DIFFERENT)': 'SAME' },
+      ],
+      merged: [],
+      players: [],
+    });
+    expect(out).toEqual({ Pete: 'Pistol', 'Pistol Pete': 'Pistol' });
+  });
   it('follows chained aliases', () => {
     const h = importHistory({ dataDir, only: ['2019-fall'], aliases: { Pistol: 'Pistol Pete', 'Pistol Pete': 'Pete N' } });
     expect(h.players.some((p) => p.id === 'pete-n')).toBe(true);

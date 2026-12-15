@@ -36,18 +36,51 @@ export function applyNameAnswers(current: AliasMap, a: NameAnswers): AliasMap {
     if ((r['YOUR ANSWER (OK / DIFFERENT)'] ?? '').trim().toUpperCase() !== 'DIFFERENT') continue;
     for (const raw of (r['Spellings merged'] ?? '').split(',').map((x) => x.trim()).filter(Boolean)) delete out[raw];
   }
+  // seasons each name has, so the most-used spelling wins when groups join
+  const weight = new Map<string, number>();
+  const root = (name: string): string => {
+    let n = name;
+    for (let i = 0; i < 20 && out[n] && out[n] !== n; i++) n = out[n]!;
+    return n;
+  };
+  for (const r of a.maybe) {
+    const [na, nb] = [(r['Name A'] ?? '').trim(), (r['Name B'] ?? '').trim()];
+    const [ca = 0, cb = 0] = (r['Seasons (A / B)'] ?? '').split('/').map((x) => Number(x.trim()));
+    if (na) weight.set(na, Math.max(weight.get(na) ?? 0, ca));
+    if (nb) weight.set(nb, Math.max(weight.get(nb) ?? 0, cb));
+  }
+  // join SAME pairs into groups, then keep the most-used spelling of each group
+  const parent = new Map<string, string>();
+  const find = (x: string): string => {
+    let n = x;
+    while (parent.has(n) && parent.get(n) !== n) n = parent.get(n)!;
+    return n;
+  };
   for (const r of a.maybe) {
     if ((r['YOUR ANSWER (SAME / DIFFERENT)'] ?? '').trim().toUpperCase() !== 'SAME') continue;
     const [na, nb] = [(r['Name A'] ?? '').trim(), (r['Name B'] ?? '').trim()];
-    const [ca = 0, cb = 0] = (r['Seasons (A / B)'] ?? '').split('/').map((x) => Number(x.trim()));
     if (!na || !nb) continue;
-    if (ca >= cb) out[nb] = na;
-    else out[na] = nb;
+    const ra = find(root(na));
+    const rb = find(root(nb));
+    if (ra !== rb) parent.set(ra, rb);
+    if (!parent.has(rb)) parent.set(rb, rb);
+  }
+  const groups = new Map<string, string[]>();
+  for (const name of parent.keys()) groups.set(find(name), [...(groups.get(find(name)) ?? []), name]);
+  for (const members of groups.values()) {
+    const best = members.reduce((x, y) => ((weight.get(y) ?? 0) > (weight.get(x) ?? 0) ? y : x));
+    for (const m of members) if (m !== best) out[m] = best;
   }
   for (const r of a.players) {
     const from = (r['Name on the new site'] ?? '').trim();
     const to = (r['CORRECT NAME (if wrong)'] ?? '').trim();
     if (from && to && from !== to) out[from] = to;
+  }
+  // point every spelling straight at its final name
+  for (const k of Object.keys(out)) {
+    const r = root(k);
+    if (r === k) delete out[k];
+    else out[k] = r;
   }
   return out;
 }

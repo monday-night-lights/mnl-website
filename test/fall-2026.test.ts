@@ -220,13 +220,13 @@ describe('Fall 2026 data-entry audit', () => {
     expect(summary).toMatchSnapshot();
   });
 
-  it('flags the known problems', () => {
+  it('finds no scoring or lineup errors once the sheet is corrected', () => {
     const kinds = (k: string) => issues.filter((i) => i.kind === k);
     expect(kinds('decision-count')).toHaveLength(0);
     expect(kinds('schedule-score-mismatch')).toHaveLength(0);
     expect(kinds('goalie-ga-mismatch')).toHaveLength(0);
-    expect(kinds('duplicate-player-in-game').map((i) => `${i.date} ${i.team} ${i.player}`)).toEqual([
-      '8/31 Nordiques Brandt',
-    ]);
+    expect(kinds('duplicate-player-in-game')).toHaveLength(0);
+    expect(kinds('stats-without-gp')).toHaveLength(0);
+    expect(kinds('round-column-shifted')).toHaveLength(0);
   });
 });

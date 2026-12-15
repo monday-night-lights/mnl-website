@@ -27,3 +27,13 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm run build:lambda
+      # Checks the infrastructure files are valid without touching AWS.
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: 1.10.x
+      - name: Validate infrastructure
+        working-directory: infra
+        run: |
+          tofu init -backend=false -input=false
+          tofu validate

@@ -1,0 +1,103 @@
+# The whole API is one function. `npm run build:lambda` writes dist/lambda/index.mjs first.
+data "archive_file" "api" {
+  type        = "zip"
+  source_dir  = "${path.module}/../dist/lambda"
+  output_path = "${path.module}/../dist/api.zip"
+}
+
+resource "aws_iam_role" "api" {
+  name                 = "${local.name}-api"
+  permissions_boundary = "arn:aws:iam::${local.acct}:policy/mnl-website-permissions-boundary"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "api" {
+  name = "api"
+  role = aws_iam_role.api.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query", "dynamodb:BatchWriteItem"]
+        Resource = aws_dynamodb_table.main.arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "${aws_cloudwatch_log_group.api.arn}:*"
+      },
+    ]
+  })
+}
+
+resource "aws_cloudwatch_log_group" "api" {
+  name              = "/aws/lambda/${local.name}-api"
+  retention_in_days = 30
+}
+
+resource "aws_lambda_function" "api" {
+  function_name    = "${local.name}-api"
+  role             = aws_iam_role.api.arn
+  runtime          = "nodejs22.x"
+  architectures    = ["arm64"]
+  handler          = "index.handler"
+  memory_size      = 256
+  timeout          = 15
+  filename         = data.archive_file.api.output_path
+  source_code_hash = data.archive_file.api.output_base64sha256
+
+  environment {
+    variables = {
+      TABLE_NAME          = aws_dynamodb_table.main.name
+      USER_POOL_ID        = aws_cognito_user_pool.main.id
+      USER_POOL_CLIENT_ID = aws_cognito_user_pool_client.web.id
+      ADMIN_EMAILS        = var.admin_emails
+    }
+  }
+
+  logging_config {
+    log_format = "Text"
+    log_group  = aws_cloudwatch_log_group.api.name
+  }
+
+  depends_on = [aws_iam_role_policy.api]
+}
+
+# A public HTTPS address for the function, free of charge. Reads are open to
+# everyone; the function itself checks the Cognito token on anything that writes.
+resource "aws_lambda_function_url" "api" {
+  function_name      = aws_lambda_function.api.function_name
+  authorization_type = "NONE"
+
+  cors {
+    allow_origins = var.site_origins
+    allow_methods = ["GET", "POST", "PATCH", "DELETE"]
+    allow_headers = ["authorization", "content-type"]
+    max_age       = 86400
+  }
+}
+
+# Lambda needs both of these for a public Function URL.
+resource "aws_lambda_permission" "url_invoke" {
+  statement_id           = "FunctionURLAllowPublicAccess"
+  function_name          = aws_lambda_function.api.function_name
+  action                 = "lambda:InvokeFunctionUrl"
+  principal              = "*"
+  function_url_auth_type = "NONE"
+}
+
+resource "aws_lambda_permission" "url_invoke_function" {
+  statement_id             = "FunctionURLInvokeAllowPublicAccess"
+  function_name            = aws_lambda_function.api.function_name
+  action                   = "lambda:InvokeFunction"
+  principal                = "*"
+  invoked_via_function_url = true
+}

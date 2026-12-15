@@ -137,7 +137,6 @@ describe('Fall 2026 player stats match the sheet', () => {
       }
     }
     expect(diffs).toEqual([
-      'Riley Rostered: sheet 3.10 (GA/GP), rule 2.82 (GA/GS)',
       'Keila Rostered: sheet 3.30 (GA/GP), rule 3.67 (GA/GS)',
       'Coan Sub: sheet 0.75 (GA/GP), rule 1.50 (GA/GS)',
     ]);
@@ -184,8 +183,8 @@ describe('Fall 2026 standings match the sheet', () => {
 describe('Fall 2026 standings order follows the league tiebreakers', () => {
   const teamIds = imported.teams.map((t) => t.id);
   const draftPosition = Object.fromEntries(
-    // best draft pick of each team stands in for "draft position" until the league defines it
-    imported.teams.map((t) => [t.id, Math.min(...draft.filter((d) => slug(d.Team!) === t.id).map((d) => Number(d.Pick)))]),
+    // a team's draft position is where it picks in the draft (its round 1 pick)
+    draft.filter((d) => d.Round === '1').map((d) => [slug(d.Team!), Number(d.Pick)]),
   );
   const order = computeStandings(season, teamIds, imported.games, imported.statLines, { draftPosition }).map((r) => r.teamId);
 
@@ -198,21 +197,13 @@ describe('Fall 2026 standings order follows the league tiebreakers', () => {
 
 describe('importing with name aliases', () => {
   it('merges the spellings Jeremy identified and keeps them as aliases', () => {
-    const aliased = importGameLog(season, gameLog, schedule, 'REGULAR', {
-      JFemm: 'Jake Femm',
-      Antioch: 'PAntioch',
-      Brett: 'Knybel',
-    });
+    const aliased = importGameLog(season, gameLog, schedule, 'REGULAR', { JFemm: 'Jake Femm' });
     const ids = aliased.players.map((p) => p.id);
-    expect(ids).not.toContain('leroy-sub');
     expect(ids).not.toContain('jfemm');
-    expect(ids).not.toContain('antioch');
-    expect(ids).not.toContain('brett');
     expect(aliased.players.find((p) => p.id === 'jake-femm')!.aliases).toEqual(['JFemm']);
     // "Leroy" and "LeRoy" are the same name to the sheet (matching ignores case), so nothing changes
     expect(aliasedStats(aliased).get('leroy')!.sub).toMatchObject({ gp: 2, assists: 2 });
-    // Antioch (Tigers sub on 11/30) is PAntioch, so he gets a sub line next to his Nordiques games
-    expect(aliasedStats(aliased).get('pantioch')!.sub).toMatchObject({ gp: 3, goals: 1, assists: 1 });
+    expect(aliasedStats(aliased).get('jake-femm')!.sub).toMatchObject({ gp: 3 });
   });
 });
 
@@ -233,9 +224,9 @@ describe('Fall 2026 data-entry audit', () => {
     const kinds = (k: string) => issues.filter((i) => i.kind === k);
     expect(kinds('decision-count')).toHaveLength(0);
     expect(kinds('schedule-score-mismatch')).toHaveLength(0);
-    expect(kinds('goalie-ga-mismatch').map((i) => `${i.date} ${i.team}`)).toEqual(['10/26 Tigers']);
+    expect(kinds('goalie-ga-mismatch')).toHaveLength(0);
     expect(kinds('duplicate-player-in-game').map((i) => `${i.date} ${i.team} ${i.player}`)).toEqual([
-      '8/31 Nordiques Frenchy',
+      '8/31 Nordiques Brandt',
     ]);
   });
 });

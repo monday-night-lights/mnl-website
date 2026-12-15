@@ -63,8 +63,8 @@ Standings (regular season only):
   game played, regulation wins, goal differential, least penalty minutes,
   lowest draft position. With three or more teams tied, the criteria run in
   order until a team separates from the pack, then start over for the rest.
-  "Draft position" is passed in (`draftPosition` option) because the rule does
-  not say how it is measured.
+  "Draft position" is the team's place in the draft order (its round 1 pick),
+  passed in with the `draftPosition` option.
 - **Games remaining, max points, playoff status**: from points only, no tiebreakers.
 
 ## Checked against Fall 2026

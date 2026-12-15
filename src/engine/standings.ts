@@ -35,9 +35,9 @@ export interface StandingsRow {
  */
 export interface StandingsOptions {
   /**
-   * Final tiebreaker, "Lowest Draft Position". Maps a team to its rank for
-   * this rule (lower number wins). Teams not listed fall back to team id so
-   * the order is at least stable.
+   * Final tiebreaker, "Lowest Draft Position": a team's place in the draft
+   * order (the pick it makes in round 1, 1 to 7). Lower number wins. Teams
+   * not listed fall back to team id so the order is at least stable.
    */
   draftPosition?: Record<string, number>;
 }

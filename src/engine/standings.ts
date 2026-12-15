@@ -33,11 +33,21 @@ export interface StandingsRow {
  * GF, GA and PIMs come from StatLines (sub goals count for the team they
  * played for). The shootout goal is not a play, so it is not in GF/GA.
  */
+export interface StandingsOptions {
+  /**
+   * Final tiebreaker, "Lowest Draft Position". Maps a team to its rank for
+   * this rule (lower number wins). Teams not listed fall back to team id so
+   * the order is at least stable.
+   */
+  draftPosition?: Record<string, number>;
+}
+
 export function computeStandings(
   season: Season,
   teamIds: string[],
   games: Game[],
   statLines: StatLine[],
+  opts: StandingsOptions = {},
 ): StandingsRow[] {
   const rows = new Map<string, StandingsRow>();
   for (const teamId of teamIds) {
@@ -119,16 +129,61 @@ export function computeStandings(
     else r.playoffStatus = 'In the Hunt';
   }
 
-  return all.sort(standingsOrder);
+  return orderStandings(all, finals, season, opts);
 }
 
 /**
- * Order: points, then points percentage, regulation wins, goal difference,
- * goals for. These tiebreakers are a placeholder until the league confirms
- * its own.
+ * League rule 12 (rules.mnlhl.com). Teams are ordered by:
+ *
+ *   1. Points
+ *   2. Head-to-head points (points earned in games among the tied teams)
+ *   3. Points per game played
+ *   4. Regulation wins
+ *   5. Goal differential
+ *   6. Least penalty minutes
+ *   7. Lowest draft position
+ *
+ * With three or more teams tied, the criteria are used in order until a
+ * team, or teams, separate from the pack; the process then starts over at
+ * criterion 1 for whoever is still tied.
  */
-export function standingsOrder(a: StandingsRow, b: StandingsRow): number {
-  return b.points - a.points || b.pointsPct - a.pointsPct || b.w - a.w || b.gd - a.gd || b.gf - a.gf;
+function orderStandings(rows: StandingsRow[], finals: Game[], season: Season, opts: StandingsOptions): StandingsRow[] {
+  const p = season.points;
+  const gamePoints = (g: Game, teamId: string): number => {
+    const won = g.winnerTeamId === teamId;
+    const extra = g.result === 'OT' || g.result === 'SO';
+    if (won) return extra ? p.overtimeWin : p.regulationWin;
+    return extra ? p.overtimeLoss : p.regulationLoss;
+  };
+  // Each criterion returns a value per team where higher is better.
+  const criteria: Array<(r: StandingsRow, tied: StandingsRow[]) => number> = [
+    (r) => r.points,
+    (r, tied) => {
+      const ids = new Set(tied.map((t) => t.teamId));
+      return finals
+        .filter((g) => ids.has(g.homeTeamId) && ids.has(g.awayTeamId) && (g.homeTeamId === r.teamId || g.awayTeamId === r.teamId))
+        .reduce((n, g) => n + gamePoints(g, r.teamId), 0);
+    },
+    (r) => r.pointsPct,
+    (r) => r.w, // regulation wins (a forfeit win is counted here)
+    (r) => r.gd,
+    (r) => -r.pim,
+    (r) => -(opts.draftPosition?.[r.teamId] ?? Number.MAX_SAFE_INTEGER),
+  ];
+
+  const resolve = (group: StandingsRow[]): StandingsRow[] => {
+    if (group.length <= 1) return group;
+    for (const value of criteria) {
+      const scored = group.map((r) => ({ r, v: value(r, group) }));
+      const distinct = [...new Set(scored.map((x) => x.v))].sort((a, b) => b - a);
+      if (distinct.length === 1) continue;
+      // Split the group by value, best first, and start over inside each part.
+      return distinct.flatMap((v) => resolve(scored.filter((x) => x.v === v).map((x) => x.r)));
+    }
+    return [...group].sort((a, b) => (a.teamId < b.teamId ? -1 : 1)); // still tied
+  };
+
+  return resolve(rows);
 }
 
 export function formatStreak(streak: number): string {

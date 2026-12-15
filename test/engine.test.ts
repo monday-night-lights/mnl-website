@@ -169,3 +169,42 @@ describe('standings', () => {
     expect(r('red')).toMatchObject({ gamesRemaining: 8, maxPoints: 29, playoffStatus: 'In the Hunt' });
   });
 });
+
+describe('standings tiebreakers', () => {
+  const build = (results: Array<[string, string, string, string]>) => {
+    const games: Game[] = [];
+    const lines: StatLine[] = [];
+    results.forEach(([home, away, scorer, result], i) => {
+      const id = `t${i}`;
+      const g = game(id, `2027-04-${String(5 + i * 7).padStart(2, '0')}`, home, away);
+      const lu = [...lineup(id, home, [`${home}1`], `${home}G`), ...lineup(id, away, [`${away}1`], `${away}G`)];
+      const plays = applyEvents([add(id, goal(scorer, `${scorer}1`))]);
+      const done = finalizeGame(g, lu, plays, { result: result as 'REG' | 'OT' });
+      games.push(done.game);
+      lines.push(...done.statLines);
+    });
+    return { games, lines };
+  };
+
+  it('uses head to head, then restarts for whoever is still tied', () => {
+    // a beats b, b beats c, a beats c in OT: points a 5, b 3, c 1, no ties
+    const { games, lines } = build([['a', 'b', 'a', 'REG'], ['b', 'c', 'b', 'REG'], ['a', 'c', 'a', 'OT']]);
+    expect(computeStandings(season, ['a', 'b', 'c'], games, lines).map((r) => r.teamId)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('falls through every rule to draft position in a circular three-way tie', () => {
+    const { games, lines } = build([['a', 'b', 'a', 'REG'], ['b', 'c', 'b', 'REG'], ['c', 'a', 'c', 'REG']]);
+    const rows = (draftPosition: Record<string, number>) =>
+      computeStandings(season, ['a', 'b', 'c'], games, lines, { draftPosition }).map((r) => r.teamId);
+    expect(rows({ c: 1, a: 2, b: 3 })).toEqual(['c', 'a', 'b']);
+    expect(rows({ b: 1, c: 2, a: 3 })).toEqual(['b', 'c', 'a']);
+  });
+
+  it('breaks a two-team tie on head to head before anything else', () => {
+    // a and b both finish on 3 points, but b beat a, so b ranks first even though a leads on goal difference
+    const { games, lines } = build([['a', 'b', 'b', 'REG'], ['a', 'c', 'a', 'REG'], ['a', 'c', 'a', 'REG'], ['c', 'b', 'b', 'REG']]);
+    const rows = computeStandings(season, ['a', 'b', 'c'], games, lines);
+    expect(rows.map((r) => [r.teamId, r.points])).toEqual([['b', 6], ['a', 6], ['c', 0]]);
+  });
+});
+

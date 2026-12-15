@@ -105,6 +105,8 @@ export function importGameLog(
   rows: GameLogRow[],
   schedule: ScheduleRow[] = [],
   gameType: 'REGULAR' | 'PLAYOFF' = 'REGULAR',
+  /** Other spellings seen in the sheet -> the name to use, e.g. { Leroy: 'LeRoy' }. */
+  aliases: Record<string, string> = {},
 ): ImportedSeason {
   const teams = new Map<string, Team>();
   const players = new Map<string, Player>();
@@ -116,9 +118,16 @@ export function importGameLog(
     if (!teams.has(id)) teams.set(id, { id, name: name.trim() });
     return id;
   };
-  const playerOf = (name: string) => {
+  const playerOf = (rawName: string) => {
+    const raw = rawName.trim();
+    const name = aliases[raw] ?? raw;
     const id = slug(name);
-    if (!players.has(id)) players.set(id, { id, displayName: name.trim(), aliases: [] });
+    let p = players.get(id);
+    if (!p) {
+      p = { id, displayName: name, aliases: [] };
+      players.set(id, p);
+    }
+    if (name !== raw && !p.aliases.includes(raw)) p.aliases.push(raw);
     return id;
   };
 
@@ -268,7 +277,7 @@ export function auditGameLog(
           detail: `Round "${r.Round}" with "#" = "Sub"; counted as rostered`,
         });
       }
-      if (r.Round.trim() === 'Sub' && r.GP === 'TRUE' && !rosterNames.has(r.Player.trim())) {
+      if (r.Round.trim() === 'Sub' && r.GP === 'TRUE' && !rosterNames.has(r.Player.trim().toLowerCase())) {
         issues.push({
           kind: 'not-on-roster',
           date,
@@ -290,7 +299,7 @@ export function auditGameLog(
           date,
           team,
           player: decision.Player,
-          detail: `GA ${ga} + ENGA ${enga} but ${vs} skaters have ${oppGoals} goals`,
+          detail: `GA ${ga} + ENGA ${enga} but ${vs} skaters have ${oppGoals} goals (likely an empty-net goal missing from ENGA)`,
         });
       }
     }

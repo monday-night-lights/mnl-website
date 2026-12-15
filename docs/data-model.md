@@ -49,8 +49,9 @@ Goalie stats (goalie of record per team):
 - **W / L**: from the game result; forfeits are left out.
 - **GS**: W + L.
 - **GA**: opponent goals minus empty-net goals; the shootout goal never counts.
-- **GAA**: GA / GS.
-- **SO**: credited when GA is 0.
+- **GAA**: GA / GS. A goalie starts nearly every game he is credited with
+  playing, so GS and GP are almost always the same.
+- **SO**: credited when GA is 0, so an empty-net goal alone does not spoil a shutout.
 
 Standings (regular season only):
 
@@ -58,6 +59,12 @@ Standings (regular season only):
 - W and L are regulation (and forfeit) results; OTW and OTL cover OT and shootouts.
 - **GF / GA**: goals scored by everyone who played for the team that night, subs included.
 - **P%**: points / (3 x GP). **Streak**: OT and shootout results count as W or L.
+- **Order** (rules.mnlhl.com, rule 12): points, head-to-head points, points per
+  game played, regulation wins, goal differential, least penalty minutes,
+  lowest draft position. With three or more teams tied, the criteria run in
+  order until a team separates from the pack, then start over for the rest.
+  "Draft position" is passed in (`draftPosition` option) because the rule does
+  not say how it is measured.
 - **Games remaining, max points, playoff status**: from points only, no tiebreakers.
 
 ## Checked against Fall 2026
@@ -71,9 +78,10 @@ Differences from the sheet, on purpose:
 - The sheet divides GAA by GP, not GS. The engine uses GS. It can
   reproduce the sheet with `gaaDenominator: 'GP'`, which the test uses.
   Only Riley, Keila and Coan (as a sub) change.
-- Standings tiebreakers are a placeholder (points, P%, regulation wins,
-  GD, GF). The sheet sorts ties by streak, which puts the Nordiques ahead
-  of the Americans at 21 points.
+- Standings order follows the league tiebreakers. The sheet's order differs
+  where teams tie on points: the Nordiques sit ahead of the Americans at 21
+  points, but head to head is split 3-3, points per game match, and the
+  Americans have more regulation wins (7 to 6), so they rank higher.
 
 Data-entry slips the audit (`auditGameLog`) finds in the sheet are listed
 in `test/__snapshots__/fall-2026.test.ts.snap`.

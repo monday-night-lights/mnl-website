@@ -181,8 +181,47 @@ describe('Fall 2026 standings match the sheet', () => {
   });
 });
 
+describe('Fall 2026 standings order follows the league tiebreakers', () => {
+  const teamIds = imported.teams.map((t) => t.id);
+  const draftPosition = Object.fromEntries(
+    // best draft pick of each team stands in for "draft position" until the league defines it
+    imported.teams.map((t) => [t.id, Math.min(...draft.filter((d) => slug(d.Team!) === t.id).map((d) => Number(d.Pick)))]),
+  );
+  const order = computeStandings(season, teamIds, imported.games, imported.statLines, { draftPosition }).map((r) => r.teamId);
+
+  it('puts the Americans ahead of the Nordiques at 21 points', () => {
+    // Head to head is split 3-3 (each won one regulation game), points per game match,
+    // and the Americans have more regulation wins (7 to 6).
+    expect(order).toEqual(['whalers', 'tigers', 'americans', 'nordiques', 'north-stars', 'golden-seals', 'scouts']);
+  });
+});
+
+describe('importing with name aliases', () => {
+  it('merges the spellings Jeremy identified and keeps them as aliases', () => {
+    const aliased = importGameLog(season, gameLog, schedule, 'REGULAR', {
+      JFemm: 'Jake Femm',
+      Antioch: 'PAntioch',
+      Brett: 'Knybel',
+    });
+    const ids = aliased.players.map((p) => p.id);
+    expect(ids).not.toContain('leroy-sub');
+    expect(ids).not.toContain('jfemm');
+    expect(ids).not.toContain('antioch');
+    expect(ids).not.toContain('brett');
+    expect(aliased.players.find((p) => p.id === 'jake-femm')!.aliases).toEqual(['JFemm']);
+    // "Leroy" and "LeRoy" are the same name to the sheet (matching ignores case), so nothing changes
+    expect(aliasedStats(aliased).get('leroy')!.sub).toMatchObject({ gp: 2, assists: 2 });
+    // Antioch (Tigers sub on 11/30) is PAntioch, so he gets a sub line next to his Nordiques games
+    expect(aliasedStats(aliased).get('pantioch')!.sub).toMatchObject({ gp: 3, goals: 1, assists: 1 });
+  });
+});
+
+function aliasedStats(imp: ReturnType<typeof importGameLog>) {
+  return new Map(aggregatePlayerStats(imp.statLines).map((s) => [s.playerId, s]));
+}
+
 describe('Fall 2026 data-entry audit', () => {
-  const roster = new Set([...draft.map((r) => r.Player!), ...sheetStats.map((r) => r.Player!)]);
+  const roster = new Set([...draft.map((r) => r.Player!), ...sheetStats.map((r) => r.Player!)].map((n) => n.toLowerCase()));
   const issues = auditGameLog(gameLog, schedule, roster);
   const summary = issues.map((i) => `${i.kind} ${i.date} ${i.team ?? ''} ${i.player ?? ''}: ${i.detail}`.replace(/\s+/g, ' '));
 

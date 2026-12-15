@@ -211,6 +211,33 @@ function aliasedStats(imp: ReturnType<typeof importGameLog>) {
   return new Map(aggregatePlayerStats(imp.statLines).map((s) => [s.playerId, s]));
 }
 
+describe('outsiders who sub still get sub stats', () => {
+  // The sheet's Stats table is typed by hand and only lists drafted players, so
+  // outside subs drop out of it. The engine builds stats from every game log row.
+  const stats = new Map(aggregatePlayerStats(imported.statLines).map((s) => [s.playerId, s]));
+  const drafted = new Set(draft.map((d) => slug(d.Player!)));
+  // Spider is a rostered goalie who is not in the draft sheet, so outsiders are
+  // the players who only ever appear as subs.
+  const outsiders = imported.players.filter(
+    (p) => !drafted.has(p.id) && !imported.statLines.some((l) => l.playerId === p.id && !l.isSub),
+  );
+
+  it('finds every outsider in the game log', () => {
+    expect(outsiders.map((p) => p.displayName).sort()).toEqual(['JFemm', 'Rooks Jim']);
+  });
+
+  it('gives them sub stats and no rostered stats', () => {
+    for (const p of outsiders) {
+      const s = stats.get(p.id)!;
+      expect(s.sub.gp, p.displayName).toBeGreaterThan(0);
+      expect(s.rostered.gp, p.displayName).toBe(0);
+    }
+    // Rooks Jim played goal as a sub on 11/23: that game is a sub goalie line
+    const rooks = stats.get('rooks-jim')!;
+    expect(rooks.sub).toMatchObject({ gp: 1, gs: 1, w: 0, l: 1, ga: 8 });
+  });
+});
+
 describe('Fall 2026 data-entry audit', () => {
   const roster = new Set([...draft.map((r) => r.Player!), ...sheetStats.map((r) => r.Player!)].map((n) => n.toLowerCase()));
   const issues = auditGameLog(gameLog, schedule, roster);

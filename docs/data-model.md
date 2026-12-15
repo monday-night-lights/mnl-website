@@ -21,6 +21,15 @@ Types: `src/model/types.ts`. Table keys: `src/model/keys.ts`.
 | StatLine | game, player, team, opponent, is sub, GP, G, A, 2nd A, PIM; goalie W, L, GA, ENGA, SO | One per player per game; computed at Final or imported |
 | SeasonTotal | season, player, team, is sub, totals | Only for 2016-2020 seasons with no game logs |
 
+## Outside subs
+
+A player who is not on any roster can still play as a sub. Add a Player
+record for them (no roster stint needed) and put them in a game's lineup:
+they are marked as a sub automatically, and every stat they earn is kept
+under their own sub line. Their goals and assists count for the team they
+played for in the game score and standings. They never get rostered stats
+or a place in the draft. This is how Rooks Jim and JFemm show up in Fall 2026.
+
 ## Table layout
 
 | PK | SK | Item |

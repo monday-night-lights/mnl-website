@@ -1,0 +1,4 @@
+.terraform/
+# State holds account details; this repo is public, so keep it local
+*.tfstate
+*.tfstate.*

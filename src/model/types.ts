@@ -1,0 +1,252 @@
+/**
+ * MNL league data model.
+ *
+ * Hierarchy: Season > SeasonTeam > Game > Lineup / Play > StatLine.
+ * Teams and Players live outside any one season and are reused year to year.
+ * Every stat is tied to the team a player suited up for that night, so trades
+ * and subs fall out of the data without special cases.
+ *
+ * Dates are ISO calendar dates (YYYY-MM-DD). Timestamps are ISO 8601 strings.
+ */
+
+export type ISODate = string;
+export type ISOTimestamp = string;
+
+// ---------------------------------------------------------------------------
+// Seasons
+// ---------------------------------------------------------------------------
+
+/**
+ * Fall is the main season and rolls into all-time stats and records.
+ * Spring is tracked the same way but kept in its own career line.
+ */
+export type SeasonType = 'FALL' | 'SPRING';
+
+/** Standings points per result. Defaults: 3 / 2 / 1 / 0. */
+export interface PointsRules {
+  regulationWin: number;
+  overtimeWin: number;
+  overtimeLoss: number;
+  regulationLoss: number;
+}
+
+export const DEFAULT_POINTS: PointsRules = {
+  regulationWin: 3,
+  overtimeWin: 2,
+  overtimeLoss: 1,
+  regulationLoss: 0,
+};
+
+export interface Season {
+  id: string; // e.g. "2026-fall"
+  name: string; // e.g. "Fall 2026"
+  type: SeasonType;
+  year: number;
+  startDate?: ISODate;
+  endDate?: ISODate;
+  /** Regular-season games each team plays (18 in Fall 2026). */
+  gamesPerTeam: number;
+  /** How many teams make the playoffs (6 of 7 in Fall 2026). */
+  playoffTeams: number;
+  points: PointsRules;
+}
+
+// ---------------------------------------------------------------------------
+// Teams and players
+// ---------------------------------------------------------------------------
+
+export interface Team {
+  id: string; // e.g. "whalers"
+  name: string; // e.g. "Whalers"
+  colors?: string[];
+  logoUrl?: string;
+}
+
+/** A team taking part in a given season. */
+export interface SeasonTeam {
+  seasonId: string;
+  teamId: string;
+  gmPlayerId?: string;
+  /** Display order used by the old sheet (1-7); optional. */
+  order?: number;
+}
+
+export interface Player {
+  id: string; // stable slug, e.g. "keith-jones"
+  displayName: string; // what shows on the site, e.g. "Pistol"
+  fullName?: string;
+  email?: string; // used to link a login to the player record
+  /** Other spellings seen in old sheets, e.g. ["Pistol Pete"]. */
+  aliases: string[];
+}
+
+export type Position = 'SKATER' | 'GOALIE';
+
+/**
+ * One continuous stretch of a player on a team within a season.
+ * A trade closes one stint (endDate) and opens another on the new team.
+ * endDate is inclusive; null means still on the team.
+ */
+export interface RosterStint {
+  id: string;
+  seasonId: string;
+  teamId: string;
+  playerId: string;
+  /** Draft round 1-11, or "G" for the goalie pick. */
+  draftRound?: number | 'G';
+  draftPick?: number;
+  jersey?: string;
+  position: Position;
+  startDate: ISODate;
+  endDate: ISODate | null;
+}
+
+// ---------------------------------------------------------------------------
+// Games
+// ---------------------------------------------------------------------------
+
+export type GameType = 'REGULAR' | 'PLAYOFF';
+export type GameStatus = 'SCHEDULED' | 'LIVE' | 'FINAL';
+
+/**
+ * How the game ended. FORFEIT counts in the standings like a regulation
+ * result but is left out of goalie W/L.
+ */
+export type GameResult = 'REG' | 'OT' | 'SO' | 'FORFEIT';
+
+export interface Game {
+  id: string;
+  seasonId: string;
+  type: GameType;
+  week?: string;
+  date: ISODate;
+  time?: string; // "21:00"
+  rink?: string;
+  homeTeamId: string;
+  awayTeamId: string;
+  status: GameStatus;
+  /** Set at Final. */
+  result?: GameResult;
+  /**
+   * Set at Final. For REG and OT it must match the score computed from
+   * plays; for SO and FORFEIT it is the only record of who won, because the
+   * shootout goal is not a play and does not count in GF/GA.
+   */
+  winnerTeamId?: string;
+}
+
+/** Who dressed for a team in a game. */
+export interface Lineup {
+  gameId: string;
+  teamId: string;
+  playerId: string;
+  role: Position;
+  jersey?: string;
+  /**
+   * True when the player has no roster stint on this team on the game date.
+   * Computed with isSubFor() when the lineup is saved; stored so history
+   * stays stable if rosters are edited later.
+   */
+  isSub: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Live play log (append-only)
+// ---------------------------------------------------------------------------
+
+export type PlayType = 'GOAL' | 'PENALTY';
+
+export interface PlayFields {
+  type: PlayType;
+  teamId: string;
+  // goal
+  scorerId?: string;
+  assistId?: string;
+  assist2Id?: string;
+  emptyNet?: boolean;
+  // penalty
+  penalizedId?: string;
+  minutes?: number;
+  // optional for both
+  period?: number;
+  /** Game clock, "mm:ss". */
+  time?: string;
+}
+
+/**
+ * Each tap on the scorekeeper page appends one event; nothing is updated in
+ * place, so several people can score at once without overwriting each other.
+ * An edit or delete is a new event that points at the play it changes.
+ */
+export type PlayEvent =
+  | { kind: 'ADD'; eventId: string; gameId: string; playId: string; play: PlayFields; enteredBy: string; enteredAt: ISOTimestamp }
+  | { kind: 'EDIT'; eventId: string; gameId: string; playId: string; play: PlayFields; enteredBy: string; enteredAt: ISOTimestamp }
+  | { kind: 'DELETE'; eventId: string; gameId: string; playId: string; enteredBy: string; enteredAt: ISOTimestamp };
+
+/** A play as it stands after all events are applied. */
+export interface Play extends PlayFields {
+  id: string;
+  gameId: string;
+  enteredBy: string;
+  enteredAt: ISOTimestamp;
+  updatedBy: string;
+  updatedAt: ISOTimestamp;
+}
+
+// ---------------------------------------------------------------------------
+// Stats
+// ---------------------------------------------------------------------------
+
+/**
+ * One player's line for one game and one team. Computed at Final from the
+ * lineup and plays, or imported from a season sheet for history.
+ */
+export interface StatLine {
+  seasonId: string;
+  gameId: string;
+  gameType: GameType;
+  date: ISODate;
+  playerId: string;
+  teamId: string;
+  opponentId: string;
+  /** Sub stats are always reported apart from rostered stats. */
+  isSub: boolean;
+  role: Position;
+  /** Dressed and played. Goals, assists and PIMs count even if false. */
+  gp: boolean;
+  goals: number;
+  assists: number;
+  /** Second assists; reported added to assists. */
+  assists2: number;
+  pim: number;
+  // goalie of record only; zero for everyone else
+  w: 0 | 1;
+  l: 0 | 1;
+  /** Copied from the game so a goalie line can drop forfeits on its own. */
+  gameResult: GameResult;
+  /** Goals against, excluding empty-net goals and the shootout. */
+  ga: number;
+  enga: number;
+  so: 0 | 1;
+}
+
+/**
+ * Season totals for old seasons that have no game-by-game log
+ * (Fall 2016 to 2020). Same fields as summed StatLines.
+ */
+export interface SeasonTotal {
+  seasonId: string;
+  gameType: GameType;
+  playerId: string;
+  teamId: string;
+  isSub: boolean;
+  gp: number;
+  goals: number;
+  assists: number; // already includes second assists
+  pim: number;
+  gs: number;
+  w: number;
+  l: number;
+  ga: number;
+  so: number;
+}

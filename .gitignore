@@ -2,3 +2,6 @@ coverage/
 dist/
 node_modules/
 out/
+infra/.terraform/
+infra/tfplan
+*.tfstate*

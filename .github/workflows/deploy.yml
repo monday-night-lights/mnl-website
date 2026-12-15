@@ -1,0 +1,63 @@
+name: deploy
+
+# Runs when something lands on main (or by hand from the Actions tab).
+# Signs in to AWS with the short-lived OIDC role; no keys are stored.
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'infra/**', 'package*.json', '.github/workflows/deploy.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
+      TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      TF_VAR_admin_emails: ${{ vars.ADMIN_EMAILS }}
+      TF_VAR_region: ${{ vars.AWS_REGION }}
+    steps:
+      # This repository uses SHA-256 git objects, which actions/checkout cannot
+      # fetch, so check out with plain git.
+      - name: Check out
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build:lambda
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: 1.10.x
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Init
+        working-directory: infra
+        run: tofu init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}"
+      - name: Plan
+        working-directory: infra
+        run: tofu plan -input=false -out=tfplan
+      - name: Apply
+        working-directory: infra
+        run: tofu apply -input=false tfplan
+      - name: Show outputs
+        working-directory: infra
+        run: tofu output

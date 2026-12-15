@@ -1,0 +1,114 @@
+# Backend: API and sign-in
+
+Three AWS pieces, all in us-east-2, all defined in `infra/` with OpenTofu and
+deployed by `.github/workflows/deploy.yml` through the GitHub OIDC role.
+
+| Piece | What it does | Cost |
+| --- | --- | --- |
+| DynamoDB table `mnl-website-league` | The data model in [data-model.md](data-model.md), on-demand billing, point-in-time recovery on | Storage is far under the 25 GB free tier. Requests are pennies: a game night with 30 phones polling every 3 seconds is about 100k reads, roughly $0.03. Point-in-time recovery adds a few cents a month. |
+| Lambda `mnl-website-api` behind a Function URL | The whole API (`src/api`), including the stats engine | Free tier is 1M requests and 400,000 GB-seconds a month, forever. A Function URL itself costs nothing. CloudWatch logs are free under 5 GB. |
+| Cognito user pool (Essentials) with a hosted sign-in page | Sign in with Google or an emailed code. No passwords stored by us. | Free for the first 10,000 monthly active users. The default email sender is free but capped at 50 emails a day. |
+| S3 state bucket | OpenTofu state (already exists) | Cents |
+
+Expected total: under $1 a month, normally $0.
+
+There is no API Gateway, no VPC and no always-on server. The only thing that
+could ever cost real money is someone hammering the public URL; at 1M free
+requests that would take sustained abuse.
+
+## Sign-in
+
+1. The site sends people to the Cognito hosted page (`sign_in_domain` output)
+   using the authorization-code flow with PKCE. They pick Google or an emailed code.
+2. The site gets an ID token and sends it as `Authorization: Bearer <token>`
+   on every write.
+3. The Lambda verifies the token, then checks the login's email against the
+   `email` on a Player record. Anyone can create a Cognito login, so a login that
+   matches no player gets `403 NOT_LINKED` and can only read.
+4. The commissioner links a login to a player once with
+   `PATCH /players/<id>` `{ "email": "..." }`. Emails in the `ADMIN_EMAILS`
+   variable always count as commissioner and may link emails.
+
+Every signed-in, linked player can keep score. There is no scorekeeper role.
+
+## API
+
+Base URL is the `api_url` output. All bodies are JSON. Reads are public and
+cached for 15 seconds; writes need sign-in. Player emails are never returned.
+
+| Method and path | Sign-in | What it does |
+| --- | --- | --- |
+| `GET /seasons` | no | Seasons, newest first |
+| `GET /seasons/{id}/standings` | no | Standings table and teams |
+| `GET /seasons/{id}/players?gameType=REGULAR\|PLAYOFF` | no | Player stats by player and team, rostered and sub apart |
+| `GET /seasons/{id}/games` | no | Schedule and results |
+| `GET /players` | no | Player directory |
+| `GET /players/{id}` | no | Player page: career (Fall and Spring apart), each season, every game |
+| `GET /games/{id}` | no | Game, lineups, plays, score, `lastEventId`, possible duplicate goals |
+| `GET /games/{id}/events?after={eventId}` | no | Live polling: only events since the last one seen |
+| `GET /me` | yes | Who the login is |
+| `POST /games/{id}/start` | yes | Mark a game Live (adding a lineup or play does this too) |
+| `POST /games/{id}/lineup` | yes | `{teamId, playerId, role, jersey?}` add a player to tonight's lineup; sub is worked out from the roster |
+| `DELETE /games/{id}/lineup/{teamId}/{playerId}` | yes | Remove from the lineup (not if they are on a play) |
+| `POST /games/{id}/events` | yes | `{kind:"ADD", play, playId?}`, `{kind:"EDIT", playId, play}` or `{kind:"DELETE", playId}` |
+| `POST /games/{id}/finalize` | yes | `{result: "REG"\|"OT"\|"SO"\|"FORFEIT", winnerTeamId?}` computes the stat lines |
+| `POST /games/{id}/reopen` | yes | Undo Final to fix a mistake |
+| `POST /players` | yes | Add a player with no roster spot (outside sub): `{displayName, fullName?}` |
+| `PATCH /players/{id}` | commissioner | Link an email, fix names and aliases |
+
+A play is `{type:"GOAL", teamId, scorerId, assistId?, assist2Id?, emptyNet?, period?, time?}`
+or `{type:"PENALTY", teamId, penalizedId, minutes, period?, time?}`. Everyone in a
+play must already be in that team's lineup, so an outside sub is added first
+(`POST /players`, then `POST /games/{id}/lineup`).
+
+Plays are an append-only log, so two phones keeping score at once, or one
+person handing off to another, never overwrite each other. A phone can send
+its own `playId` on ADD so a retried tap cannot add the same goal twice.
+
+Errors come back as `{error, code?}` with status 400, 401, 403, 404, 409 or 422.
+
+## Schema changes
+
+None. The API uses the keys in `src/model/keys.ts` as they are. Season stats
+read each finished game's `GAME#<id>` partition (about 60 small queries,
+cached 15 seconds). If that ever feels slow, add a season-level copy of each
+stat line and read one partition instead.
+
+When a game is finalized the API writes the `GAME#` and `PLAYER#` stat lines
+and updates the `SEASON#` copy of the game (status, result, winner).
+`SeasonTeam.order` is read as the draft position for the last standings tiebreaker.
+
+## Setup by hand
+
+1. **Google sign-in (optional, recommended).** In Google Cloud Console, create
+   an OAuth client (type Web application). After the first deploy, put the
+   `google_redirect_uri` output in its Authorized redirect URIs. Then add
+   repository variable `GOOGLE_CLIENT_ID`, repository secret
+   `GOOGLE_CLIENT_SECRET`, and re-run the deploy workflow. Without them, only
+   the emailed code works.
+2. **Repository variable `ADMIN_EMAILS`**: your email, so you can link players.
+3. **Link players to emails** with `PATCH /players/{id}`, or write the email
+   on the Player record when importing.
+4. **Callback URLs.** The defaults allow `https://mnlhl.com/auth/callback` and
+   `http://localhost:5173/auth/callback`. Change `callback_urls` and
+   `site_origins` in `infra/variables.tf` if the site lives somewhere else.
+
+The Google client secret is stored in the OpenTofu state, which sits in the
+private state bucket.
+
+## Deploying
+
+Merging to `main` runs tests, builds the Lambda, then plans and applies `infra/`.
+Pull requests run the tests and `tofu validate` only; they never reach AWS.
+
+To run it from your own computer instead:
+
+```bash
+npm ci && npm run build:lambda
+cd infra
+tofu init -backend-config="bucket=mnl-website-tfstate-043373587759" -backend-config="region=us-east-2"
+tofu plan
+```
+
+Both the table and the user pool have deletion protection on. To tear them
+down on purpose, turn it off in `infra/`, apply, then destroy.

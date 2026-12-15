@@ -1,0 +1,421 @@
+import type {
+  Game,
+  GameResult,
+  Lineup,
+  Player,
+  PlayEvent,
+  RosterStint,
+  SeasonTeam,
+  SeasonTotal,
+  StatLine,
+} from '../model/types.js';
+import { keys, prefixes } from '../model/keys.js';
+import { aggregatePlayerStats, skaterOrder, type PlayerStats } from '../engine/player-stats.js';
+import { applyEvents, possibleDuplicateGoals, score } from '../engine/plays.js';
+import { isSubFor } from '../engine/roster.js';
+import { computeStandings } from '../engine/standings.js';
+import { finalizeGame } from '../engine/statlines.js';
+import { forgetPlayers, loadPlayers, requireAdmin, requireCaller, type Caller } from './auth.js';
+import { batchWrite, getItem, putItem, query, strip } from './db.js';
+import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
+import { newId, slug } from './ids.js';
+import {
+  cached,
+  forgetCached,
+  getSeason,
+  listSeasons,
+  listTeams,
+  publicPlayer,
+  seasonGames,
+  seasonStatLines,
+  seasonTotals,
+} from './read.js';
+import { cleanPlay } from './validate.js';
+
+type Params = Record<string, string>;
+type Handler = (event: HttpEvent, params: Params) => Promise<HttpResult>;
+
+const READ_CACHE_SECONDS = 15;
+const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+
+// ---------------------------------------------------------------------------
+// Public reads
+// ---------------------------------------------------------------------------
+
+const listSeasonsRoute: Handler = async () => respond(200, { seasons: (await listSeasons()).map(strip) }, 60);
+
+const standingsRoute: Handler = async (_e, { id }) => {
+  const season = await getSeason(id!);
+  const data = await cached(`season:${id}:standings`, READ_CACHE_SECONDS * 1000, async () => {
+    const [seasonTeams, games, teams] = await Promise.all([
+      query<SeasonTeam>(`SEASON#${id}`, { prefix: prefixes.teams }),
+      seasonGames(id!),
+      listTeams(),
+    ]);
+    const lines = await seasonStatLines(id!, games);
+    // SeasonTeam.order is the team's place in the draft order (tiebreaker of last resort).
+    const draftPosition = Object.fromEntries(seasonTeams.filter((t) => t.order).map((t) => [t.teamId, t.order!]));
+    const standings = computeStandings(season, seasonTeams.map((t) => t.teamId), games, lines, { draftPosition });
+    return { standings, teams: teams.map(strip) };
+  });
+  return respond(200, { season: strip(season), ...data }, READ_CACHE_SECONDS);
+};
+
+const seasonPlayersRoute: Handler = async (event, { id }) => {
+  const season = await getSeason(id!);
+  const gameType = event.queryStringParameters?.gameType === 'PLAYOFF' ? 'PLAYOFF' : 'REGULAR';
+  const data = await cached(`season:${id}:players:${gameType}`, READ_CACHE_SECONDS * 1000, async () => {
+    const [games, totals, players] = await Promise.all([seasonGames(id!), seasonTotals(id!), loadPlayers()]);
+    const lines = await seasonStatLines(id!, games);
+    const stats = aggregatePlayerStats(lines, { gameType, groupBy: 'player-team' }, totals);
+    const goalies = new Set(lines.filter((l) => l.role === 'GOALIE').map((l) => l.playerId));
+    for (const t of totals) if (t.gs > 0) goalies.add(t.playerId);
+    const byId = new Map(players.map((p) => [p.id, p]));
+    const rows = stats
+      .map((s) => ({ ...s, displayName: byId.get(s.playerId)?.displayName ?? s.playerId, isGoalie: goalies.has(s.playerId) }))
+      .sort((a, b) => skaterOrder(a.rostered, b.rostered));
+    return rows;
+  });
+  return respond(200, { season: strip(season), gameType, players: data }, READ_CACHE_SECONDS);
+};
+
+const seasonGamesRoute: Handler = async (_e, { id }) => {
+  const games = await seasonGames(id!);
+  return respond(200, { games: games.map(strip) }, READ_CACHE_SECONDS);
+};
+
+const listPlayersRoute: Handler = async () => {
+  const players = await loadPlayers();
+  return respond(200, { players: players.map(publicPlayer).sort((a, b) => a.displayName.localeCompare(b.displayName)) }, 60);
+};
+
+type SeasonLine = { regular: PlayerStats[]; playoffs: PlayerStats[] };
+
+const playerRoute: Handler = async (_e, { id }) => {
+  const items = await query<Record<string, unknown>>(`PLAYER#${id}`);
+  const meta = items.find((i) => i.SK === 'META') as (Player & { SK: string }) | undefined;
+  if (!meta) throw new HttpError(404, `No player ${id}`);
+  const lines = items.filter((i) => String(i.SK).startsWith(prefixes.lines)) as unknown as StatLine[];
+  const totals = items.filter((i) => String(i.SK).startsWith(prefixes.totals)) as unknown as SeasonTotal[];
+  const seasons = await listSeasons();
+  const bySeason = new Map(seasons.map((s) => [s.id, s]));
+
+  const seasonIds = [...new Set([...lines.map((l) => l.seasonId), ...totals.map((t) => t.seasonId)])];
+  const perSeason = seasonIds
+    .map((sid) => {
+      const l = lines.filter((x) => x.seasonId === sid);
+      const t = totals.filter((x) => x.seasonId === sid);
+      const season = bySeason.get(sid);
+      const one = (gameType: 'REGULAR' | 'PLAYOFF'): PlayerStats[] =>
+        aggregatePlayerStats(l, { gameType, groupBy: 'player-team' }, t);
+      const line: SeasonLine = { regular: one('REGULAR'), playoffs: one('PLAYOFF') };
+      return { seasonId: sid, name: season?.name ?? sid, type: season?.type, year: season?.year ?? 0, ...line };
+    })
+    .sort((a, b) => b.year - a.year);
+
+  // Fall rolls into all-time stats; Spring has its own career line.
+  const career = (type: 'FALL' | 'SPRING') => {
+    const sids = new Set(perSeason.filter((s) => s.type === type).map((s) => s.seasonId));
+    const l = lines.filter((x) => sids.has(x.seasonId));
+    const t = totals.filter((x) => sids.has(x.seasonId));
+    const pick = (gameType: 'REGULAR' | 'PLAYOFF') => aggregatePlayerStats(l, { gameType }, t)[0] ?? null;
+    return { regular: pick('REGULAR'), playoffs: pick('PLAYOFF') };
+  };
+
+  return respond(
+    200,
+    {
+      player: publicPlayer(strip(meta) as Player),
+      career: { FALL: career('FALL'), SPRING: career('SPRING') },
+      seasons: perSeason,
+      games: lines.sort((a, b) => (a.date < b.date ? 1 : -1)),
+    },
+    READ_CACHE_SECONDS,
+  );
+};
+
+async function loadGame(id: string) {
+  const game = await getItem<Game>(keys.game(id));
+  if (!game) throw new HttpError(404, `No game ${id}`);
+  return strip(game) as Game;
+}
+
+async function loadEvents(id: string, after?: string) {
+  return query<PlayEvent>(`GAME#${id}`, after ? { prefix: prefixes.events, after: `${prefixes.events}${after}` } : { prefix: prefixes.events });
+}
+
+const gameRoute: Handler = async (_e, { id }) => {
+  const game = await loadGame(id!);
+  const [lineups, events, players] = await Promise.all([
+    query<Lineup>(`GAME#${id}`, { prefix: prefixes.lineups }),
+    loadEvents(id!),
+    loadPlayers(),
+  ]);
+  const plays = applyEvents(events);
+  const names = new Map(players.map((p) => [p.id, p.displayName]));
+  return respond(200, {
+    game: strip(game),
+    lineups: lineups.map((l) => ({ ...strip(l), displayName: names.get(l.playerId) ?? l.playerId })),
+    plays,
+    score: score(game, plays),
+    possibleDuplicates: possibleDuplicateGoals(plays).map(([a, b]) => [a.id, b.id]),
+    lastEventId: events.length ? strip(events[events.length - 1]!).eventId : null,
+  });
+};
+
+/** Polling: only events newer than the last one a phone has seen. */
+const eventsRoute: Handler = async (event, { id }) => {
+  const events = await loadEvents(id!, text(event.queryStringParameters?.after));
+  return respond(200, {
+    events: events.map(strip),
+    lastEventId: events.length ? strip(events[events.length - 1]!).eventId : null,
+  });
+};
+
+// ---------------------------------------------------------------------------
+// Scorekeeping (any signed-in league player)
+// ---------------------------------------------------------------------------
+
+const meRoute: Handler = async (event) => {
+  const c = await requireCaller(event);
+  return respond(200, { email: c.email, name: c.name, player: c.player ? publicPlayer(c.player) : null, isAdmin: c.isAdmin });
+};
+
+const who = (c: Caller) => c.player?.id ?? c.email;
+
+async function openGame(id: string): Promise<Game> {
+  const game = await loadGame(id);
+  if (game.status === 'FINAL') throw new HttpError(409, 'This game is final. Reopen it to make changes.', 'GAME_FINAL');
+  return game;
+}
+
+/** Keep the season's schedule copy of a game in step with the game record. */
+async function saveGame(game: Game) {
+  await putItem({ ...game, ...keys.game(game.id) });
+  await putItem({ ...game, ...keys.seasonGame(game.seasonId, game.date, game.id) });
+  forgetCached(`season:${game.seasonId}:`);
+}
+
+const startRoute: Handler = async (event, { id }) => {
+  await requireCaller(event);
+  const game = await openGame(id!);
+  if (game.status === 'SCHEDULED') await saveGame({ ...game, status: 'LIVE' });
+  return respond(200, { game: { ...game, status: 'LIVE' } });
+};
+
+const setLineupRoute: Handler = async (event, { id }) => {
+  await requireCaller(event);
+  const game = await openGame(id!);
+  const b = parseBody(event);
+  const teamId = text(b.teamId);
+  const playerId = text(b.playerId);
+  const role = b.role === 'GOALIE' ? 'GOALIE' : 'SKATER';
+  if (teamId !== game.homeTeamId && teamId !== game.awayTeamId) throw new HttpError(400, 'teamId is not in this game');
+  if (!playerId || !(await getItem<Player>(keys.player(playerId)))) throw new HttpError(404, `No player ${playerId}`);
+  if (game.status === 'SCHEDULED') await saveGame({ ...game, status: 'LIVE' });
+
+  const stints = await query<RosterStint>(`SEASON#${game.seasonId}`, { prefix: prefixes.stints });
+  const existing = await query<Lineup>(`GAME#${id}`, { prefix: prefixes.lineups });
+  // A player is on one side per game.
+  const other = existing.find((l) => l.playerId === playerId && l.teamId !== teamId);
+  if (other) throw new HttpError(409, 'That player is already in the lineup for the other team', 'ALREADY_IN_GAME');
+
+  const lineup: Lineup = {
+    gameId: game.id,
+    teamId,
+    playerId,
+    role,
+    jersey: text(b.jersey),
+    isSub: isSubFor(stints, playerId, teamId, game.date),
+  };
+  await putItem({ ...lineup, ...keys.lineup(game.id, teamId, playerId) });
+  return respond(200, { lineup });
+};
+
+const removeLineupRoute: Handler = async (event, { id, teamId, playerId }) => {
+  await requireCaller(event);
+  const game = await openGame(id!);
+  const events = applyEvents(await loadEvents(game.id));
+  const used = events.some(
+    (p) =>
+      p.teamId === teamId &&
+      [p.scorerId, p.assistId, p.assist2Id, p.penalizedId].includes(playerId),
+  );
+  if (used) throw new HttpError(409, 'That player is on a goal or penalty. Remove those plays first.', 'IN_USE');
+  await batchWrite([], [keys.lineup(game.id, teamId!, playerId!)]);
+  return respond(200, { removed: true });
+};
+
+/** Add, edit or delete a play. The log is append-only, so two phones never overwrite each other. */
+const addEventRoute: Handler = async (event, { id }) => {
+  const caller = await requireCaller(event);
+  const game = await openGame(id!);
+  const b = parseBody(event);
+  const kind = b.kind;
+  if (kind !== 'ADD' && kind !== 'EDIT' && kind !== 'DELETE') throw new HttpError(400, 'kind must be ADD, EDIT or DELETE');
+  if (game.status === 'SCHEDULED') await saveGame({ ...game, status: 'LIVE' });
+
+  const eventId = newId();
+  const base = { eventId, gameId: game.id, enteredBy: who(caller), enteredAt: new Date().toISOString() };
+  let ev: PlayEvent;
+  if (kind === 'ADD') {
+    const lineups = await query<Lineup>(`GAME#${id}`, { prefix: prefixes.lineups });
+    // A phone may send its own playId so a retried tap cannot add the play twice.
+    const playId = text(b.playId) ?? newId();
+    ev = { kind, ...base, playId, play: cleanPlay(b.play, game, lineups) };
+  } else {
+    const playId = text(b.playId);
+    if (!playId) throw new HttpError(400, 'playId is required');
+    const plays = applyEvents(await loadEvents(game.id));
+    if (!plays.some((p) => p.id === playId)) throw new HttpError(404, 'That play no longer exists');
+    if (kind === 'EDIT') {
+      const lineups = await query<Lineup>(`GAME#${id}`, { prefix: prefixes.lineups });
+      ev = { kind, ...base, playId, play: cleanPlay(b.play, game, lineups) };
+    } else {
+      ev = { kind, ...base, playId };
+    }
+  }
+  await putItem({ ...ev, ...keys.playEvent(game.id, eventId) }, { onlyIfNew: true });
+  return respond(201, { event: ev });
+};
+
+const finalizeRoute: Handler = async (event, { id }) => {
+  await requireCaller(event);
+  const game = await openGame(id!);
+  const b = parseBody(event);
+  const result = b.result as GameResult;
+  if (!['REG', 'OT', 'SO', 'FORFEIT'].includes(result)) throw new HttpError(400, 'result must be REG, OT, SO or FORFEIT');
+  const [lineups, events] = await Promise.all([
+    query<Lineup>(`GAME#${id}`, { prefix: prefixes.lineups }),
+    loadEvents(game.id),
+  ]);
+  let done;
+  try {
+    done = finalizeGame(game, lineups.map(strip) as Lineup[], applyEvents(events), {
+      result,
+      winnerTeamId: text(b.winnerTeamId),
+    });
+  } catch (e) {
+    throw new HttpError(422, (e as Error).message, 'CANNOT_FINALIZE');
+  }
+  const puts = done.statLines.flatMap((l) => [
+    { ...l, ...keys.gameStatLine(l.gameId, l.teamId, l.playerId) },
+    { ...l, ...keys.playerStatLine(l.playerId, l.date, l.gameId, l.teamId) },
+  ]);
+  await batchWrite(puts);
+  await saveGame(done.game);
+  forgetCached(`season:${game.seasonId}:`);
+  return respond(200, { game: done.game, statLines: done.statLines });
+};
+
+/** Undo Final so a mistake can be fixed: stat lines are removed and the game goes back to Live. */
+const reopenRoute: Handler = async (event, { id }) => {
+  await requireCaller(event);
+  const game = await loadGame(id!);
+  if (game.status !== 'FINAL') return respond(200, { game });
+  const lines = await query<StatLine>(`GAME#${id}`, { prefix: prefixes.lines });
+  await batchWrite(
+    [],
+    lines.flatMap((l) => [keys.gameStatLine(l.gameId, l.teamId, l.playerId), keys.playerStatLine(l.playerId, l.date, l.gameId, l.teamId)]),
+  );
+  const { result: _r, winnerTeamId: _w, ...rest } = game;
+  const reopened: Game = { ...(strip(rest) as Game), status: 'LIVE' };
+  await saveGame(reopened);
+  return respond(200, { game: reopened });
+};
+
+// ---------------------------------------------------------------------------
+// Players
+// ---------------------------------------------------------------------------
+
+/** Add a player who is on no roster, e.g. an outside sub. Their stats are kept as sub stats automatically. */
+const addPlayerRoute: Handler = async (event) => {
+  await requireCaller(event);
+  const b = parseBody(event);
+  const displayName = text(b.displayName);
+  if (!displayName) throw new HttpError(400, 'displayName is required');
+  const players = await loadPlayers(0);
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+  const clash = players.filter((p) =>
+    [p.displayName, p.fullName, ...(p.aliases ?? [])].filter(Boolean).some((n) => norm(n!) === norm(displayName)),
+  );
+  if (clash.length && b.force !== true) {
+    throw new HttpError(409, `${clash.map((p) => p.displayName).join(', ')} already exists. Use them, or send force: true for a different person with the same name.`, 'DUPLICATE_NAME');
+  }
+  let id = slug(displayName) || 'player';
+  const taken = new Set(players.map((p) => p.id));
+  for (let n = 2; taken.has(id); n++) id = `${slug(displayName)}-${n}`;
+  const player: Player = { id, displayName, fullName: text(b.fullName), aliases: [] };
+  await putItem({ ...player, ...keys.playerDirectory(id) }, { onlyIfNew: true });
+  await putItem({ ...player, ...keys.player(id) }, { onlyIfNew: true });
+  forgetPlayers();
+  return respond(201, { player: publicPlayer(player) });
+};
+
+/** Commissioner only: link a login email to a player, fix names and aliases. */
+const patchPlayerRoute: Handler = async (event, { id }) => {
+  requireAdmin(await requireCaller(event));
+  const cur = await getItem<Player>(keys.player(id!));
+  if (!cur) throw new HttpError(404, `No player ${id}`);
+  const b = parseBody(event);
+  const next: Player = {
+    ...(strip(cur) as Player),
+    displayName: text(b.displayName) ?? cur.displayName,
+    fullName: b.fullName === null ? undefined : (text(b.fullName) ?? cur.fullName),
+    email: b.email === null ? undefined : (text(b.email)?.toLowerCase() ?? cur.email),
+    aliases: Array.isArray(b.aliases) ? b.aliases.map(String) : cur.aliases,
+  };
+  if (next.email) {
+    const other = (await loadPlayers(0)).find((p) => p.id !== id && p.email?.toLowerCase() === next.email);
+    if (other) throw new HttpError(409, `${next.email} is already linked to ${other.displayName}`);
+  }
+  await putItem({ ...next, ...keys.playerDirectory(id!) });
+  await putItem({ ...next, ...keys.player(id!) });
+  forgetPlayers();
+  return respond(200, { player: { ...publicPlayer(next), hasEmail: Boolean(next.email) } });
+};
+
+// ---------------------------------------------------------------------------
+// Router
+// ---------------------------------------------------------------------------
+
+const routes: Array<[method: string, pattern: string, handler: Handler]> = [
+  ['GET', '/seasons', listSeasonsRoute],
+  ['GET', '/seasons/:id/standings', standingsRoute],
+  ['GET', '/seasons/:id/players', seasonPlayersRoute],
+  ['GET', '/seasons/:id/games', seasonGamesRoute],
+  ['GET', '/players', listPlayersRoute],
+  ['GET', '/players/:id', playerRoute],
+  ['GET', '/games/:id', gameRoute],
+  ['GET', '/games/:id/events', eventsRoute],
+  ['GET', '/me', meRoute],
+  ['POST', '/games/:id/start', startRoute],
+  ['POST', '/games/:id/lineup', setLineupRoute],
+  ['DELETE', '/games/:id/lineup/:teamId/:playerId', removeLineupRoute],
+  ['POST', '/games/:id/events', addEventRoute],
+  ['POST', '/games/:id/finalize', finalizeRoute],
+  ['POST', '/games/:id/reopen', reopenRoute],
+  ['POST', '/players', addPlayerRoute],
+  ['PATCH', '/players/:id', patchPlayerRoute],
+];
+
+export function match(method: string, path: string): { handler: Handler; params: Params } | 'METHOD' | undefined {
+  const parts = path.replace(/\/+$/, '').split('/').filter(Boolean);
+  let pathMatched = false;
+  for (const [m, pattern, handler] of routes) {
+    const pp = pattern.split('/').filter(Boolean);
+    if (pp.length !== parts.length) continue;
+    const params: Params = {};
+    const ok = pp.every((seg, i) => {
+      if (seg.startsWith(':')) {
+        params[seg.slice(1)] = decodeURIComponent(parts[i]!);
+        return true;
+      }
+      return seg === parts[i];
+    });
+    if (!ok) continue;
+    pathMatched = true;
+    if (m === method) return { handler, params };
+  }
+  return pathMatched ? 'METHOD' : undefined;
+}

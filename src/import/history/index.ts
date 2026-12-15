@@ -78,13 +78,20 @@ export interface HistoryImport {
 class PlayerRegistry {
   readonly players = new Map<string, Player>();
   private readonly aliasByKey = new Map<string, string>();
+  private readonly seasonAliasByKey = new Map<string, string>();
+  /** Season being imported; spellings written "Name@<season id>" only apply in that season. */
+  season: string | undefined;
   constructor(aliases: AliasMap) {
-    for (const [raw, name] of Object.entries(aliases)) this.aliasByKey.set(slug(raw), name.trim());
+    for (const [raw, name] of Object.entries(aliases)) {
+      const at = raw.lastIndexOf('@');
+      if (at > 0) this.seasonAliasByKey.set(`${raw.slice(at + 1).trim()}|${slug(raw.slice(0, at))}`, name.trim());
+      else this.aliasByKey.set(slug(raw), name.trim());
+    }
   }
   /** Resolve a raw spelling to a stable player id. */
   id(raw: string): string {
     const typed = raw.trim();
-    let display = typed;
+    let display = this.seasonAliasByKey.get(`${this.season ?? ''}|${slug(typed)}`) ?? typed;
     for (let hops = 0; hops < 5; hops++) {
       const next = this.aliasByKey.get(slug(display));
       if (!next || slug(next) === slug(display)) break;
@@ -502,7 +509,9 @@ export function importHistory(opts: HistoryOptions): HistoryImport {
   const seasons: SeasonImport[] = [];
   for (const src of HISTORY_SEASONS) {
     if (opts.only && !opts.only.includes(src.id)) continue;
+    players.season = src.id;
     seasons.push(importSeason(src, opts.dataDir, players));
+    players.season = undefined;
   }
   const teams = new Map<string, Team>();
   for (const s of seasons) for (const t of s.teams) teams.set(t.id, t);

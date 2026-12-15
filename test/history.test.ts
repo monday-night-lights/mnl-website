@@ -199,6 +199,15 @@ describe('name answers', () => {
     expect(h.players.some((p) => p.id === 'pete-n')).toBe(true);
     expect(h.players.some((p) => p.id === 'pistol')).toBe(false);
   });
+  it('applies a spelling only in the season it names', () => {
+    const aliases = { 'Sam@2018-fall': 'Sam Machi' };
+    const f18 = importHistory({ dataDir, only: ['2018-fall'], aliases });
+    expect(f18.players.some((p) => p.id === 'sam-machi')).toBe(true);
+    expect(f18.players.some((p) => p.id === 'sam')).toBe(false);
+    const f19 = importHistory({ dataDir, only: ['2019-spring'], aliases });
+    expect(f19.players.some((p) => p.id === 'sam')).toBe(true);
+    expect(f19.players.some((p) => p.id === 'sam-machi')).toBe(false);
+  });
   it('applies the committed aliases without merging anyone into two people', () => {
     const rows = readFileSync(join(dataDir, 'aliases.csv'), 'utf8').trim().split('\n').slice(1);
     expect(rows.length).toBeGreaterThan(10);

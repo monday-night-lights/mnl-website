@@ -93,6 +93,27 @@ export function computeStandings(
     }
   }
 
+  // Old seasons with no game log: take GF/GA from the imported schedule
+  // score. The shootout goal is not a play, so it is left out. PIMs are
+  // unknown for these games.
+  const withLines = new Set(statLines.map((l) => l.gameId));
+  for (const g of finals) {
+    if (withLines.has(g.id) || g.homeScore === undefined || g.awayScore === undefined) continue;
+    const so = g.result === 'SO';
+    const home = g.homeScore - (so && g.winnerTeamId === g.homeTeamId ? 1 : 0);
+    const away = g.awayScore - (so && g.winnerTeamId === g.awayTeamId ? 1 : 0);
+    const h = rows.get(g.homeTeamId);
+    const a = rows.get(g.awayTeamId);
+    if (h) {
+      h.gf += home;
+      h.ga += away;
+    }
+    if (a) {
+      a.gf += away;
+      a.ga += home;
+    }
+  }
+
   for (const line of statLines) {
     if (!finalIds.has(line.gameId)) continue;
     const own = rows.get(line.teamId);

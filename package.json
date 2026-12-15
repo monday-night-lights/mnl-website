@@ -11,10 +11,13 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "import:history": "tsx scripts/import-history.ts",
+    "apply:names": "tsx scripts/apply-name-answers.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"
   }

@@ -85,17 +85,10 @@ resource "aws_lambda_function_url" "api" {
   }
 }
 
-# Lambda needs both of these for a public Function URL.
-resource "aws_lambda_permission" "url_invoke" {
-  statement_id           = "FunctionURLAllowPublicAccess"
-  function_name          = aws_lambda_function.api.function_name
-  action                 = "lambda:InvokeFunctionUrl"
-  principal              = "*"
-  function_url_auth_type = "NONE"
-}
-
+# The function URL resource already adds the public lambda:InvokeFunctionUrl
+# statement itself. Lambda also needs lambda:InvokeFunction for URL calls.
 resource "aws_lambda_permission" "url_invoke_function" {
-  statement_id             = "FunctionURLInvokeAllowPublicAccess"
+  statement_id             = "mnl-website-url-invoke-function"
   function_name            = aws_lambda_function.api.function_name
   action                   = "lambda:InvokeFunction"
   principal                = "*"

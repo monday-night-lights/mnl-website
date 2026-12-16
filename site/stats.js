@@ -21,29 +21,41 @@ export async function pageStats(ctx, id, mode = {}) {
   const link = (p) => `<a href="#/player/${esc(p.playerId)}">${esc(p.name)}</a>`;
   const num = (x) => (Number.isFinite(x) ? x : -Infinity);
 
-  // ---- leaderboards -------------------------------------------------------
-  const boardDefs = [
-    { title: 'Goals', key: 'goals', rate: 'gpg', label: 'G' },
-    { title: 'Assists', key: 'assists', rate: 'apg', label: 'A' },
-    { title: 'Points', key: 'points', rate: 'ppg', label: 'PTS' },
-    { title: 'Penalty minutes', key: 'pim', rate: 'pimpg', label: 'PIM' },
+  // ---- leaders: one card, switch the stat with the chips (like a sports app) ----
+  const sk = (title, chip, key, rate, label) => ({ title, chip, kind: 'skater', key, rate, label });
+  const leaderDefs = [
+    sk('Points', 'PTS', 'points', 'ppg', 'PTS'),
+    sk('Goals', 'G', 'goals', 'gpg', 'G'),
+    sk('Assists', 'A', 'assists', 'apg', 'A'),
+    sk('Penalty minutes', 'PIM', 'pim', 'pimpg', 'PIM'),
+    { title: 'Goalie wins', chip: 'W', kind: 'goalie', key: 'w', dir: -1 },
+    { title: `Goals against average (min ${minGs} GS)`, chip: 'GAA', kind: 'goalie', key: 'gaa', dir: 1, min: true },
+    { title: 'Shutouts', chip: 'SO', kind: 'goalie', key: 'so', dir: -1 },
   ];
-  const cmp = (key, tie) => (a, b) => num(b.t[key]) - num(a.t[key]) || b.t[tie] - a.t[tie] || a.name.localeCompare(b.name);
-  const board = (title, rows) => (rows.length ? `<div class="card"><h3>${esc(title)}</h3><table><tbody>${rows.join('')}</tbody></table></div>` : '');
-  const skaterBoards = (perGame) => boardDefs.map((d) => {
-    const pool = skaters.filter((p) => p.t[d.key] > 0 && (!perGame || (hasGp && p.t.gp >= minGp)));
-    const sorted = [...pool].sort(perGame ? cmp(d.rate, d.key) : cmp(d.key, 'points')).slice(0, 10);
-    const rows = sorted.map((p, i) => `<tr><td class="rank">${i + 1}</td><td class="l">${link(p)} <span class="muted">${esc(teamOf(p))}</span></td><td><b>${perGame ? n2(p.t[d.rate]) : p.t[d.key]}</b></td><td class="muted">${perGame ? `${p.t[d.key]} ${d.label} in ${p.t.gp} GP` : p.t.gp ? `${p.t.gp} GP` : ''}</td></tr>`);
-    return board(perGame ? `${d.title} per game (min ${minGp} GP)` : d.title, rows);
-  });
-  const goalieBoards = () => {
-    const top = (list, key, dir, fmt, extra) => list.sort((a, b) => dir * (a.t[key] - b.t[key]) || b.t.w - a.t.w || a.name.localeCompare(b.name)).slice(0, 10)
-      .map((p, i) => `<tr><td class="rank">${i + 1}</td><td class="l">${link(p)} <span class="muted">${esc(teamOf(p))}</span></td><td><b>${fmt(p.t[key])}</b></td><td class="muted">${extra(p)}</td></tr>`);
-    return [
-      board('Goalie wins', top(goalies.filter((p) => p.t.w > 0), 'w', -1, String, (p) => `${p.t.w}-${p.t.l}`)),
-      board(`Goals against average (min ${minGs} GS)`, top(goalies.filter((p) => p.t.gs >= minGs), 'gaa', 1, n2, (p) => `${p.t.gs} GS`)),
-      board('Shutouts', top(goalies.filter((p) => p.t.so > 0), 'so', -1, String, (p) => `${p.t.gs} GS`)),
-    ];
+  let leadKey = 'points';
+  let perGame = hasGp;
+  const leaderRows = (d) => {
+    if (d.kind === 'skater') {
+      const rate = perGame && hasGp;
+      const pool = skaters.filter((p) => p.t[d.key] > 0 && (!rate || p.t.gp >= minGp));
+      const sorted = pool.sort((a, b) => (rate ? num(b.t[d.rate]) - num(a.t[d.rate]) : b.t[d.key] - a.t[d.key]) || b.t.points - a.t.points || a.name.localeCompare(b.name)).slice(0, 10);
+      return sorted.map((p) => ({ p, big: rate ? n2(p.t[d.rate]) : p.t[d.key], sub: rate ? `${p.t[d.key]} ${d.label} in ${p.t.gp} GP` : p.t.gp ? `${p.t.gp} GP` : '' }));
+    }
+    const pool = goalies.filter((p) => (d.min ? p.t.gs >= minGs : p.t[d.key] > 0));
+    return pool.sort((a, b) => d.dir * (a.t[d.key] - b.t[d.key]) || b.t.w - a.t.w || a.name.localeCompare(b.name)).slice(0, 10)
+      .map((p) => ({ p, big: d.key === 'gaa' ? n2(p.t.gaa) : p.t[d.key], sub: d.key === 'w' ? `${p.t.w}-${p.t.l}` : `${p.t.gs} GS` }));
+  };
+  const drawLeaders = () => {
+    const d = leaderDefs.find((x) => x.key === leadKey) || leaderDefs[0];
+    const rows = leaderRows(d);
+    const title = d.kind === 'skater' && perGame && hasGp ? `${d.title} per game (min ${minGp} GP)` : d.title;
+    document.getElementById('lead').innerHTML = `<div class="sx-chips lead-chips" role="group" aria-label="Choose the stat">${leaderDefs.map((x) => `<button type="button" data-lead="${x.key}" class="${x.key === leadKey ? 'on' : ''}">${esc(x.chip)}</button>`).join('')}</div>
+      <div class="card"><h3>${esc(title)}</h3>${rows.length ? `<table><tbody>${rows.map((r, i) => `<tr><td class="rank">${i + 1}</td><td class="l">${link(r.p)} <span class="muted">${esc(teamOf(r.p))}</span></td><td><b>${r.big}</b></td><td class="muted">${esc(r.sub)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted pad">Nobody yet.</p>'}</div>`;
+    const seg = document.getElementById('rate-seg');
+    if (seg) {
+      seg.style.visibility = d.kind === 'skater' ? 'visible' : 'hidden';
+      seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b.dataset.rate === 'pg') === perGame));
+    }
   };
 
   // ---- full tables --------------------------------------------------------
@@ -69,7 +81,6 @@ export async function pageStats(ctx, id, mode = {}) {
   ];
 
   const tableHtml = (id, cols, noun) => `<div class="sx" id="${id}">
-      <div class="sx-chips" role="group" aria-label="Choose the stat to show">${cols.filter((c) => !c.always).map((c) => `<button type="button" data-k="${c.k}">${esc(c.t)}</button>`).join('')}</div>
       <div class="card"><table class="sx-tbl"><thead></thead><tbody></tbody></table></div></div>`;
 
   function mount(id, cols, list, firstHead, defaultSort, qualifies) {
@@ -90,11 +101,8 @@ export async function pageStats(ctx, id, mode = {}) {
         const d = (Number.isFinite(x) ? x : dir === 1 ? Infinity : -Infinity) - (Number.isFinite(y) ? y : dir === 1 ? Infinity : -Infinity);
         return (d ? d * dir : 0) || b.t.points - a.t.points || a.name.localeCompare(b.name);
       });
-      thead.innerHTML = `<tr><th class="rank">#</th><th class="l">${firstHead}</th><th class="l">Team</th>${cols.map((c) => `<th data-k="${c.k}" class="sortable${c.strong ? ' strong' : ''}${c.k === sort.k ? ' sorted' : ''}${c.always ? '' : ' opt'}" title="${esc(c.title || '')}" aria-sort="${c.k === sort.k ? (dir === 1 ? 'ascending' : 'descending') : 'none'}" role="columnheader" tabindex="0">${esc(c.t)}<i class="arr">${c.k === sort.k ? (dir === 1 ? '▲' : '▼') : ''}</i></th>`).join('')}</tr>`;
-      tbody.innerHTML = rows.map((p, i) => `<tr><td class="rank">${i + 1}</td><td class="l">${link(p)}</td><td class="l muted">${esc(teamOf(p))}</td>${cols.map((c) => `<td data-k="${c.k}" class="${c.k === sort.k ? 'sorted ' : ''}${c.strong ? 'strong' : ''}${c.always ? '' : ' opt'}">${c.f(p)}</td>`).join('')}</tr>`).join('');
-      root.querySelectorAll('.sx-chips button').forEach((b) => b.classList.toggle('on', b.dataset.k === sort.k));
-      // Phones show one stat column at a time: the one being sorted.
-      root.querySelectorAll('[data-k].opt').forEach((el) => el.classList.toggle('mshow', el.dataset.k === sort.k));
+      thead.innerHTML = `<tr><th class="rank">#</th><th class="l">${firstHead}</th><th class="l">Team</th>${cols.map((c) => `<th data-k="${c.k}" class="sortable${c.strong ? ' strong' : ''}${c.k === sort.k ? ' sorted' : ''}" title="${esc(c.title || '')}" aria-sort="${c.k === sort.k ? (dir === 1 ? 'ascending' : 'descending') : 'none'}" role="columnheader" tabindex="0">${esc(c.t)}<i class="arr">${c.k === sort.k ? (dir === 1 ? '▲' : '▼') : ''}</i></th>`).join('')}</tr>`;
+      tbody.innerHTML = rows.map((p, i) => `<tr><td class="rank">${i + 1}</td><td class="l">${link(p)}</td><td class="l muted">${esc(teamOf(p))}</td>${cols.map((c) => `<td data-k="${c.k}" class="${c.k === sort.k ? 'sorted ' : ''}${c.strong ? 'strong' : ''}">${c.f(p)}</td>`).join('')}</tr>`).join('');
     };
     const pick = (k) => {
       const c = byKey[k];
@@ -104,12 +112,7 @@ export async function pageStats(ctx, id, mode = {}) {
     };
     root.addEventListener('click', (e) => {
       const th = e.target.closest('th[data-k]');
-      const chip = e.target.closest('.sx-chips button');
       if (th) pick(th.dataset.k);
-      else if (chip) {
-        // Chips pick a stat; tapping the active one flips the order.
-        pick(chip.dataset.k);
-      }
     });
     root.addEventListener('keydown', (e) => {
       const th = e.target.closest('th[data-k]');
@@ -121,33 +124,33 @@ export async function pageStats(ctx, id, mode = {}) {
   // ---- page ---------------------------------------------------------------
   const q = (extra) => `#/stats/${esc(season.id)}${extra}`;
   const poPart = mode.playoffs ? '/playoffs' : '';
-  let perGame = hasGp;
-  const drawBoards = () => {
-    const html = [...skaterBoards(perGame), ...goalieBoards()].filter(Boolean).join('');
-    document.getElementById('boards').innerHTML = html ? `<div class="grid">${html}</div>` : '<p class="muted">No stats recorded for this selection.</p>';
-    document.querySelectorAll('#rate-seg button').forEach((b) => b.classList.toggle('on', (b.dataset.rate === 'pg') === perGame));
-  };
-
   app.innerHTML = `<h1>Stats</h1>
     <div class="bar">${seasonPicker(seasons, season, 'stats')}
       <span class="seg"><button data-go="${q('')}" class="${!mode.playoffs ? 'on' : ''}">Regular season</button><button data-go="${q('/playoffs')}" class="${mode.playoffs ? 'on' : ''}">Playoffs</button></span>
-      <span class="seg"><button data-go="${q(poPart)}" class="${!mode.subs ? 'on' : ''}">Rostered players</button><button data-go="${q(poPart + '/subs')}" class="${mode.subs ? 'on' : ''}">Subs</button></span>
-      ${hasGp ? '<span class="seg" id="rate-seg"><button type="button" data-rate="pg">Per game</button><button type="button" data-rate="tot">Totals</button></span>' : ''}</div>
+      <span class="seg"><button data-go="${q(poPart)}" class="${!mode.subs ? 'on' : ''}">Rostered players</button><button data-go="${q(poPart + '/subs')}" class="${mode.subs ? 'on' : ''}">Subs</button></span></div>
     ${seasonNote(season)}
     ${!hasGp && skaters.length ? '<p class="note">This season\'s old sheet did not record games played, so per-game numbers are not available.</p>' : ''}
     ${mode.subs ? '<p class="muted">Stats earned as a sub are kept separate from a player\'s regular stats.</p>' : ''}
-    <div id="boards"></div>
+    ${skaters.length || goalies.length ? `<div class="bar"><h2 style="margin:0">Leaders</h2>${hasGp ? '<span class="seg" id="rate-seg"><button type="button" data-rate="pg">Per game</button><button type="button" data-rate="tot">Totals</button></span>' : ''}</div><div id="lead"></div>` : '<p class="muted">No stats recorded for this selection.</p>'}
     ${skaters.length ? `<h2>All skaters</h2>${tableHtml('sk-tbl', skCols)}` : ''}
     ${goalies.length ? `<h2>All goalies</h2>${tableHtml('g-tbl', gCols)}` : ''}`;
 
-  drawBoards();
-  const seg = document.getElementById('rate-seg');
-  if (seg) seg.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-rate]');
-    if (!b) return;
-    perGame = b.dataset.rate === 'pg';
-    drawBoards();
-  });
+  if (document.getElementById('lead')) {
+    drawLeaders();
+    document.getElementById('lead').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-lead]');
+      if (!b) return;
+      leadKey = b.dataset.lead;
+      drawLeaders();
+    });
+    const seg = document.getElementById('rate-seg');
+    if (seg) seg.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-rate]');
+      if (!b) return;
+      perGame = b.dataset.rate === 'pg';
+      drawLeaders();
+    });
+  }
   const rateKeys = new Set(RATE_KEYS.map((r) => r[1]));
   mount('sk-tbl', skCols, skaters, 'Player', hasGp ? { k: 'ppg', dir: -1 } : { k: 'points', dir: -1 }, hasGp ? (p, k) => !rateKeys.has(k) || p.t.gp >= minGp : null);
   mount('g-tbl', gCols, goalies, 'Goalie', { k: 'gaa', dir: 1 }, (p, k) => k !== 'gaa' || p.t.gs >= minGs);

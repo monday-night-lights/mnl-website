@@ -173,13 +173,11 @@ td.strong, th.strong { font-weight: 700; }
 .sx-tbl td.sorted { background: #f3f8fe; font-weight: 700; }
 .sx-tbl th .arr { font-style: normal; display: inline-block; width: 1em; margin-left: 2px; font-size: 10px; }
 .sx-tbl td.rank, .sx-tbl th.rank { width: 32px; padding-right: 2px; text-align: right; color: var(--muted); }
-.sx-chips { display: none; gap: 6px; overflow-x: auto; margin: 0 0 10px; padding-bottom: 2px; }
+.sx-chips { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 10px; padding-bottom: 2px; }
 .sx-chips button { flex: none; font: inherit; font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
 .sx-chips button.on { background: var(--head); color: #fff; border-color: var(--head); }
 .legend { font-size: 13px; }
 @media (max-width: 720px) {
-  .sx-chips { display: flex; }
-  .sx-tbl .opt:not(.mshow) { display: none; }
-  .sx-tbl td.l.muted { font-size: 13px; white-space: normal; }
   .sx-tbl th, .sx-tbl td { padding: 9px 6px; }
+  .sx-tbl td.l.muted { font-size: 13px; }
 }

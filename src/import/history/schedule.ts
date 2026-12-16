@@ -29,7 +29,7 @@ export interface ScheduleParse {
   teams: string[];
 }
 
-const PLAYOFF_WEEK = /semi|final|playoff|bracket|champ|quarter|round|bye|wild/i;
+export const PLAYOFF_WEEK = /semi|final|playoff|bracket|champ|quarter|round|bye|wild/i;
 
 export function cleanTeam(name: string): string {
   return name.replace(/^#\d+\s*/, '').trim();

@@ -19,9 +19,9 @@ import type {
 import { scoreFromLines } from '../../engine/scores.js';
 import { computeStandings, type StandingsRow } from '../../engine/standings.js';
 import { parseCsvObjects } from '../../util/csv.js';
-import { gameId, importGameLog, slug, type GameLogRow, type ScheduleRow } from '../sheet-game-log.js';
+import { gameId, importGameLog, sheetDate, slug, to24h, type GameLogRow, type ScheduleRow } from '../sheet-game-log.js';
 import { normalizeLog, parseSubName, scheduleRows, type LogIssue } from './gamelogs.js';
-import { parseSchedule, teamKey, type ScheduleGame } from './schedule.js';
+import { PLAYOFF_WEEK, parseSchedule, teamKey, type ScheduleGame } from './schedule.js';
 import { HISTORY_SEASONS, seasonFor, type SeasonSource } from './seasons.js';
 import { parseStatsTab, type StatsRow } from './totals.js';
 
@@ -560,7 +560,7 @@ function scoreChecks(seasonId: string, games: Game[], lines: StatLine[], issues:
   if (noLines.length) issues.push(`${noLines.length} played games have a score but no player stat lines: ${noLines.slice(0, 5).join('; ')}${noLines.length > 5 ? '; ...' : ''}.`);
 }
 
-/** Fall 2026, read from its Game Log, Schedule and Draft Results tabs. Only the games already played are imported. */
+/** Fall 2026, read from its Game Log, Schedule and Draft Results tabs. Games already played are final; the rest of the schedule is imported as scheduled. */
 export function importFall2026(dir: string, players: PlayerRegistry): SeasonImport {
   const season: Season = {
     id: '2026-fall',
@@ -583,11 +583,30 @@ export function importFall2026(dir: string, players: PlayerRegistry): SeasonImpo
   const idOf = (raw: string) => slug(names[raw.trim()] ?? raw);
 
   const draftPosition = Object.fromEntries(draft.filter((d) => d.Round === '1').map((d) => [slug(d.Team!), Number(d.Pick)]));
-  const dates = imp.games.map((g) => g.date).sort();
+  const dates = imp.games.filter((g) => g.status === 'FINAL').map((g) => g.date).sort();
   season.startDate = dates[0];
   season.endDate = dates.at(-1);
 
   for (const g of imp.games) Object.assign(g, scoreFromLines(g, imp.statLines.filter((l) => l.gameId === g.id)));
+
+  // Games still to be played: every scheduled row between two known teams that has no result yet.
+  // (Playoff rows whose teams are not known yet are left out until the matchups are set.)
+  const known = new Set(imp.teams.map((t) => t.id));
+  for (const r of schedule) {
+    if (!r.Date?.trim() || !r['Home Team']?.trim() || !r['Away Team']?.trim()) continue;
+    const date = sheetDate(r.Date, season);
+    const h = slug(r['Home Team']);
+    const a = slug(r['Away Team']);
+    const id = gameId(season.id, date, h, a);
+    if (!known.has(h) || !known.has(a) || imp.games.some((g) => g.id === id)) continue;
+    const game: Game = { id, seasonId: season.id, type: PLAYOFF_WEEK.test(r.Week ?? '') ? 'PLAYOFF' : 'REGULAR', date, homeTeamId: h, awayTeamId: a, status: 'SCHEDULED' };
+    if (r.Week?.trim()) game.week = r.Week.trim();
+    const time = to24h(r.Time);
+    if (time) game.time = time;
+    if (r.Ice?.trim()) game.rink = r.Ice.trim();
+    imp.games.push(game);
+  }
+  imp.games.sort((x, y) => (x.date + (x.time ?? '') < y.date + (y.time ?? '') ? -1 : 1));
 
   const goalies = new Set(imp.statLines.filter((l) => l.role === 'GOALIE' && !l.isSub).map((l) => `${l.playerId}|${l.teamId}`));
   const stints: RosterStint[] = [];
@@ -627,7 +646,7 @@ export function importFall2026(dir: string, players: PlayerRegistry): SeasonImpo
     playersSubOnly: new Set(imp.statLines.filter((l) => l.isSub).map((l) => l.playerId)).size,
     rosterStints: stints.length,
     issues: [],
-    gaps: ['Fall 2026 is imported as played so far; the remaining scheduled games are left out.'],
+    gaps: ['Fall 2026 is imported as played so far; games not yet played are added as scheduled (playoff matchups are added once the teams are known).'],
     standings,
   };
   return {

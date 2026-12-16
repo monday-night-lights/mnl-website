@@ -64,7 +64,7 @@ export const teamLogo = (teamId, cls = '', seasonId = '', kind = 'primary') =>
 //                  Leave out `to` for "still current". Anything left out falls back to the all-time colors.
 //
 export const TEAM_COLORS = {
-  whalers: { primary: '#14284b', alternate: '#0b6b3a' },
+  whalers: { primary: '#14284b', alternate: '#3dbb7b' },
   tigers: { primary: '#f5c400', alternate: '#111111' },
   nordiques: { primary: '#8fc7ee', alternate: '#d6232a' },
   americans: { primary: '#c8102e', alternate: '#1d4f9f' },
@@ -76,7 +76,7 @@ export const TEAM_COLORS = {
 // Fall 2026 jerseys. Add a new entry (with from/to) when a team changes colors for a season.
 // The Whalers had no change noted, so they use their all-time colors.
 export const SEASON_COLORS = {
-  nordiques: [{ from: '2026-fall', to: '2026-fall', primary: '#f2b705', alternate: '#111111' }],
+  nordiques: [{ from: '2026-fall', to: '2026-fall', primary: '#b4975a', alternate: '#111111' }],
   'golden-seals': [{ from: '2026-fall', to: '2026-fall', primary: '#f4a259', alternate: '#111111' }],
   americans: [{ from: '2026-fall', to: '2026-fall', primary: '#c8102e', alternate: '#ffffff' }],
   tigers: [{ from: '2026-fall', to: '2026-fall', primary: '#6bb7e8', alternate: '#14305e' }],

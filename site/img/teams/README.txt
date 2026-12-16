@@ -1,4 +1,5 @@
-Team logos, one PNG per team named by team id (default, original crest):
+Team logos.
+Primary logo, one PNG per team named by team id (the timeless logo and the fallback everywhere):
 whalers.png  tigers.png  nordiques.png  americans.png  north-stars.png  golden-seals.png  scouts.png
-A team with no file shows no logo. For a team whose logo changed with new jerseys, add the new file here
-and list it in LOGO_CHANGES in site/teams.js with the first season it applies from.
+Extra logos (jersey crests, alternates, anything else): put the PNG here and list it in EXTRA_LOGOS in
+site/teams.js with its kind (jersey / alternate / other) and the seasons it applies to. See the comment there.

@@ -31,20 +31,32 @@ describe('matchup notes', () => {
 });
 
 // @ts-expect-error plain JavaScript module served to the browser
-import { logoFile, seasonOrder } from '../site/teams.js';
+import { extraLogos, logoFile, seasonOrder } from '../site/teams.js';
 
 describe('team logos', () => {
-  const changes = { whalers: [{ from: '2024-fall', file: 'whalers-2024.png' }, { from: '2026-spring', file: 'whalers-2026s.png' }] };
+  const extras = {
+    whalers: [
+      { file: 'w-jersey-2024.png', kind: 'jersey', from: '2024-fall' },
+      { file: 'w-jersey-2026.png', kind: 'jersey', from: '2026-spring' },
+      { file: 'w-alt-2024.png', kind: 'alternate', from: '2024-fall', to: '2025-fall' },
+    ],
+  };
   it('orders spring before fall of the same year', () => {
     expect(seasonOrder('2025-spring')).toBeLessThan(seasonOrder('2025-fall'));
   });
-  it('uses the default until a newer logo starts, then the newest one that applies', () => {
-    expect(logoFile('whalers', '2023-fall', changes)).toBe('whalers.png');
-    expect(logoFile('whalers', '2025-fall', changes)).toBe('whalers-2024.png');
-    expect(logoFile('whalers', '2026-fall', changes)).toBe('whalers-2026s.png');
-    expect(logoFile('tigers', '2026-fall', changes)).toBe('tigers.png');
+  it('always uses the primary logo unless a kind is asked for', () => {
+    expect(logoFile('whalers', '2026-fall', 'primary', extras)).toBe('whalers.png');
+    expect(logoFile('whalers', '', 'jersey', extras)).toBe('whalers.png');
   });
-  it('uses the newest logo when no season is given', () => {
-    expect(logoFile('whalers', '', changes)).toBe('whalers-2026s.png');
+  it('uses the newest extra of a kind that applies to the season, else the primary', () => {
+    expect(logoFile('whalers', '2023-fall', 'jersey', extras)).toBe('whalers.png');
+    expect(logoFile('whalers', '2025-fall', 'jersey', extras)).toBe('w-jersey-2024.png');
+    expect(logoFile('whalers', '2026-fall', 'jersey', extras)).toBe('w-jersey-2026.png');
+    expect(logoFile('tigers', '2026-fall', 'jersey', extras)).toBe('tigers.png');
+  });
+  it('keeps each kind separate and honours an end season', () => {
+    expect(logoFile('whalers', '2025-fall', 'alternate', extras)).toBe('w-alt-2024.png');
+    expect(logoFile('whalers', '2026-fall', 'alternate', extras)).toBe('whalers.png');
+    expect(extraLogos('whalers', '2025-fall', undefined, extras).map((l: { file: string }) => l.file).sort()).toEqual(['w-alt-2024.png', 'w-jersey-2024.png']);
   });
 });

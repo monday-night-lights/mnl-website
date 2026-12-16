@@ -277,7 +277,7 @@ async function pageTeam(seasonId, teamId) {
       <td class="l">${final ? `<span class="tag ${won ? 'good' : 'bad'}">${won ? 'W' : 'L'}${g.result === 'OT' || g.result === 'SO' ? ` ${g.result}` : ''}</span> ${mineS ?? ''}-${theirS ?? ''}` : esc(clock(g.time))}</td></tr>`;
   };
 
-  app.innerHTML = `<h1 class="team-h">${teamLogo(teamId, 'tl-head', season.id)}${esc(names[teamId])}</h1>
+  app.innerHTML = `<h1 class="team-h">${teamLogo(teamId, 'tl-head', season.id, 'jersey')}${esc(names[teamId])}</h1>
     <div class="bar">${seasonPicker(seasons, season, `team-${teamId}`)}<a href="#/standings/${esc(season.id)}">All standings</a></div>
     ${row ? `<div class="stats"><div class="stat"><b>${pos + 1}</b><span>Place</span></div><div class="stat"><b>${row.points}</b><span>Points</span></div><div class="stat"><b>${row.w + row.otw}-${row.l + row.otl}</b><span>Record</span></div><div class="stat"><b>${row.gf}-${row.ga}</b><span>Goals for-against</span></div><div class="stat"><b>${streak(row.streak)}</b><span>Streak</span></div></div>` : ''}
     <h2>Skaters</h2>${table(skHead, sk('rostered'))}

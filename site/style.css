@@ -115,3 +115,17 @@ td.strong, th.strong { font-weight: 700; }
 .tl-card, .tl-board { background: rgba(255,255,255,.92); border-radius: 50%; padding: 4px; box-sizing: border-box; }
 .tl-row { background: #fff; border-radius: 50%; padding: 2px; box-sizing: border-box; }
 .tl-head { background: #fff; border-radius: 50%; padding: 4px; box-sizing: border-box; border: 1px solid #dbe3ec; }
+
+/* Preview and box score pages on a phone */
+@media (max-width: 720px) {
+  .gm-team:last-child .gm-name { justify-content: flex-start; }
+  .gm-team:last-child .tl-board { order: 0; margin: 0 12px 0 0; }
+  .gm-teams { gap: 18px; }
+  .gm-board { padding: 16px 18px; }
+  .gm-cmp { table-layout: fixed; width: 100%; }
+  .gm-cmp td { width: 26%; font-size: 15px; padding: 9px 4px; }
+  .gm-cmp th { width: 48%; font-size: 11px; letter-spacing: .02em; padding: 9px 4px; }
+  .gm-list li { flex-direction: column; gap: 0; }
+  .gm-list li .muted { font-size: 14px; }
+  .gm-form { font-size: 15px; }
+}

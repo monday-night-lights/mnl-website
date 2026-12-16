@@ -81,7 +81,7 @@ export async function pageGame(ctx, gameId) {
   const as = final ? (g.awayScore ?? data.score.away) : data.score.away;
   const head = (id, score, win) => {
     const r = rankOf[id];
-    return `<div class="gm-team${win ? ' win' : ''}"><div class="gm-name">${teamLogo(id, 'tl-board', g.seasonId)}${teamLink(id)}</div>
+    return `<div class="gm-team${win ? ' win' : ''}"><div class="gm-name">${teamLogo(id, 'tl-board', g.seasonId, 'jersey')}${teamLink(id)}</div>
       <div class="gm-rec">${r ? `${r.w + r.otw}-${r.l + r.otl} · ${ordinal(r.rank)} place · ${r.points} pts` : ''}</div>
       ${final || live ? `<div class="gm-score">${score ?? 0}</div>` : ''}</div>`;
   };

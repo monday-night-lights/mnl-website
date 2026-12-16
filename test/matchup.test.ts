@@ -29,3 +29,22 @@ describe('matchup notes', () => {
     expect(tags(matchupNotes(t('A', 1, 26), t('B', 2, 25), { playoffTeams: 6, inSeason: false }))).toEqual([]);
   });
 });
+
+// @ts-expect-error plain JavaScript module served to the browser
+import { logoFile, seasonOrder } from '../site/teams.js';
+
+describe('team logos', () => {
+  const changes = { whalers: [{ from: '2024-fall', file: 'whalers-2024.png' }, { from: '2026-spring', file: 'whalers-2026s.png' }] };
+  it('orders spring before fall of the same year', () => {
+    expect(seasonOrder('2025-spring')).toBeLessThan(seasonOrder('2025-fall'));
+  });
+  it('uses the default until a newer logo starts, then the newest one that applies', () => {
+    expect(logoFile('whalers', '2023-fall', changes)).toBe('whalers.png');
+    expect(logoFile('whalers', '2025-fall', changes)).toBe('whalers-2024.png');
+    expect(logoFile('whalers', '2026-fall', changes)).toBe('whalers-2026s.png');
+    expect(logoFile('tigers', '2026-fall', changes)).toBe('tigers.png');
+  });
+  it('uses the newest logo when no season is given', () => {
+    expect(logoFile('whalers', '', changes)).toBe('whalers-2026s.png');
+  });
+});

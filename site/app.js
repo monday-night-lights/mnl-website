@@ -218,9 +218,9 @@ async function pageSchedule(id, mode = {}) {
     const aw = final && g.winnerTeamId === g.awayTeamId;
     const label = final ? (g.result === 'OT' ? 'Final/OT' : g.result === 'SO' ? 'Final/SO' : g.result === 'FORFEIT' ? 'Forfeit' : 'Final') : g.status === 'LIVE' ? 'LIVE' : '';
     const score = (s) => (final && s !== undefined ? s : '');
-    return `<div class="game"><div class="t ${aw ? 'win' : ''}"><a href="#/team/${esc(season.id)}/${esc(g.awayTeamId)}">${teamLogo(g.awayTeamId, 'tl-row')}${esc(names[g.awayTeamId] || g.awayTeamId)}</a><span>${score(g.awayScore)}</span></div>
+    return `<div class="game"><div class="t ${aw ? 'win' : ''}"><a href="#/team/${esc(season.id)}/${esc(g.awayTeamId)}">${teamLogo(g.awayTeamId, 'tl-row', season.id)}${esc(names[g.awayTeamId] || g.awayTeamId)}</a><span>${score(g.awayScore)}</span></div>
       <div class="mid">${esc(label)}${label && g.time ? '<br>' : ''}${esc(clock(g.time))}${g.rink ? `<br>${esc(g.rink)}` : ''}<br><a href="#/game/${esc(g.id)}">${final ? 'Box score' : 'Preview'}</a></div>
-      <div class="t ${hw ? 'win' : ''}"><a href="#/team/${esc(season.id)}/${esc(g.homeTeamId)}">${teamLogo(g.homeTeamId, 'tl-row')}${esc(names[g.homeTeamId] || g.homeTeamId)}</a><span>${score(g.homeScore)}</span></div></div>`;
+      <div class="t ${hw ? 'win' : ''}"><a href="#/team/${esc(season.id)}/${esc(g.homeTeamId)}">${teamLogo(g.homeTeamId, 'tl-row', season.id)}${esc(names[g.homeTeamId] || g.homeTeamId)}</a><span>${score(g.homeScore)}</span></div></div>`;
   };
   const days = (items) => {
     const by = new Map();
@@ -277,7 +277,7 @@ async function pageTeam(seasonId, teamId) {
       <td class="l">${final ? `<span class="tag ${won ? 'good' : 'bad'}">${won ? 'W' : 'L'}${g.result === 'OT' || g.result === 'SO' ? ` ${g.result}` : ''}</span> ${mineS ?? ''}-${theirS ?? ''}` : esc(clock(g.time))}</td></tr>`;
   };
 
-  app.innerHTML = `<h1 class="team-h">${teamLogo(teamId, 'tl-head')}${esc(names[teamId])}</h1>
+  app.innerHTML = `<h1 class="team-h">${teamLogo(teamId, 'tl-head', season.id)}${esc(names[teamId])}</h1>
     <div class="bar">${seasonPicker(seasons, season, `team-${teamId}`)}<a href="#/standings/${esc(season.id)}">All standings</a></div>
     ${row ? `<div class="stats"><div class="stat"><b>${pos + 1}</b><span>Place</span></div><div class="stat"><b>${row.points}</b><span>Points</span></div><div class="stat"><b>${row.w + row.otw}-${row.l + row.otl}</b><span>Record</span></div><div class="stat"><b>${row.gf}-${row.ga}</b><span>Goals for-against</span></div><div class="stat"><b>${streak(row.streak)}</b><span>Streak</span></div></div>` : ''}
     <h2>Skaters</h2>${table(skHead, sk('rostered'))}

@@ -159,7 +159,7 @@ export async function pageHome(ctx) {
       const final = g.status === 'FINAL';
       const live = g.status === 'LIVE';
       const showScore = final || live;
-      const line = (id, score, win) => `<div class="hg-team${win ? ' win' : ''}"><span class="hg-who"><span class="hg-name">${teamLogo(id, 'tl-card')}${esc(tn(id))}</span><span class="hg-rec">${esc(recLine(id))}</span></span><span class="hg-aside">${showScore ? `<b data-score="${esc(g.id)}:${id === g.homeTeamId ? 'home' : 'away'}">${score ?? 0}</b>` : ''}</span></div>`;
+      const line = (id, score, win) => `<div class="hg-team${win ? ' win' : ''}"><span class="hg-who"><span class="hg-name">${teamLogo(id, 'tl-card', season.id)}${esc(tn(id))}</span><span class="hg-rec">${esc(recLine(id))}</span></span><span class="hg-aside">${showScore ? `<b data-score="${esc(g.id)}:${id === g.homeTeamId ? 'home' : 'away'}">${score ?? 0}</b>` : ''}</span></div>`;
       const status = final ? `Final${g.result === 'OT' ? '/OT' : g.result === 'SO' ? '/SO' : ''} · ${esc(shortDate(g.date))}`
         : live ? '<span class="hg-live"><i></i>Live</span>'
         : g.date < todayIso ? `<span>${esc(shortDate(g.date))} · Pending</span>` : `<span class="hg-time">${esc(shortDate(g.date))}</span>`;
@@ -210,7 +210,7 @@ export async function pageHome(ctx) {
     const rows = standingsData.standings;
     const live = rows.some((r) => r.gamesRemaining > 0);
     const strkColor = (x) => (x > 0 ? 'up' : x < 0 ? 'down' : '');
-    const standRows = rows.map((r, i) => `<tr><td class="l"><span class="rk">${i + 1}.</span> <a href="#/team/${esc(season.id)}/${esc(r.teamId)}">${teamLogo(r.teamId, 'tl-row')}${esc(names[r.teamId] || r.teamId)}</a></td><td>${r.gp}</td><td>${r.w}-${r.l}-${r.otw}-${r.otl}</td><td>${signed(r.gd)}</td><td class="${strkColor(r.streak)}">${esc(streak(r.streak))}</td>${live ? `<td class="dim">${r.maxPoints}</td>` : ''}<td class="pts">${r.points}</td></tr>`).join('');
+    const standRows = rows.map((r, i) => `<tr><td class="l"><span class="rk">${i + 1}.</span> <a href="#/team/${esc(season.id)}/${esc(r.teamId)}">${teamLogo(r.teamId, 'tl-row', season.id)}${esc(names[r.teamId] || r.teamId)}</a></td><td>${r.gp}</td><td>${r.w}-${r.l}-${r.otw}-${r.otl}</td><td>${signed(r.gd)}</td><td class="${strkColor(r.streak)}">${esc(streak(r.streak))}</td>${live ? `<td class="dim">${r.maxPoints}</td>` : ''}<td class="pts">${r.points}</td></tr>`).join('');
     document.getElementById('standings').innerHTML = `
       <div class="sec-head"><h2>Standings</h2><span class="dim">${esc(season.name)}${live ? '' : ' final'}</span></div>
       <div class="scroll"><table class="st"><thead><tr><th class="l">Team</th><th>GP</th><th title="Wins, losses, overtime wins, overtime losses">W-L-OTW-OTL</th><th>GD</th><th>Strk</th>${live ? '<th>Max</th>' : ''}<th>Pts</th></tr></thead><tbody>${standRows}</tbody></table></div>

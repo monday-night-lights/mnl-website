@@ -138,7 +138,7 @@ export async function pageHome(ctx) {
           <div class="intro">
             <p class="intro-t">Monday Night Lights Hockey League · Hazel Park, Michigan</p>
             <p class="intro-h">The most prestigious hockey league in Southeastern Michigan.</p>
-            <p class="intro-d">Adult hockey every Monday night for over a decade. ${rows.length} teams, a regular season, then playoffs and a champion. ${esc(season.name)} is the current season.</p>
+            <p class="intro-d">A draft league for over a decade.</p>
           </div>
           <div class="hero-head">
             <div><div class="kicker">${kicker}</div><h1>${esc(heading)}</h1>${subline}</div>

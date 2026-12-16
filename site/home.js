@@ -199,6 +199,7 @@ function initTicker() {
     }
   };
   fit();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
   let t;
   window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fit, 150); });
 }

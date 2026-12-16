@@ -89,6 +89,10 @@ resource "aws_iam_policy" "deploy" {
     Statement = [
       { Sid = "StateList", Effect = "Allow", Action = ["s3:ListBucket", "s3:GetBucketVersioning"], Resource = aws_s3_bucket.state.arn },
       { Sid = "StateObjects", Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], Resource = "${aws_s3_bucket.state.arn}/*" },
+      { Sid = "SiteBucket", Effect = "Allow", Action = "s3:*",
+      Resource = ["arn:aws:s3:::mnl-website-site-*", "arn:aws:s3:::mnl-website-site-*/*"] },
+      # CloudFront cannot limit "create" to a name, so this covers CloudFront only (it grants nothing else).
+      { Sid = "SiteCloudFront", Effect = "Allow", Action = "cloudfront:*", Resource = "*" },
       { Sid = "Lambda", Effect = "Allow", Action = "lambda:*",
       Resource = ["arn:aws:lambda:${local.r}:${local.acct}:function:mnl-website-*", "arn:aws:lambda:${local.r}:${local.acct}:function:mnl-website-*:*"] },
       { Sid = "DynamoDB", Effect = "Allow", Action = "dynamodb:*",

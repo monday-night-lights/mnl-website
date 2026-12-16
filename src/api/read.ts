@@ -24,7 +24,7 @@ export function forgetCached(prefix: string) {
 
 export async function listSeasons(): Promise<Season[]> {
   const items = await query<Season>(LEAGUE_PK, { prefix: prefixes.seasons });
-  return items.sort((a, b) => b.year - a.year || (a.type < b.type ? 1 : -1));
+  return items.sort((a, b) => b.year - a.year || (a.type < b.type ? -1 : 1));
 }
 
 export async function getSeason(id: string): Promise<Season> {

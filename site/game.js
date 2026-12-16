@@ -1,6 +1,9 @@
 // Game page: a preview before the game, the box score after it.
 // Plain JavaScript, no build step. Called from app.js with a few shared helpers.
 
+import { matchupNotes } from './matchup.js';
+import { teamLogo } from './teams.js';
+
 const ordinal = (n) => {
   const v = n % 100;
   return `${n}${[, 'st', 'nd', 'rd'][(v - 20) % 10] || [, 'st', 'nd', 'rd'][v] || 'th'}`;
@@ -78,7 +81,7 @@ export async function pageGame(ctx, gameId) {
   const as = final ? (g.awayScore ?? data.score.away) : data.score.away;
   const head = (id, score, win) => {
     const r = rankOf[id];
-    return `<div class="gm-team${win ? ' win' : ''}"><div class="gm-name">${teamLink(id)}</div>
+    return `<div class="gm-team${win ? ' win' : ''}"><div class="gm-name">${teamLogo(id, 'tl-board')}${teamLink(id)}</div>
       <div class="gm-rec">${r ? `${r.w + r.otw}-${r.l + r.otl} · ${ordinal(r.rank)} place · ${r.points} pts` : ''}</div>
       ${final || live ? `<div class="gm-score">${score ?? 0}</div>` : ''}</div>`;
   };
@@ -166,8 +169,12 @@ export async function pageGame(ctx, gameId) {
 
   const formCol = (id) => `<div class="gm-col"><h3>${teamLink(id)}</h3>${recent(id).map((x) => outcome(x, id)).join('') || '<p class="muted">No games played yet.</p>'}</div>`;
   const stake = g.type === 'PLAYOFF' ? 'A playoff game.' : season ? `Regular season: top ${season.playoffTeams} teams make the playoffs.` : '';
+  const view = (id) => { const r = rankOf[id]; return { name: tn(id), rank: r ? r.rank : 99, points: r ? r.points : 0, streak: r ? r.streak || 0 : 0 }; };
+  const notes = matchupNotes(view(g.awayTeamId), view(g.homeTeamId), { playoffTeams: season ? season.playoffTeams : 0, inSeason: rows.some((r) => r.gamesRemaining > 0) });
+  const watch4 = notes.length ? `<h2>What to watch</h2><div class="card gm-pad">${notes.map((n) => `<div class="gm-note"><b>${esc(n.tag)}.</b> ${esc(n.text)}</div>`).join('')}</div>` : '';
   app.innerHTML = `${nav}${scoreboard}
     ${stake ? `<p class="muted">${esc(stake)} Win in regulation for 3 points, 2 for an overtime or shootout win, 1 for an overtime or shootout loss.</p>` : ''}
+    ${watch4}
     <h2>Matchup</h2>${compare}
     <h2>Players to watch</h2>
     <div class="gm-cols"><div class="gm-col"><h3>${teamLink(g.awayTeamId)}</h3>${watch(g.awayTeamId)}</div><div class="gm-col"><h3>${teamLink(g.homeTeamId)}</h3>${watch(g.homeTeamId)}</div></div>

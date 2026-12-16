@@ -98,3 +98,16 @@ td.strong, th.strong { font-weight: 700; }
 .gm-list li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
 .gm-live { color: #167a45; font-weight: 600; }
+
+.tl { object-fit: contain; vertical-align: middle; }
+.tl-row { width: 22px; height: 22px; margin-right: 8px; }
+.tl-card { width: 34px; height: 34px; margin-right: 10px; }
+.tl-board { width: clamp(40px, 7vw, 64px); height: clamp(40px, 7vw, 64px); margin-right: 12px; }
+.gm-team:last-child .tl-board { margin: 0 0 0 12px; order: 2; }
+.tl-head { width: 56px; height: 56px; margin-right: 14px; }
+.team-h { display: flex; align-items: center; }
+.gm-note { padding: 8px 0; border-top: 1px solid #dbe3ec; }
+.gm-note:first-child { border-top: 0; }
+.game .t a { display: inline-flex; align-items: center; }
+.gm-name { display: flex; align-items: center; }
+.gm-team:last-child .gm-name { justify-content: flex-end; }

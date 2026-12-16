@@ -59,8 +59,8 @@ resource "aws_cognito_user_pool_client" "web" {
   allowed_oauth_flows_user_pool_client = true
   allowed_oauth_flows                  = ["code"]
   allowed_oauth_scopes                 = ["openid", "email", "profile"]
-  callback_urls                        = var.callback_urls
-  logout_urls                          = var.logout_urls
+  callback_urls                        = local.callback_urls
+  logout_urls                          = local.logout_urls
   supported_identity_providers         = concat(["COGNITO"], var.google_client_id == "" ? [] : ["Google"])
   explicit_auth_flows                  = ["ALLOW_USER_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
   prevent_user_existence_errors        = "ENABLED"

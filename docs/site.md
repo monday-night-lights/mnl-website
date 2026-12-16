@@ -1,0 +1,39 @@
+# The public stats site
+
+Plain HTML, CSS and JavaScript in `site/` (no build step). It reads the public
+API and draws standings, leaders, schedule and results, team pages and player
+pages. Fall and Spring are shown apart, sub stats are shown apart from rostered
+stats, and only Fall counts toward the "Fall career (all-time)" line.
+
+Try it on your own computer with the league history loaded from the repo,
+nothing sent to AWS:
+
+```bash
+npm ci
+npm run dev:site      # then open http://localhost:5173
+```
+
+## Hosting and cost
+
+`infra/site.tf` makes a private S3 bucket and a CloudFront distribution in front
+of it. Pushing to `main` publishes `site/` and clears the CloudFront cache.
+
+| Piece | Cost |
+| --- | --- |
+| S3 bucket | A few MB: effectively $0 |
+| CloudFront | Always-free tier is 1 TB and 10M requests a month; a league site stays at $0 |
+| Certificate (ACM) | Free |
+| Route 53 | Not used; DNS stays where mnlhl.com is today |
+
+## Putting it on beta.mnlhl.com
+
+1. Deploy once without a domain. The site is live on the `site_cloudfront_domain`
+   address (`xxxx.cloudfront.net`).
+2. In the AWS console, region **us-east-1**, request a public certificate in
+   Certificate Manager for `beta.mnlhl.com` with DNS validation. Add the CNAME
+   record it shows to mnlhl.com's DNS. When it shows Issued, copy its ARN.
+3. Set repository variables `SITE_DOMAIN` = `beta.mnlhl.com` and
+   `SITE_CERTIFICATE_ARN` = the ARN, then re-run the deploy.
+4. Add a DNS CNAME `beta` pointing to the `site_cloudfront_domain` value.
+
+`mnlhl.com` itself is not touched.

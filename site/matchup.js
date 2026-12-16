@@ -8,20 +8,22 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /**
  * Notes for one matchup, most interesting first. Each is { tag, text }.
- *  - a: the away team and b: the home team, each { name, rank, points, streak }
+ *  - a: the away team and b: the home team, each { id, name, rank, points, streak }
+ *  - meeting: their last game against each other, from lastMeeting()
  *    (streak: positive = wins in a row, negative = losses in a row)
  *  - playoffTeams: how many teams make the playoffs; inSeason: false once the regular season is over
  */
-/** A team's most recent finished game before `beforeDate`, as { gf, ga, result }, or null. */
-export function lastGame(games, teamId, beforeDate) {
-  const mine = games.filter((x) => x.status === 'FINAL' && x.homeScore !== undefined && x.awayScore !== undefined && x.result !== 'FORFEIT' && x.date < beforeDate && (x.homeTeamId === teamId || x.awayTeamId === teamId));
-  if (!mine.length) return null;
-  const x = mine.reduce((m, y) => (y.date > m.date || (y.date === m.date && (y.time || '') > (m.time || '')) ? y : m));
-  const home = x.homeTeamId === teamId;
-  return { gf: home ? x.homeScore : x.awayScore, ga: home ? x.awayScore : x.homeScore, result: x.result };
+/** The most recent finished game between two teams before `beforeDate`, as { date, winner, loser, ws, ls, result }, or null. */
+export function lastMeeting(games, idA, idB, beforeDate) {
+  const both = games.filter((x) => x.status === 'FINAL' && x.homeScore !== undefined && x.awayScore !== undefined && x.result !== 'FORFEIT' && x.date < beforeDate
+    && ((x.homeTeamId === idA && x.awayTeamId === idB) || (x.homeTeamId === idB && x.awayTeamId === idA)));
+  if (!both.length) return null;
+  const x = both.reduce((m, y) => (y.date > m.date || (y.date === m.date && (y.time || '') > (m.time || '')) ? y : m));
+  const homeWon = x.homeScore > x.awayScore;
+  return { date: x.date, winner: homeWon ? x.homeTeamId : x.awayTeamId, loser: homeWon ? x.awayTeamId : x.homeTeamId, ws: Math.max(x.homeScore, x.awayScore), ls: Math.min(x.homeScore, x.awayScore), result: x.result };
 }
 
-export function matchupNotes(a, b, { playoffTeams = 0, inSeason = true } = {}) {
+export function matchupNotes(a, b, { playoffTeams = 0, inSeason = true, meeting = null } = {}) {
   const out = [];
   const [hi, lo] = a.rank < b.rank ? [a, b] : [b, a];
 
@@ -60,23 +62,18 @@ export function matchupNotes(a, b, { playoffTeams = 0, inSeason = true } = {}) {
     out.push({ tag: 'Move up', text });
   }
 
-  // What each team's last game looked like: overtime or shootout, high scoring, or a blowout.
-  const sayLast = (t) => {
-    const l = t.last;
-    if (!l) return '';
-    const won = l.gf > l.ga;
-    const diff = Math.abs(l.gf - l.ga);
-    const verb = won ? 'won' : 'lost';
-    const loud = l.gf + l.ga >= 10;
-    let how = '';
-    if (l.result === 'OT') how = `${verb} in overtime`;
-    else if (l.result === 'SO') how = `${verb} in a shootout`;
-    else if (diff >= 5) how = `${verb} by ${diff}`;
-    else if (loud) how = verb;
-    if (!how) return '';
-    return `${t.name} ${how}, ${l.gf}-${l.ga}${loud ? `, ${/^(8|11|18)/.test(String(l.gf + l.ga)) ? "an" : "a"} ${l.gf + l.ga}-goal game` : ''}, last time out.`;
-  };
-  const lastText = [sayLast(a), sayLast(b)].filter(Boolean);
-  if (lastText.length) out.push({ tag: 'Last game', text: lastText.join(' ') });
+  // How their last meeting went: overtime or shootout, high scoring, or a blowout.
+  const m = meeting;
+  if (m) {
+    const diff = m.ws - m.ls;
+    const total = m.ws + m.ls;
+    const loud = total >= 10;
+    const verb = m.result === 'OT' ? 'in overtime' : m.result === 'SO' ? 'in a shootout' : diff >= 5 ? `by ${diff}` : '';
+    if (verb || loud) {
+      const goals = `${/^(8|11|18)/.test(String(total)) ? 'an' : 'a'} ${total}-goal game`;
+      const nameOf = (id) => (id === a.id ? a.name : b.name);
+      out.push({ tag: 'Last meeting', text: `${nameOf(m.winner)} beat ${nameOf(m.loser)} ${m.ws}-${m.ls}${verb ? ` ${verb}` : ''}${loud ? `, ${goals}` : ''}, last time they met.` });
+    }
+  }
   return out;
 }

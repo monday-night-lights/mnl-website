@@ -1,7 +1,6 @@
 // Commissioner screen: link each player to the email they sign in with, and grant or revoke admin rights.
-import { call, me } from './api-auth.js';
-import { currentUser } from './auth.js';
-import { toast } from './score.js';
+import { call } from './api-auth.js';
+import { gate, toast } from './account.js';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,17 +8,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 let state = null;
 
 export async function pageAdmin() {
-  if (!currentUser()) {
-    app.innerHTML = '<div class="sk"><h1>People</h1><p>Sign in as an admin to manage players.</p><p><a class="btn primary" href="#/signin">Sign in</a></p></div>';
-    return;
-  }
-  let who;
-  try {
-    who = await me();
-  } catch (e) {
-    app.innerHTML = `<div class="sk"><h1>People</h1><div class="note">${esc(e.message)}</div></div>`;
-    return;
-  }
+  const who = await gate('#/admin', 'manage players');
+  if (!who) return;
   if (!who.isAdmin) {
     app.innerHTML = '<div class="sk"><h1>People</h1><div class="note">Only admins can open this page.</div></div>';
     return;

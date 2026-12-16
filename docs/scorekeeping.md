@@ -1,10 +1,10 @@
-# Sign-in and the live scorekeeper
+# Sign-in (site-wide) and the live scorekeeper
 
 Pages in `site/`, plain JavaScript like the rest of the site.
 
 | Page | File | What it does |
 | --- | --- | --- |
-| `#/signin` | `score.js`, `auth.js` | Sign in or out. |
+| `#/signin` | `account.js`, `auth.js` | Sign in or out. Any page that needs to know who you are uses the shared `gate()` in `account.js`. |
 | `auth.html` | `auth.js` | Where Cognito sends people back after sign-in. |
 | `#/score` | `score.js` | Live and tonight's games for a season. |
 | `#/score/<gameId>` | `score.js` | The scorekeeper. |

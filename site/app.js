@@ -3,7 +3,8 @@
 
 import { currentUser } from './auth.js';
 import { me } from './api-auth.js';
-import { leave, pageScoreGame, pageScoreList, pageSignIn } from './score.js';
+import { leave, pageScoreGame, pageScoreList } from './score.js';
+import { pageSignIn } from './account.js';
 import { pageAdmin } from './admin.js';
 
 const API = (window.MNL && window.MNL.apiUrl) || '';

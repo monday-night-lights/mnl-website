@@ -1,7 +1,8 @@
 /* Home page. Dark, full-width sections inside the shared header and footer. */
 body.is-home { background: #0b1220; }
 body.is-home main { max-width: none; padding: 0; }
-body.is-home .foot { background: #070b14; color: #8f9bb0; }
+body main { flex: 1 0 auto; width: 100%; box-sizing: border-box; }
+body.is-home main { width: 100%; }
 .home { color: #e8edf5; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .home a { color: #fff; }
 .home a:hover { color: #ff6b6e; text-decoration: none; }
@@ -75,8 +76,8 @@ body.is-home .foot { background: #070b14; color: #8f9bb0; }
 .hl-big { font-size: 26px; color: #fff; }
 
 .news { padding-top: 44px; padding-bottom: 44px; }
-.ng { align-items: start; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
-.nc { background: #131d32; border: 1px solid #243150; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+.ng { align-items: stretch; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.nc { height: 100%; background: #131d32; border: 1px solid #243150; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
 .nc img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #1c2740; }
 .nc-b { display: flex; flex-direction: column; gap: 10px; padding: 20px 22px 24px; }
 .nc-m { font-size: 13px; color: #8f9bb0; text-transform: uppercase; letter-spacing: .08em; }
@@ -102,3 +103,15 @@ body.is-home .foot { background: #070b14; color: #8f9bb0; }
 .hg-card:hover { border-color: #e03a3e; }
 .legend { font-size: 13px; line-height: 1.5; margin: 10px 0; }
 .intro-h { margin: 0 0 12px; font: 700 clamp(34px, 5.6vw, 68px)/1 Oswald, "Arial Narrow", Impact, sans-serif; text-transform: uppercase; color: #fff; }
+
+.hg-group + .hg-group { margin-top: 28px; }
+.hg-group .hero-head { margin-bottom: 12px; }
+.hero .hg-group h1 { font-size: clamp(28px, 4.6vw, 44px); }
+.hg-more { margin: 16px 0 0; }
+.hg-live { display: inline-flex; align-items: center; gap: 6px; color: #7ee0a1; font-weight: 700; }
+.hg-live i { width: 9px; height: 9px; border-radius: 50%; background: #7ee0a1; animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .25; } }
+.hg-card.is-live { border-color: #7ee0a1; }
+.ctl .count { min-width: 64px; text-align: center; font-size: 14px; color: #d5dbe6; font-variant-numeric: tabular-nums; }
+.home .skel { opacity: .35; }
+.hero .hg .skel { height: 150px; border-radius: 12px; margin: 0; }

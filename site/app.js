@@ -32,6 +32,9 @@ function api(path) {
   return cache.get(path);
 }
 
+// Uncached read, for pages that refresh themselves (live games).
+const fresh = (path) => fetch(API + path, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
+
 const n1 = (x) => (Number.isFinite(x) ? x.toFixed(1) : '–');
 const n2 = (x) => (Number.isFinite(x) ? x.toFixed(2) : '–');
 const signed = (x) => (x > 0 ? `+${x}` : String(x));
@@ -424,8 +427,8 @@ async function route() {
   document.querySelectorAll('#nav a').forEach((el) => el.classList.toggle('on', el.dataset.nav === (page === 'team' ? 'standings' : page === 'game' ? 'schedule' : page === 'player' ? 'players' : page)));
   window.scrollTo(0, 0);
   try {
-    if (page === 'home') await pageHome({ app, api, esc, clock, longDate, shortDate, byPlayer, streak, signed, seasonsData });
-    else if (page === 'game') (a ? await pageGame({ app, api, esc, clock, longDate, shortDate, streak, signed, n2, seasonsData }, a) : notFound());
+    if (page === 'home') await pageHome({ app, api, fresh, esc, clock, longDate, shortDate, byPlayer, streak, signed, seasonsData });
+    else if (page === 'game') (a ? await pageGame({ app, api, fresh, esc, clock, longDate, shortDate, streak, signed, n2, seasonsData }, a) : notFound());
     else if (page === 'standings') await pageStandings(a);
     else if (page === 'leaders') await pageLeaders(a, { playoffs: [b, c].includes('playoffs'), subs: [b, c].includes('subs') });
     else if (page === 'schedule') await pageSchedule(a, { playoffs: b === 'playoffs' || c === 'playoffs', team: b === 'team' ? c : d });

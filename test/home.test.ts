@@ -1,22 +1,51 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript module served to the browser
-import { pickSlate } from '../site/home.js';
+import { pickGames } from '../site/home.js';
+// @ts-expect-error plain JavaScript module served to the browser
+import { liveLines } from '../site/game.js';
 
 const g = (date: string, status: string, time = '21:00') => ({ date, status, time });
 
-describe('home page slate', () => {
-  it('features every game on the next date with unplayed games', () => {
-    const s = pickSlate([g('2026-12-07', 'FINAL'), g('2026-12-14', 'SCHEDULED', '22:00'), g('2026-12-14', 'SCHEDULED', '21:00'), g('2026-12-14', 'SCHEDULED', '21:15'), g('2026-12-21', 'SCHEDULED')]);
-    expect(s.mode).toBe('upcoming');
-    expect(s.date).toBe('2026-12-14');
-    expect(s.games.map((x: { time: string }) => x.time)).toEqual(['21:00', '21:15', '22:00']);
+describe('home page games', () => {
+  it('splits the next night with unplayed games from the last night played', () => {
+    const r = pickGames([g('2026-11-30', 'FINAL'), g('2026-12-07', 'FINAL', '22:00'), g('2026-12-07', 'FINAL', '21:00'), g('2026-12-14', 'SCHEDULED', '22:00'), g('2026-12-14', 'LIVE', '21:00'), g('2026-12-21', 'SCHEDULED')]);
+    expect(r.upcoming?.date).toBe('2026-12-14');
+    expect(r.upcoming?.games.map((x: { time: string }) => x.time)).toEqual(['21:00', '22:00']);
+    expect(r.last?.date).toBe('2026-12-07');
+    expect(r.last?.games.map((x: { time: string }) => x.time)).toEqual(['21:00', '22:00']);
   });
-  it('falls back to the latest night played', () => {
-    const s = pickSlate([g('2026-12-07', 'FINAL'), g('2026-11-30', 'FINAL'), g('2026-12-07', 'FINAL', '22:00')]);
-    expect(s.mode).toBe('results');
-    expect(s.games).toHaveLength(2);
+  it('has no upcoming night once the season is done', () => {
+    const r = pickGames([g('2026-12-07', 'FINAL'), g('2026-11-30', 'FINAL')]);
+    expect(r.upcoming).toBeNull();
+    expect(r.last?.date).toBe('2026-12-07');
+  });
+  it('has no last night before the first game', () => {
+    const r = pickGames([g('2027-04-05', 'SCHEDULED')]);
+    expect(r.last).toBeNull();
+    expect(r.upcoming?.games).toHaveLength(1);
   });
   it('handles no games', () => {
-    expect(pickSlate([]).mode).toBe('none');
+    expect(pickGames([])).toEqual({ upcoming: null, last: null });
+  });
+});
+
+describe('live box score', () => {
+  const lineups = [
+    { teamId: 'a', playerId: 'a1', role: 'SKATER', displayName: 'A1', isSub: false },
+    { teamId: 'a', playerId: 'ag', role: 'GOALIE', displayName: 'AG', isSub: false },
+    { teamId: 'b', playerId: 'b1', role: 'SKATER', displayName: 'B1', isSub: false },
+    { teamId: 'b', playerId: 'bg', role: 'GOALIE', displayName: 'BG', isSub: false },
+  ];
+  it('credits goals, assists and penalties and charges the other goalie', () => {
+    const lines = liveLines(lineups, [
+      { type: 'GOAL', teamId: 'a', scorerId: 'a1', assistId: 'ag' },
+      { type: 'GOAL', teamId: 'a', scorerId: 'a1', emptyNet: true },
+      { type: 'PENALTY', teamId: 'b', penalizedId: 'b1', minutes: 2 },
+    ]);
+    const by = (id: string) => lines.find((l: { playerId: string }) => l.playerId === id);
+    expect(by('a1')).toMatchObject({ goals: 2 });
+    expect(by('ag')).toMatchObject({ assists: 1, ga: 0 });
+    expect(by('bg')).toMatchObject({ ga: 1, enga: 1 });
+    expect(by('b1')).toMatchObject({ pim: 2 });
   });
 });

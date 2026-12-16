@@ -3,7 +3,7 @@
   --head: #0f2236; --accent: #1f7ae0; --good: #1a8f4c; --bad: #c0392b;
 }
 * { box-sizing: border-box; }
-body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 .top { background: var(--head); color: #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 12px 20px; position: sticky; top: 0; z-index: 5; }
@@ -13,8 +13,19 @@ a:hover { text-decoration: underline; }
 .top nav a { color: #cfe0f2; padding: 6px 12px; border-radius: 6px; font-weight: 600; }
 .top nav a:hover { background: rgba(255,255,255,.1); text-decoration: none; }
 .top nav a.on { background: var(--accent); color: #fff; }
-main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 40px; min-height: 70vh; }
-.foot { text-align: center; color: var(--muted); font-size: 14px; padding: 24px; }
+main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 40px; }
+.foot { margin-top: auto; background: #070b14; color: #8f9bb0; font-size: 14px; padding: 28px 24px 20px; }
+.foot-in { max-width: 1200px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 16px 32px; flex-wrap: wrap; }
+.foot-id { display: flex; flex-direction: column; gap: 2px; }
+.foot-id b { color: #fff; font-size: 16px; }
+.foot-links { display: flex; gap: 20px; flex-wrap: wrap; }
+.foot-links a { color: #d5dbe6; font-weight: 600; }
+.foot-links a:hover { color: #ff6b6e; text-decoration: none; }
+.foot-copy { max-width: 1200px; margin: 18px auto 0; padding-top: 14px; border-top: 1px solid #1c2740; font-size: 13px; }
+.boot, .skel-wrap { max-width: 1100px; margin: 0 auto; padding: 24px; }
+.skel { height: 56px; margin-bottom: 10px; border-radius: 8px; background: linear-gradient(90deg, #1c2740 25%, #243150 50%, #1c2740 75%); background-size: 200% 100%; animation: skel 1.4s linear infinite; opacity: .6; }
+.boot .skel { background: linear-gradient(90deg, #e3e9f1 25%, #f1f5fa 50%, #e3e9f1 75%); background-size: 200% 100%; }
+@keyframes skel { to { background-position: -200% 0; } }
 h1 { font-size: 28px; margin: 4px 0 4px; }
 h2 { font-size: 19px; margin: 28px 0 8px; }
 h3 { font-size: 16px; margin: 18px 0 6px; }
@@ -85,3 +96,5 @@ td.strong, th.strong { font-weight: 700; }
 @media (max-width: 720px) { .gm-cols { grid-template-columns: 1fr; } .gm-teams { grid-template-columns: 1fr; text-align: left; } .gm-team:last-child { text-align: left; } .gm-at { display: none; } }
 .gm-col .card + .card { margin-top: 12px; }
 .gm-list li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+.gm-live { color: #167a45; font-weight: 600; }

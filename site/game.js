@@ -25,9 +25,35 @@ export function boxLines(lines, teamId) {
   return { skaters, goalies };
 }
 
+/**
+ * Box score lines for a game in progress, worked out from the lineups and the play log.
+ * (Finished games use the saved stat lines instead.) Goals against go to the other team's
+ * goalie, empty-net goals are counted apart, and no decisions are made until the game ends.
+ */
+export function liveLines(lineups, plays) {
+  const lines = new Map(lineups.map((l) => [l.playerId, { ...l, gp: true, goals: 0, assists: 0, assists2: 0, pim: 0, ga: 0, enga: 0, w: 0, l: 0, so: 0 }]));
+  const goalieOf = (teamId) => [...lines.values()].find((l) => l.teamId === teamId && l.role === 'GOALIE');
+  const teams = [...new Set(lineups.map((l) => l.teamId))];
+  for (const p of plays) {
+    if (p.type === 'GOAL') {
+      const sc = lines.get(p.scorerId); if (sc) sc.goals++;
+      const a1 = lines.get(p.assistId); if (a1) a1.assists++;
+      const a2 = lines.get(p.assist2Id); if (a2) a2.assists2++;
+      const g = goalieOf(teams.find((t) => t !== p.teamId));
+      if (g) (p.emptyNet ? (g.enga++) : (g.ga++));
+    } else if (p.type === 'PENALTY') {
+      const pl = lines.get(p.penalizedId); if (pl) pl.pim += p.minutes || 0;
+    }
+  }
+  return [...lines.values()];
+}
+
+let liveTimer;
+
 export async function pageGame(ctx, gameId) {
+  clearTimeout(liveTimer);
   const { app, api, esc, clock, longDate, shortDate, signed, streak, n2 } = ctx;
-  const data = await api(`/games/${encodeURIComponent(gameId)}`);
+  const data = await ctx.fresh(`/games/${encodeURIComponent(gameId)}`);
   const g = data.game;
   const [standingsData, { games }, playersData, seasons] = await Promise.all([
     api(`/seasons/${g.seasonId}/standings`),
@@ -65,8 +91,13 @@ export async function pageGame(ctx, gameId) {
   const nav = `<p class="gm-back"><a href="${sel}">&larr; Schedule &amp; results</a></p>`;
 
   // ------------------------------------------------------------------ box score
-  if (final) {
-    const lines = data.lines || [];
+  if (final || live) {
+    const lines = final ? (data.lines || []) : liveLines(data.lineups || [], data.plays || []);
+    if (live) {
+      // Refresh every few seconds while this game's page is open.
+      const hash = location.hash;
+      liveTimer = setTimeout(() => { if (location.hash === hash) pageGame(ctx, gameId).catch(() => {}); }, 6000);
+    }
     const pairs = [g.awayTeamId, g.homeTeamId];
     const sub = (l) => (l.isSub ? ' <span class="tag">Sub</span>' : '');
     const who = (id, name) => (id ? `<a href="#/player/${esc(id)}">${esc(name)}</a>` : '');
@@ -87,17 +118,17 @@ export async function pageGame(ctx, gameId) {
       const { skaters, goalies } = boxLines(lines, id);
       if (!skaters.length && !goalies.length) return '';
       const sk = skaters.map((l) => `<tr><td class="l">${who(l.playerId, l.displayName)}${sub(l)}</td><td>${l.goals}</td><td>${l.assists + l.assists2}</td><td><b>${l.goals + l.assists + l.assists2}</b></td><td>${l.pim}</td></tr>`).join('');
-      const gk = goalies.map((l) => `<tr><td class="l">${who(l.playerId, l.displayName)}${sub(l)}</td><td>${l.w ? 'W' : l.l ? 'L' : '–'}</td><td>${l.ga}</td><td>${l.enga || ''}</td><td>${l.so ? 'SO' : ''}</td></tr>`).join('');
+      const gk = goalies.map((l) => `<tr><td class="l">${who(l.playerId, l.displayName)}${sub(l)}</td><td>${final ? (l.w ? 'W' : l.l ? 'L' : '–') : ''}</td><td>${l.ga}</td><td>${l.enga || ''}</td><td>${l.so ? 'SO' : ''}</td></tr>`).join('');
       return `<div class="gm-col"><h2>${teamLink(id)}</h2>
         ${skaters.length ? `<div class="card"><table><thead><tr><th class="l">Skater</th><th title="Goals">G</th><th title="Assists">A</th><th title="Points">PTS</th><th title="Penalty minutes">PIM</th></tr></thead><tbody>${sk}</tbody></table></div>` : ''}
         ${goalies.length ? `<div class="card"><table><thead><tr><th class="l">Goalie</th><th title="Decision">Dec</th><th title="Goals against">GA</th><th title="Empty-net goals against">ENGA</th><th></th></tr></thead><tbody>${gk}</tbody></table></div>` : ''}</div>`;
     }).join('');
 
-    const note = g.result === 'SO' ? '<p class="muted">Decided in a shootout. The shootout goal is not counted in the box score.</p>'
+    const note = live ? '<p class="gm-live">Live. This page updates by itself every few seconds.</p>' : g.result === 'SO' ? '<p class="muted">Decided in a shootout. The shootout goal is not counted in the box score.</p>'
       : g.result === 'FORFEIT' ? '<p class="muted">This game was a forfeit.</p>' : '';
     app.innerHTML = `${nav}${scoreboard}${note}
       ${summary.length ? `<h2>Scoring</h2><div class="card"><table><thead><tr><th class="l">When</th><th class="l">Team</th><th class="l">Goal</th><th>Score</th></tr></thead><tbody>${summary.join('')}</tbody></table></div>` : ''}
-      ${sections ? `<h2>Box score</h2><div class="gm-cols">${sections}</div><p class="muted">G goals, A assists (including second assists), PTS points, PIM penalty minutes. Goalie GA excludes empty-net goals.</p>` : '<p class="muted pad">A detailed box score was not recorded for this game. The final score is above.</p>'}`;
+      ${sections ? `<h2>Box score</h2><div class="gm-cols">${sections}</div><p class="muted">G goals, A assists (including second assists), PTS points, PIM penalty minutes. Goalie GA excludes empty-net goals.</p>` : (live ? '<p class="muted">Lineups have not been entered yet.</p>' : '<p class="muted pad">A detailed box score was not recorded for this game. The final score is above.</p>')}`;
     return;
   }
 

@@ -46,19 +46,25 @@ export async function seasonTotals(seasonId: string): Promise<SeasonTotal[]> {
   return query<SeasonTotal>(`SEASON#${seasonId}`, { prefix: prefixes.totals });
 }
 
-/** Every StatLine in a season: one query per finished game, a few at a time. */
+/**
+ * Every StatLine in a season: one query per finished game, a few at a time.
+ * Standings and player stats both need these, so they share one short-lived copy
+ * (cleared with the rest of the season's cache whenever a game changes).
+ */
 export async function seasonStatLines(seasonId: string, games: Game[]): Promise<StatLine[]> {
-  const finals = games.filter((g) => g.status === 'FINAL');
-  const out: StatLine[] = [];
-  let next = 0;
-  const worker = async () => {
-    while (next < finals.length) {
-      const g = finals[next++]!;
-      out.push(...(await query<StatLine>(`GAME#${g.id}`, { prefix: prefixes.lines })));
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(8, finals.length) }, worker));
-  return out;
+  return cached(`season:${seasonId}:lines`, 15_000, async () => {
+    const finals = games.filter((g) => g.status === 'FINAL');
+    const out: StatLine[] = [];
+    let next = 0;
+    const worker = async () => {
+      while (next < finals.length) {
+        const g = finals[next++]!;
+        out.push(...(await query<StatLine>(`GAME#${g.id}`, { prefix: prefixes.lines })));
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(8, finals.length) }, worker));
+    return out;
+  });
 }
 
 /** Player records without the private email address. */

@@ -21,8 +21,20 @@
       <a href="#/history" data-nav="history">Seasons</a>
     </nav>
   </header>
-  <main id="app" aria-live="polite"><p class="muted pad">Loading…</p></main>
-  <footer class="foot">Monday Night Lights Hockey League · <a href="https://rules.mnlhl.com">Rules</a> · <a href="https://news.mnlhl.com">News</a></footer>
+  <main id="app" aria-live="polite"><div class="boot" aria-label="Loading"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></main>
+  <footer class="foot">
+    <div class="foot-in">
+      <div class="foot-id"><b>Monday Night Lights Hockey League</b><span>Hazel Park, Michigan</span></div>
+      <nav class="foot-links" aria-label="Social">
+        <a href="https://www.twitch.tv/mnlhl">Twitch</a>
+        <a href="https://www.instagram.com/mnl_hockey/">Instagram</a>
+        <a href="https://twitter.com/mnl_hockey">Twitter</a>
+        <a href="https://www.youtube.com/channel/UCkSRdje5r7dCKeuZaeitlXw">YouTube</a>
+      </nav>
+    </div>
+    <div class="foot-copy">&copy; <span id="yr"></span> Monday Night Lights Hockey League</div>
+  </footer>
+  <script>document.getElementById('yr').textContent = new Date().getFullYear();</script>
   <script src="config.js"></script>
   <script type="module" src="app.js"></script>
 </body>

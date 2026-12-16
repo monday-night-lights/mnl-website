@@ -1,7 +1,7 @@
 // Game page: a preview before the game, the box score after it.
 // Plain JavaScript, no build step. Called from app.js with a few shared helpers.
 
-import { matchupNotes } from './matchup.js';
+import { matchupNotes, lastGame } from './matchup.js';
 import { teamLogo } from './teams.js';
 
 const ordinal = (n) => {
@@ -194,7 +194,7 @@ export async function pageGame(ctx, gameId) {
 
   const formCol = (id) => `<div class="gm-col side-${sideOf(g, id)}"><h3>${teamLink(id)}</h3>${recent(id).map((x) => outcome(x, id)).join('') || '<p class="muted">No games played yet.</p>'}</div>`;
   const stake = g.type === 'PLAYOFF' ? 'A playoff game.' : '';
-  const view = (id) => { const r = rankOf[id]; return { name: tn(id), rank: r ? r.rank : 99, points: r ? r.points : 0, streak: r ? r.streak || 0 : 0 }; };
+  const view = (id) => { const r = rankOf[id]; return { name: tn(id), rank: r ? r.rank : 99, points: r ? r.points : 0, streak: r ? r.streak || 0 : 0, last: lastGame(games, id, g.date) }; };
   const notes = matchupNotes(view(g.awayTeamId), view(g.homeTeamId), { playoffTeams: season ? season.playoffTeams : 0, inSeason: rows.some((r) => r.gamesRemaining > 0) });
   const watch4 = notes.length ? `<h2>What to watch</h2><div class="card gm-pad">${notes.map((n) => `<div class="gm-note"><b>${esc(n.tag)}.</b> ${esc(n.text)}</div>`).join('')}</div>` : '';
   app.innerHTML = `${nav}${scoreboard}

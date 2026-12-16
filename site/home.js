@@ -1,4 +1,4 @@
-import { matchupNotes } from './matchup.js';
+import { matchupNotes, lastGame } from './matchup.js';
 import { teamLogo } from './teams.js';
 
 // Home page: this Monday's slate, latest results, standings, scoring race and news.
@@ -152,9 +152,9 @@ export async function pageHome(ctx) {
       const r = rankOf[id];
       return r ? `${r.w + r.otw}-${r.l + r.otl} · ${ordinal(r.rank)} · ${r.points} pts` : '';
     };
-    const view = (id) => { const r = rankOf[id]; return { name: tn(id), rank: r ? r.rank : 99, points: r ? r.points : 0, streak: r ? r.streak || 0 : 0 }; };
+    const view = (id, date) => { const r = rankOf[id]; return { name: tn(id), rank: r ? r.rank : 99, points: r ? r.points : 0, streak: r ? r.streak || 0 : 0, last: lastGame(games, id, date) }; };
     const inSeason = rows.some((r) => r.gamesRemaining > 0);
-    const notesFor = (g) => matchupNotes(view(g.awayTeamId), view(g.homeTeamId), { playoffTeams: season.playoffTeams, inSeason });
+    const notesFor = (g) => matchupNotes(view(g.awayTeamId, g.date), view(g.homeTeamId, g.date), { playoffTeams: season.playoffTeams, inSeason });
     const card = (g) => {
       const final = g.status === 'FINAL';
       const live = g.status === 'LIVE';

@@ -12,6 +12,15 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
  *    (streak: positive = wins in a row, negative = losses in a row)
  *  - playoffTeams: how many teams make the playoffs; inSeason: false once the regular season is over
  */
+/** A team's most recent finished game before `beforeDate`, as { gf, ga, result }, or null. */
+export function lastGame(games, teamId, beforeDate) {
+  const mine = games.filter((x) => x.status === 'FINAL' && x.homeScore !== undefined && x.awayScore !== undefined && x.result !== 'FORFEIT' && x.date < beforeDate && (x.homeTeamId === teamId || x.awayTeamId === teamId));
+  if (!mine.length) return null;
+  const x = mine.reduce((m, y) => (y.date > m.date || (y.date === m.date && (y.time || '') > (m.time || '')) ? y : m));
+  const home = x.homeTeamId === teamId;
+  return { gf: home ? x.homeScore : x.awayScore, ga: home ? x.awayScore : x.homeScore, result: x.result };
+}
+
 export function matchupNotes(a, b, { playoffTeams = 0, inSeason = true } = {}) {
   const out = [];
   const [hi, lo] = a.rank < b.rank ? [a, b] : [b, a];
@@ -50,5 +59,24 @@ export function matchupNotes(a, b, { playoffTeams = 0, inSeason = true } = {}) {
     else text = `${lo.name} (${ordinal(lo.rank)}) trail ${them} by ${plural(gap, 'point')}. A win in regulation pulls them level on points.`;
     out.push({ tag: 'Move up', text });
   }
+
+  // What each team's last game looked like: overtime or shootout, high scoring, or a blowout.
+  const sayLast = (t) => {
+    const l = t.last;
+    if (!l) return '';
+    const won = l.gf > l.ga;
+    const diff = Math.abs(l.gf - l.ga);
+    const verb = won ? 'won' : 'lost';
+    const loud = l.gf + l.ga >= 10;
+    let how = '';
+    if (l.result === 'OT') how = `${verb} in overtime`;
+    else if (l.result === 'SO') how = `${verb} in a shootout`;
+    else if (diff >= 5) how = `${verb} by ${diff}`;
+    else if (loud) how = verb;
+    if (!how) return '';
+    return `${t.name} ${how}, ${l.gf}-${l.ga}${loud ? `, ${/^(8|11|18)/.test(String(l.gf + l.ga)) ? "an" : "a"} ${l.gf + l.ga}-goal game` : ''}, last time out.`;
+  };
+  const lastText = [sayLast(a), sayLast(b)].filter(Boolean);
+  if (lastText.length) out.push({ tag: 'Last game', text: lastText.join(' ') });
   return out;
 }

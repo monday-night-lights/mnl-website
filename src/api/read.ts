@@ -63,6 +63,6 @@ export async function seasonStatLines(seasonId: string, games: Game[]): Promise<
 
 /** Player records without the private email address. */
 export function publicPlayer(p: Player) {
-  const { email: _email, PK: _pk, SK: _sk, ...rest } = p as Player & { PK?: string; SK?: string };
+  const { email: _email, isAdmin: _admin, PK: _pk, SK: _sk, ...rest } = p as Player & { PK?: string; SK?: string };
   return rest;
 }

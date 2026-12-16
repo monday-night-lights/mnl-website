@@ -10,6 +10,7 @@ import type {
   StatLine,
 } from '../model/types.js';
 import { keys, prefixes } from '../model/keys.js';
+import { scoreFromLines } from '../engine/scores.js';
 import { aggregatePlayerStats, skaterOrder, type PlayerStats } from '../engine/player-stats.js';
 import { applyEvents, possibleDuplicateGoals, score } from '../engine/plays.js';
 import { isSubFor } from '../engine/roster.js';
@@ -303,9 +304,10 @@ const finalizeRoute: Handler = async (event, { id }) => {
     { ...l, ...keys.playerStatLine(l.playerId, l.date, l.gameId, l.teamId) },
   ]);
   await batchWrite(puts);
-  await saveGame(done.game);
+  const scored: Game = { ...done.game, ...scoreFromLines(done.game, done.statLines) };
+  await saveGame(scored);
   forgetCached(`season:${game.seasonId}:`);
-  return respond(200, { game: done.game, statLines: done.statLines });
+  return respond(200, { game: scored, statLines: done.statLines });
 };
 
 /** Undo Final so a mistake can be fixed: stat lines are removed and the game goes back to Live. */
@@ -318,7 +320,7 @@ const reopenRoute: Handler = async (event, { id }) => {
     [],
     lines.flatMap((l) => [keys.gameStatLine(l.gameId, l.teamId, l.playerId), keys.playerStatLine(l.playerId, l.date, l.gameId, l.teamId)]),
   );
-  const { result: _r, winnerTeamId: _w, ...rest } = game;
+  const { result: _r, winnerTeamId: _w, homeScore: _h, awayScore: _a, ...rest } = game;
   const reopened: Game = { ...(strip(rest) as Game), status: 'LIVE' };
   await saveGame(reopened);
   return respond(200, { game: reopened });
@@ -354,17 +356,27 @@ const addPlayerRoute: Handler = async (event) => {
 
 /** Commissioner only: link a login email to a player, fix names and aliases. */
 const patchPlayerRoute: Handler = async (event, { id }) => {
-  requireAdmin(await requireCaller(event));
+  const caller = await requireCaller(event);
+  requireAdmin(caller);
   const cur = await getItem<Player>(keys.player(id!));
   if (!cur) throw new HttpError(404, `No player ${id}`);
   const b = parseBody(event);
+  if ('isAdmin' in b && typeof b.isAdmin !== 'boolean') throw new HttpError(400, 'isAdmin must be true or false');
+  if (typeof b.isAdmin === 'boolean' && b.isAdmin !== (cur.isAdmin === true) && caller.player?.id === id) {
+    throw new HttpError(409, 'Ask another admin to change your own admin rights', 'OWN_ADMIN');
+  }
   const next: Player = {
     ...(strip(cur) as Player),
     displayName: text(b.displayName) ?? cur.displayName,
     fullName: b.fullName === null ? undefined : (text(b.fullName) ?? cur.fullName),
     email: b.email === null ? undefined : (text(b.email)?.toLowerCase() ?? cur.email),
     aliases: Array.isArray(b.aliases) ? b.aliases.map(String) : cur.aliases,
+    isAdmin: typeof b.isAdmin === 'boolean' ? b.isAdmin : cur.isAdmin,
   };
+  if (!next.isAdmin) delete next.isAdmin;
+  if (next.isAdmin && !next.email) {
+    throw new HttpError(422, 'Link an email to this player first; admin rights belong to the sign-in with that email', 'NEEDS_EMAIL');
+  }
   if (next.email) {
     const other = (await loadPlayers(0)).find((p) => p.id !== id && p.email?.toLowerCase() === next.email);
     if (other) throw new HttpError(409, `${next.email} is already linked to ${other.displayName}`);
@@ -372,7 +384,18 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
   await putItem({ ...next, ...keys.playerDirectory(id!) });
   await putItem({ ...next, ...keys.player(id!) });
   forgetPlayers();
-  return respond(200, { player: { ...publicPlayer(next), hasEmail: Boolean(next.email) } });
+  return respond(200, { player: { ...publicPlayer(next), hasEmail: Boolean(next.email), isAdmin: next.isAdmin === true } });
+};
+
+/** Commissioner only: every player with whether an email is linked and whether they are an admin. Emails stay private. */
+const adminPlayersRoute: Handler = async (event) => {
+  requireAdmin(await requireCaller(event));
+  const players = await loadPlayers(0);
+  return respond(200, {
+    players: players
+      .map((p) => ({ ...publicPlayer(p), hasEmail: Boolean(p.email), isAdmin: p.isAdmin === true }))
+      .sort((a, b) => a.displayName.localeCompare(b.displayName)),
+  });
 };
 
 // ---------------------------------------------------------------------------
@@ -397,6 +420,7 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['POST', '/games/:id/reopen', reopenRoute],
   ['POST', '/players', addPlayerRoute],
   ['PATCH', '/players/:id', patchPlayerRoute],
+  ['GET', '/admin/players', adminPlayersRoute],
 ];
 
 export function match(method: string, path: string): { handler: Handler; params: Params } | 'METHOD' | undefined {

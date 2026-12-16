@@ -61,3 +61,21 @@ npm run import:history
 ```
 
 Full names are not stored in this repo.
+
+## Loading it into the table
+
+`npm run load:history` builds every item the API reads (people, teams, seasons,
+rosters, games, stat lines, season totals) and loads them into DynamoDB.
+Fall 2026 comes from `test/fixtures/fall-2026`, as played so far.
+
+```bash
+npm run load:history                      # dry run: counts only, never touches AWS
+npm run load:history -- --check           # also reads the table to see what is already there
+npm run load:history -- --apply           # writes only what is missing
+```
+
+It is safe to repeat. Without `--overwrite`, an item that already exists is
+left alone, so an email linked to a player or a game scored live is never
+replaced. Nothing is ever deleted. It uses your AWS login (`AWS_PROFILE` or the
+default profile) and needs permission to read and write table
+`mnl-website-league`.

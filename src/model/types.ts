@@ -76,6 +76,8 @@ export interface Player {
   displayName: string; // what shows on the site, e.g. "Pistol"
   fullName?: string;
   email?: string; // used to link a login to the player record
+  /** Commissioner rights for the login linked by email. Granted and revoked by other admins. */
+  isAdmin?: boolean;
   /** Other spellings seen in old sheets, e.g. ["Pistol Pete"]. */
   aliases: string[];
 }

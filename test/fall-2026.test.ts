@@ -182,7 +182,7 @@ describe('Fall 2026 standings match the sheet', () => {
   it('playoff status and magic number use the tiebreakers', () => {
     const status = Object.fromEntries(standings.map((r) => [r.teamId, [r.playoffStatus, r.magicNumber]]));
     expect(status.whalers).toEqual(['Clinched', 0]);
-    expect(status.tigers[0]).toBe('In the Hunt');
+    expect(status.tigers?.[0]).toBe('In the Hunt');
   });
 });
 

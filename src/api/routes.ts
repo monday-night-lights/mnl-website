@@ -166,17 +166,21 @@ async function loadEvents(id: string, after?: string) {
 
 const gameRoute: Handler = async (_e, { id }) => {
   const game = await loadGame(id!);
-  const [lineups, events, players] = await Promise.all([
+  const [lineups, events, players, lines] = await Promise.all([
     query<Lineup>(`GAME#${id}`, { prefix: prefixes.lineups }),
     loadEvents(id!),
     loadPlayers(),
+    // Finished games carry each player's box score line (also on older seasons that have a game log).
+    game.status === 'FINAL' ? query<StatLine>(`GAME#${id}`, { prefix: prefixes.lines }) : Promise.resolve([] as StatLine[]),
   ]);
   const plays = applyEvents(events);
   const names = new Map(players.map((p) => [p.id, p.displayName]));
   return respond(200, {
     game: strip(game),
     lineups: lineups.map((l) => ({ ...strip(l), displayName: names.get(l.playerId) ?? l.playerId })),
-    plays,
+    lines: lines.map((l) => ({ ...strip(l), displayName: names.get(l.playerId) ?? l.playerId })),
+    // Who entered a play is an email address; the public page does not need it.
+    plays: plays.map(({ enteredBy: _a, updatedBy: _b, ...rest }) => rest),
     score: score(game, plays),
     possibleDuplicates: possibleDuplicateGoals(plays).map(([a, b]) => [a.id, b.id]),
     lastEventId: events.length ? strip(events[events.length - 1]!).eventId : null,

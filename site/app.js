@@ -2,6 +2,7 @@
 // Reads the public API (see docs/backend.md) and draws everything in the browser.
 
 import { pageHome } from './home.js';
+import { pageGame } from './game.js';
 import { currentUser } from './auth.js';
 import { me } from './api-auth.js';
 import { leave, pageScoreGame, pageScoreList } from './score.js';
@@ -214,7 +215,7 @@ async function pageSchedule(id, mode = {}) {
     const label = final ? (g.result === 'OT' ? 'Final/OT' : g.result === 'SO' ? 'Final/SO' : g.result === 'FORFEIT' ? 'Forfeit' : 'Final') : g.status === 'LIVE' ? 'LIVE' : clock(g.time);
     const score = (s) => (final && s !== undefined ? s : '');
     return `<div class="game"><div class="t ${aw ? 'win' : ''}"><a href="#/team/${esc(season.id)}/${esc(g.awayTeamId)}">${esc(names[g.awayTeamId] || g.awayTeamId)}</a><span>${score(g.awayScore)}</span></div>
-      <div class="mid">${esc(label)}${g.rink ? `<br>${esc(g.rink)}` : ''}</div>
+      <div class="mid">${esc(label)}${g.rink ? `<br>${esc(g.rink)}` : ''}<br><a href="#/game/${esc(g.id)}">${final ? 'Box score' : 'Preview'}</a></div>
       <div class="t ${hw ? 'win' : ''}"><a href="#/team/${esc(season.id)}/${esc(g.homeTeamId)}">${esc(names[g.homeTeamId] || g.homeTeamId)}</a><span>${score(g.homeScore)}</span></div></div>`;
   };
   const days = (items) => {
@@ -420,10 +421,11 @@ async function route() {
   const parts = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/').filter(Boolean);
   const [page = 'home', a, b, c, d] = parts;
   document.body.classList.toggle('is-home', page === 'home');
-  document.querySelectorAll('#nav a').forEach((el) => el.classList.toggle('on', el.dataset.nav === (page === 'team' ? 'standings' : page === 'player' ? 'players' : page)));
+  document.querySelectorAll('#nav a').forEach((el) => el.classList.toggle('on', el.dataset.nav === (page === 'team' ? 'standings' : page === 'game' ? 'schedule' : page === 'player' ? 'players' : page)));
   window.scrollTo(0, 0);
   try {
     if (page === 'home') await pageHome({ app, api, esc, clock, longDate, shortDate, byPlayer, streak, signed, seasonsData });
+    else if (page === 'game') (a ? await pageGame({ app, api, esc, clock, longDate, shortDate, streak, signed, n2, seasonsData }, a) : notFound());
     else if (page === 'standings') await pageStandings(a);
     else if (page === 'leaders') await pageLeaders(a, { playoffs: [b, c].includes('playoffs'), subs: [b, c].includes('subs') });
     else if (page === 'schedule') await pageSchedule(a, { playoffs: b === 'playoffs' || c === 'playoffs', team: b === 'team' ? c : d });

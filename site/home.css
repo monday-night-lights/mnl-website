@@ -48,9 +48,9 @@ body.is-home .foot { background: #070b14; color: #8f9bb0; }
 .ctl #hero-dots button.on span { background: #fff; }
 
 .band { background: #111a2c; padding: 44px 0; }
-.two { display: flex; flex-wrap: wrap; gap: 32px; }
-.c3 { flex: 3 1 560px; min-width: 0; }
-.c2 { flex: 2 1 340px; min-width: 0; }
+.home-two { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px; }
+.c3, .c2 { min-width: 0; }
+@media (max-width: 960px) { .home-two { grid-template-columns: minmax(0, 1fr); } }
 .sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .home h2 { font-size: 32px; margin: 0; color: #fff; font-weight: 600; }
 .scroll { overflow-x: auto; }
@@ -92,3 +92,12 @@ body.is-home .foot { background: #070b14; color: #8f9bb0; }
 .btn.red { background: #e03a3e; color: #fff; }
 .home a:hover .btn.red { color: #fff; }
 @media (max-width: 640px) { .hero { padding-top: 40px; } .hg-name { font-size: 24px; } }
+
+.intro { max-width: 760px; margin-bottom: 28px; }
+.intro-t { margin: 0 0 6px; font: 600 15px Oswald, "Arial Narrow", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #ff6b6e; }
+.intro-d { margin: 0; font-size: clamp(17px, 2.4vw, 22px); line-height: 1.45; color: #e8edf5; }
+.hg-who { display: flex; flex-direction: column; min-width: 0; }
+.hg-rec { font-size: 13px; color: #8f9bb0; margin-top: 2px; }
+.hg-go { margin-top: auto; font-size: 14px; font-weight: 600; color: #ff6b6e; }
+.hg-card:hover { border-color: #e03a3e; }
+.legend { font-size: 13px; line-height: 1.5; margin: 10px 0; }

@@ -9,7 +9,11 @@ export async function pageStats(ctx, id, mode = {}) {
   if (!season) return empty();
   const gameType = mode.playoffs ? 'PLAYOFF' : 'REGULAR';
   const which = mode.subs ? 'sub' : 'rostered';
-  const [data, names] = await Promise.all([api(`/seasons/${season.id}/players?gameType=${gameType}`), teamNames(season.id)]);
+  const [data, names, rosterData] = await Promise.all([api(`/seasons/${season.id}/players?gameType=${gameType}`), teamNames(season.id), api(`/seasons/${season.id}/rosters`).catch(() => ({ rosters: [] }))]);
+  // Jersey numbers for the placeholder avatar. A photo at img/players/<playerId>.jpg replaces it when one exists.
+  const jerseyOf = {};
+  for (const r of rosterData.rosters || []) if (r.jersey) jerseyOf[r.playerId] = r.jersey;
+  const avatar = (p) => `<span class="pl-av" aria-hidden="true">${esc(jerseyOf[p.playerId] || (p.name || '?').slice(0, 1).toUpperCase())}<img src="img/players/${encodeURIComponent(p.playerId)}.jpg" alt="" loading="lazy" onerror="this.remove()"></span>`;
   const all = byPlayer(data.players, which);
   const skaters = all.filter((p) => !p.isGoalie);
   const goalies = all.filter((p) => p.isGoalie && p.t.gs > 0);
@@ -50,7 +54,7 @@ export async function pageStats(ctx, id, mode = {}) {
     const rows = leaderRows(d);
     const title = d.kind === 'skater' && perGame && hasGp ? `${d.title} per game (min ${minGp} GP)` : d.title;
     document.getElementById('lead').innerHTML = `<div class="sx-chips lead-chips" role="group" aria-label="Choose the stat">${leaderDefs.map((x) => `<button type="button" data-lead="${x.key}" class="${x.key === leadKey ? 'on' : ''}">${esc(x.chip)}</button>`).join('')}</div>
-      <div class="card"><h3>${esc(title)}</h3>${rows.length ? `<table><tbody>${rows.map((r, i) => `<tr><td class="rank">${i + 1}</td><td class="l">${link(r.p)} <span class="muted">${esc(teamOf(r.p))}</span></td><td><b>${r.big}</b></td><td class="muted">${esc(r.sub)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted pad">Nobody yet.</p>'}</div>`;
+      <div class="card"><h3>${esc(title)}</h3>${rows.length ? `<table><tbody>${rows.map((r, i) => `<tr><td class="rank">${i + 1}</td><td class="l who"><div class="who-in">${avatar(r.p)}<span class="who-t">${link(r.p)}<small class="muted">${esc(teamOf(r.p))}</small></span></div></td><td><b>${r.big}</b></td><td class="muted">${esc(r.sub)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted pad">Nobody yet.</p>'}</div>`;
     const seg = document.getElementById('rate-seg');
     if (seg) {
       seg.style.visibility = d.kind === 'skater' ? 'visible' : 'hidden';

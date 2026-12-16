@@ -1,42 +1,45 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript module served to the browser
-import { pickGames } from '../site/home.js';
+import { daysBetween, pickGames } from '../site/home.js';
 // @ts-expect-error plain JavaScript module served to the browser
 import { liveLines } from '../site/game.js';
 
 const g = (date: string, status: string, time = '21:00') => ({ date, status, time });
 
 describe('home page games', () => {
-  it('splits the next night with unplayed games from the last night played', () => {
-    const r = pickGames([g('2026-11-30', 'FINAL'), g('2026-12-07', 'FINAL', '22:00'), g('2026-12-07', 'FINAL', '21:00'), g('2026-12-14', 'SCHEDULED', '22:00'), g('2026-12-14', 'LIVE', '21:00'), g('2026-12-21', 'SCHEDULED')]);
+  it('picks the next night and the night before it by date', () => {
+    const r = pickGames([g('2026-11-30', 'FINAL'), g('2026-12-07', 'FINAL', '22:00'), g('2026-12-07', 'FINAL', '21:00'), g('2026-12-14', 'SCHEDULED', '22:00'), g('2026-12-14', 'LIVE', '21:00'), g('2026-12-21', 'SCHEDULED')], '2026-12-14');
     expect(r.upcoming?.date).toBe('2026-12-14');
     expect(r.upcoming?.games.map((x: { time: string }) => x.time)).toEqual(['21:00', '22:00']);
     expect(r.last?.date).toBe('2026-12-07');
     expect(r.last?.games.map((x: { time: string }) => x.time)).toEqual(['21:00', '22:00']);
   });
+  it('shows the last night by date even when no scores are in', () => {
+    const r = pickGames([g('2026-12-07', 'FINAL'), g('2026-12-14', 'SCHEDULED'), g('2026-12-21', 'SCHEDULED')], '2026-12-16');
+    expect(r.last?.date).toBe('2026-12-14');
+    expect(r.upcoming?.date).toBe('2026-12-21');
+  });
   it('has no upcoming night once the season is done', () => {
-    const r = pickGames([g('2026-12-07', 'FINAL'), g('2026-11-30', 'FINAL')]);
+    const r = pickGames([g('2026-12-07', 'FINAL'), g('2026-11-30', 'FINAL')], '2026-12-20');
     expect(r.upcoming).toBeNull();
     expect(r.last?.date).toBe('2026-12-07');
   });
   it('has no last night before the first game', () => {
-    const r = pickGames([g('2027-04-05', 'SCHEDULED')]);
+    const r = pickGames([g('2027-04-05', 'SCHEDULED')], '2027-03-01');
     expect(r.last).toBeNull();
     expect(r.upcoming?.games).toHaveLength(1);
   });
-  it('sets aside past nights with no result as pending', () => {
-    const r = pickGames([g('2026-12-07', 'FINAL'), g('2026-12-14', 'SCHEDULED'), g('2026-12-21', 'SCHEDULED')], '2026-12-16');
-    expect(r.pending?.date).toBe('2026-12-14');
-    expect(r.upcoming?.date).toBe('2026-12-21');
+  it('keeps a live game on its own night even when dated before today', () => {
+    const r = pickGames([g('2026-12-07', 'FINAL'), g('2026-12-14', 'LIVE'), g('2026-12-21', 'SCHEDULED')], '2026-12-15');
+    expect(r.upcoming?.date).toBe('2026-12-14');
     expect(r.last?.date).toBe('2026-12-07');
   });
-  it('keeps a live game upcoming even when dated earlier', () => {
-    const r = pickGames([g('2026-12-14', 'LIVE')], '2026-12-16');
-    expect(r.upcoming?.games).toHaveLength(1);
-    expect(r.pending).toBeNull();
-  });
   it('handles no games', () => {
-    expect(pickGames([])).toEqual({ upcoming: null, pending: null, last: null });
+    expect(pickGames([])).toEqual({ upcoming: null, last: null });
+  });
+  it('counts days between dates', () => {
+    expect(daysBetween('2026-12-14', '2026-12-21')).toBe(7);
+    expect(daysBetween('2026-12-21', '2026-12-20')).toBe(-1);
   });
 });
 

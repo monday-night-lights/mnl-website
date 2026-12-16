@@ -41,6 +41,14 @@ export async function loadPlayers(maxAgeMs = 30_000): Promise<Player[]> {
   return items;
 }
 
+type Claims = { sub: string; email?: string; email_verified?: boolean; name?: string };
+let devVerify: ((token: string) => Promise<Claims>) | undefined;
+
+/** For the local preview only (scripts/dev-site.ts): accept tokens the preview hands out instead of Cognito's. */
+export function useDevVerifier(fn: (token: string) => Promise<Claims>) {
+  devVerify = fn;
+}
+
 export function forgetPlayers() {
   playerCache = undefined;
 }
@@ -57,7 +65,7 @@ export async function requireCaller(event: HttpEvent): Promise<Caller> {
   if (!token) throw new HttpError(401, 'Sign in first', 'SIGN_IN');
   let claims;
   try {
-    claims = await getVerifier().verify(token);
+    claims = devVerify ? await devVerify(token) : await getVerifier().verify(token);
   } catch {
     throw new HttpError(401, 'Your sign-in expired; sign in again', 'SIGN_IN');
   }

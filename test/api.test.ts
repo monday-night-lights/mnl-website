@@ -148,6 +148,15 @@ describe('scorekeeping API', () => {
     expect((await call('GET', '/seasons/2027-spring/standings')).body.standings[0].gp).toBe(0);
   });
 
+  it('lists each team\'s roster for the scorekeeper page, without emails', async () => {
+    const r = await call('GET', '/seasons/2027-spring/rosters');
+    expect(r.status).toBe(200);
+    expect(r.body.rosters).toHaveLength(4);
+    expect(r.body.rosters.find((x: { playerId: string }) => x.playerId === 'gus')).toMatchObject({ teamId: 'whalers', position: 'GOALIE', displayName: 'Gus' });
+    expect(JSON.stringify(r.body)).not.toContain('@');
+    expect((await call('GET', '/seasons/nope/rosters')).status).toBe(404);
+  });
+
   it('adds an outside sub who is marked as a sub automatically', async () => {
     const created = await call('POST', '/players', { displayName: 'Rooks Jim' });
     expect(created.status).toBe(201);

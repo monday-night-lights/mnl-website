@@ -1,6 +1,7 @@
 // Public stats pages for the league. Plain JavaScript, no build step.
 // Reads the public API (see docs/backend.md) and draws everything in the browser.
 
+import { pageHome } from './home.js';
 import { currentUser } from './auth.js';
 import { me } from './api-auth.js';
 import { leave, pageScoreGame, pageScoreList } from './score.js';
@@ -417,11 +418,13 @@ drawAccount();
 async function route() {
   leave();
   const parts = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/').filter(Boolean);
-  const [page = 'standings', a, b, c, d] = parts;
+  const [page = 'home', a, b, c, d] = parts;
+  document.body.classList.toggle('is-home', page === 'home');
   document.querySelectorAll('#nav a').forEach((el) => el.classList.toggle('on', el.dataset.nav === (page === 'team' ? 'standings' : page === 'player' ? 'players' : page)));
   window.scrollTo(0, 0);
   try {
-    if (page === 'standings') await pageStandings(a);
+    if (page === 'home') await pageHome({ app, api, esc, clock, longDate, shortDate, byPlayer, streak, signed, seasonsData });
+    else if (page === 'standings') await pageStandings(a);
     else if (page === 'leaders') await pageLeaders(a, { playoffs: [b, c].includes('playoffs'), subs: [b, c].includes('subs') });
     else if (page === 'schedule') await pageSchedule(a, { playoffs: b === 'playoffs' || c === 'playoffs', team: b === 'team' ? c : d });
     else if (page === 'team') (a && b ? await pageTeam(a, b) : notFound());

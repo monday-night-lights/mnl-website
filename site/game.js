@@ -76,15 +76,20 @@ export async function pageGame(ctx, gameId) {
   const { app, api, esc, clock, longDate, shortDate, signed, streak, n2 } = ctx;
   const data = await ctx.fresh(`/games/${encodeURIComponent(gameId)}`);
   const g = data.game;
-  const [standingsData, { games }, playersData, seasons] = await Promise.all([
+  const [standingsData, { games }, playersData, seasons, rosterData] = await Promise.all([
     api(`/seasons/${g.seasonId}/standings`),
     api(`/seasons/${g.seasonId}/games`),
     api(`/seasons/${g.seasonId}/players?gameType=REGULAR`),
     ctx.seasonsData(),
+    api(`/seasons/${g.seasonId}/rosters`).catch(() => ({ rosters: [] })),
   ]);
   const season = seasons.find((s) => s.id === g.seasonId);
   const names = Object.fromEntries(standingsData.teams.map((t) => [t.id, t.name]));
   const tn = (id) => names[id] || id;
+  // Jersey numbers (from the roster) for the placeholder player badge; swap for photos later.
+  const jerseyOf = {};
+  for (const r of rosterData.rosters || []) if (r.jersey) jerseyOf[`${r.teamId}|${r.playerId}`] = r.jersey;
+  const badge = (teamId, playerId, name) => { const j = jerseyOf[`${teamId}|${playerId}`]; return `<span class="pl-av" aria-hidden="true">${esc(j || (name || '?').slice(0, 1).toUpperCase())}</span>`; };
   if (gmSideGame !== gameId) { gmSideGame = gameId; gmSide = 'away'; }
   const rows = standingsData.standings;
   const rankOf = Object.fromEntries(rows.map((r, i) => [r.teamId, { rank: i + 1, ...r }]));
@@ -182,23 +187,23 @@ export async function pageGame(ctx, gameId) {
     const mine = all.filter((p) => p.teamId === id);
     const top = mine.filter((p) => !p.isGoalie && p.rostered.points > 0).sort((x, y) => y.rostered.points - x.rostered.points || y.rostered.goals - x.rostered.goals).slice(0, 3);
     const gk = mine.filter((p) => p.isGoalie && p.rostered.gs > 0).sort((x, y) => y.rostered.gs - x.rostered.gs)[0];
-    const li = top.map((p) => `<li><a href="#/player/${esc(p.playerId)}">${esc(p.displayName)}</a> <span class="muted">${p.rostered.goals} G, ${p.rostered.assists} A, ${p.rostered.points} P</span></li>`);
-    if (gk) li.push(`<li><a href="#/player/${esc(gk.playerId)}">${esc(gk.displayName)}</a> <span class="muted">in goal · ${n2(gk.rostered.gaa)} GAA, ${gk.rostered.w}-${gk.rostered.l}</span></li>`);
+    const li = top.map((p) => `<li>${badge(id, p.playerId, p.displayName)}<span class="pl-t"><a href="#/player/${esc(p.playerId)}">${esc(p.displayName)}</a> <span class="muted">${p.rostered.goals} G, ${p.rostered.assists} A, ${p.rostered.points} P</span></span></li>`);
+    if (gk) li.push(`<li>${badge(id, gk.playerId, gk.displayName)}<span class="pl-t"><a href="#/player/${esc(gk.playerId)}">${esc(gk.displayName)}</a> <span class="muted">in goal · ${n2(gk.rostered.gaa)} GAA, ${gk.rostered.w}-${gk.rostered.l}</span></span></li>`);
     return li.length ? `<ul class="gm-list">${li.join('')}</ul>` : '<p class="muted">No stats yet this season.</p>';
   };
 
   const formCol = (id) => `<div class="gm-col side-${sideOf(g, id)}"><h3>${teamLink(id)}</h3>${recent(id).map((x) => outcome(x, id)).join('') || '<p class="muted">No games played yet.</p>'}</div>`;
-  const stake = g.type === 'PLAYOFF' ? 'A playoff game.' : season ? `Regular season: top ${season.playoffTeams} teams make the playoffs.` : '';
+  const stake = g.type === 'PLAYOFF' ? 'A playoff game.' : '';
   const view = (id) => { const r = rankOf[id]; return { name: tn(id), rank: r ? r.rank : 99, points: r ? r.points : 0, streak: r ? r.streak || 0 : 0 }; };
   const notes = matchupNotes(view(g.awayTeamId), view(g.homeTeamId), { playoffTeams: season ? season.playoffTeams : 0, inSeason: rows.some((r) => r.gamesRemaining > 0) });
   const watch4 = notes.length ? `<h2>What to watch</h2><div class="card gm-pad">${notes.map((n) => `<div class="gm-note"><b>${esc(n.tag)}.</b> ${esc(n.text)}</div>`).join('')}</div>` : '';
   app.innerHTML = `${nav}${scoreboard}
-    ${stake ? `<p class="muted">${esc(stake)} Win in regulation for 3 points, 2 for an overtime or shootout win, 1 for an overtime or shootout loss.</p>` : ''}
+    ${stake ? `<p class="muted">${esc(stake)}</p>` : ''}
     ${watch4}
     <h2>Matchup</h2>${compare}
     <h2>Players to watch</h2>
     <div class="gm-sw">${tabsHtml(g, tn, esc)}<div class="gm-cols"><div class="gm-col side-away"><h3>${teamLink(g.awayTeamId)}</h3>${watch(g.awayTeamId)}</div><div class="gm-col side-home"><h3>${teamLink(g.homeTeamId)}</h3>${watch(g.homeTeamId)}</div></div>
-    <h2>Recent form</h2><div class="gm-cols">${formCol(g.awayTeamId)}${formCol(g.homeTeamId)}</div></div>
+    <h2>Last 5</h2><div class="gm-cols">${formCol(g.awayTeamId)}${formCol(g.homeTeamId)}</div></div>
     <h2>Earlier this season</h2>${h2h.length ? `<div class="card gm-pad">${h2h.map((x) => `<a class="gm-form" href="#/game/${esc(x.id)}">${esc(shortDate(x.date))}: ${esc(tn(x.awayTeamId))} ${x.awayScore ?? ''}, ${esc(tn(x.homeTeamId))} ${x.homeScore ?? ''}${x.result === 'OT' ? ' (OT)' : x.result === 'SO' ? ' (SO)' : ''}</a>`).join('')}</div>` : '<p class="muted">These teams have not played each other yet this season.</p>'}`;
   wireTabs(app);
 }

@@ -141,3 +141,9 @@ td.strong, th.strong { font-weight: 700; }
   .gm-sw .gm-col > h2, .gm-sw .gm-col > h3 { display: none; }
   .gm-sw > .gm-cols + h2 { margin-top: 22px; }
 }
+
+/* Placeholder player badge: jersey number in a circle (swap for a photo later). */
+.pl-av { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #1b2a3a; color: #fff; display: inline-flex; align-items: center; justify-content: center; font: 700 14px/1 'Oswald', 'Inter', sans-serif; letter-spacing: .02em; }
+.gm-list li { align-items: center; justify-content: flex-start; flex-wrap: nowrap; }
+.gm-list .pl-t { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex: 1; flex-wrap: wrap; min-width: 0; }
+@media (max-width: 720px) { .gm-list li { flex-direction: row; gap: 12px; } .gm-list .pl-t { flex-direction: column; gap: 0; } }

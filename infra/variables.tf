@@ -37,3 +37,15 @@ variable "google_client_secret" {
   default   = ""
   sensitive = true
 }
+
+variable "site_domain" {
+  description = "Address the public site answers on, e.g. beta.mnlhl.com. Leave empty to use the CloudFront address."
+  type        = string
+  default     = ""
+}
+
+variable "site_certificate_arn" {
+  description = "ACM certificate (in us-east-1) covering site_domain. Needed only when site_domain is set."
+  type        = string
+  default     = ""
+}

@@ -1,0 +1,23 @@
+Week,Date,Time,Ice,Home Team,Away Team,Home Score,Away Score
+Week 1,2024-04-08,21:00,Olympic,Nottos,Screamin' Vikings,1,0
+Week 1,2024-04-08,22:00,Olympic,Fellowship of the Puck,High Life Heros,1,3
+Week 2,2024-04-15,21:00,Olympic,Screamin' Vikings,Fellowship of the Puck,4,2
+Week 2,2024-04-15,22:00,Olympic,High Life Heros,Nottos,2,3 (SO)
+Week 3,2024-04-22,21:00,Olympic,Screamin' Vikings,High Life Heros,1,2 (SO)
+Week 3,2024-04-22,22:00,Olympic,Nottos,Fellowship of the Puck,1,8
+Week 4,2024-04-29,21:00,Olympic,High Life Heros,Fellowship of the Puck,2,3 (OT)
+Week 4,2024-04-29,22:00,Olympic,Screamin' Vikings,Nottos,1,6
+Week 5,2024-05-06,21:00,Olympic,Nottos,High Life Heros,2,5
+Week 5,2024-05-06,22:00,Olympic,Fellowship of the Puck,Screamin' Vikings,4 (SO),3
+Week 6,2024-05-13,21:00,Olympic,High Life Heros,Screamin' Vikings,1,5
+Week 6,2024-05-13,22:00,Olympic,Fellowship of the Puck,Nottos,0,2
+Week 7,2024-05-20,21:00,Olympic,Nottos,Screamin' Vikings,3,0
+Week 7,2024-05-20,22:00,Olympic,High Life Heros,Fellowship of the Puck,2,3
+Week 8,2024-06-03,21:00,Olympic,Fellowship of the Puck,Screamin' Vikings,2,4
+Week 8,2024-06-03,22:00,Olympic,High Life Heros,Nottos,2,6
+Week 9,2024-06-10,21:00,Olympic,Screamin' Vikings,High Life Heros,5,0
+Week 9,2024-06-10,22:00,Olympic,Nottos,Fellowship of the Puck,2,0
+Semi Finals,2024-06-24,21:00,Olympic,Screamin' Vikings,Fellowship of the Puck,4,2
+Semi Finals,2024-06-24,22:00,Olympic,Nottos,High Life Heros,3,1
+Finals,2024-07-01,21:00,Olympic,Nottos,Screamin' Vikings,3,0
+Finals,2024-07-01,22:00,Olympic,,,,

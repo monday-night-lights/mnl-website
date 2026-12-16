@@ -76,7 +76,9 @@ export function sheetDate(md: string, season: Pick<Season, 'year' | 'type'>): IS
   return `${year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
-function to24h(t: string): string | undefined {
+export function to24h(t: string): string | undefined {
+  const plain = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(t.trim());
+  if (plain) return `${plain[1]!.padStart(2, '0')}:${plain[2]}`;
   const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(t.trim());
   if (!m) return undefined;
   let h = Number(m[1]) % 12;

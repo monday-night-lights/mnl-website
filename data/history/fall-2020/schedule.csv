@@ -1,0 +1,81 @@
+Week,Date,Time,Ice,Home Team,Away Team,Home Score,Away Score
+Week 1,2020-09-14,21:00,Olympic,North Stars,Golden Seals,2,3
+Week 1,2020-09-14,22:00,Olympic,Nordiques,Americans,2,1
+Week 1,2020-09-14,22:00,NHL,Whalers,Tigers,6,1
+Week 2,2020-09-21,21:00,Olympic,Tigers,Americans,2,3 (SO)
+Week 2,2020-09-21,22:00,Olympic,Whalers,North Stars,3,1
+Week 2,2020-09-21,22:00,NHL,Maroons,Nordiques,4,2
+Week 3,2020-09-28,21:00,Olympic,Golden Seals,Maroons,1,4
+Week 3,2020-09-28,22:00,Olympic,Nordiques,Tigers,5,2
+Week 3,2020-09-28,22:00,NHL,North Stars,Americans,3,1
+Week 4,2020-10-05,21:00,Olympic,Whalers,Maroons,2,3
+Week 4,2020-10-05,22:00,Olympic,Golden Seals,Nordiques,7,2
+Week 4,2020-10-05,22:00,NHL,Tigers,North Stars,0,3
+Week 5,2020-10-12,21:00,Olympic,Nordiques,North Stars,2,4
+Week 5,2020-10-12,22:00,Olympic,Whalers,Golden Seals,3,2
+Week 5,2020-10-12,22:00,NHL,Americans,Maroons,2,5
+Week 6,2020-10-19,21:00,Olympic,Golden Seals,Americans,1,0
+Week 6,2020-10-19,22:00,Olympic,Maroons,Tigers,0,4
+Week 6,2020-10-19,22:00,NHL,Whalers,Nordiques,6,2
+Week 7,2020-11-02,21:00,Olympic,North Stars,Maroons,2,1
+Week 7,2020-11-02,22:00,Olympic,Tigers,Golden Seals,1,4
+Week 7,2020-11-02,22:00,NHL,Americans,Whalers,0,4
+Week 8,2020-11-09,21:00,Olympic,Tigers,Whalers,2,4
+Week 8,2020-11-09,22:00,Olympic,Americans,Nordiques,5,7
+Week 8,2020-11-09,22:00,NHL,Golden Seals,North Stars,3 (SO),2
+Week 9,2021-01-18,21:00,Olympic,Americans,Tigers,0,7
+Week 9,2021-01-18,22:00,Olympic,North Stars,Whalers,3,6
+Week 9,2021-01-18,22:00,NHL,Nordiques,Maroons,2,1
+Week 10,2021-01-25,21:00,Olympic,Americans,North Stars,5,4
+Week 10,2021-01-25,22:00,Olympic,Tigers,Nordiques,8,3
+Week 10,2021-01-25,22:00,NHL,Maroons,Golden Seals,5,4
+Week 11,2021-02-01,21:00,Olympic,North Stars,Tigers,5,4
+Week 11,2021-02-01,22:00,Olympic,Maroons,Whalers,3,1
+Week 11,2021-02-01,22:00,NHL,Nordiques,Golden Seals,3,7
+Week 12,2021-02-08,21:00,Olympic,Golden Seals,Whalers,2,6
+Week 12,2021-02-08,22:00,Olympic,Maroons,Americans,2,3
+Week 12,2021-02-08,22:00,NHL,North Stars,Nordiques,3,2
+Week 13,2021-02-15,21:00,Olympic,Nordiques,Whalers,4,5 (SO)
+Week 13,2021-02-15,22:00,Olympic,Americans,Golden Seals,2,6
+Week 13,2021-02-15,22:00,NHL,Maroons,Tigers,3,7
+Week 14,2021-02-22,21:00,Olympic,Whalers,Americans,3,0
+Week 14,2021-02-22,22:00,Olympic,Maroons,North Stars,2,3
+Week 14,2021-02-22,22:00,NHL,Golden Seals,Tigers,5,3
+Week 15,2021-03-01,21:00,Olympic,Americans,Nordiques,2,7
+Week 15,2021-03-01,22:00,Olympic,North Stars,Golden Seals,4,1
+Week 15,2021-03-01,22:00,NHL,Tigers,Whalers,2,4
+Week 16,2021-03-08,21:00,Olympic,Nordiques,Maroons,3,2
+Week 16,2021-03-08,22:00,Olympic,Americans,Tigers,5,1
+Week 16,2021-03-08,22:00,NHL,Whalers,North Stars,3,2 (SO)
+Week 17,2021-03-15,21:00,Olympic,Tigers,Nordiques,4,0
+Week 17,2021-03-15,22:00,Olympic,North Stars,Americans,5,2
+Week 17,2021-03-15,22:00,NHL,Golden Seals,Maroons,5,6(SO)
+Week 18,2021-03-22,21:00,Olympic,Nordiques,Golden Seals,6,3
+Week 18,2021-03-22,22:00,Olympic,Whalers,Maroons,4,3
+Week 18,2021-03-22,22:00,NHL,Tigers,North Stars,2,1
+Week 19,2021-03-29,21:00,Olympic,Golden Seals,Whalers,7,2
+Week 19,2021-03-29,22:00,Olympic,North Stars,Nordiques,3,7
+Week 19,2021-03-29,22:00,NHL,Maroons,Americans,1,5
+Week 20,2021-04-05,21:00,Olympic,Tigers,Maroons,4,5 (SO)
+Week 20,2021-04-05,22:00,Olympic,Nordiques,Whalers,2,4
+Week 20,2021-04-05,22:00,NHL,Americans,Golden Seals,2,5
+Week 21,2021-04-12,21:00,Olympic,Maroons,North Stars,4 (SO),3
+Week 21,2021-04-12,22:00,Olympic,Golden Seals,Tigers,4,3
+Week 21,2021-04-12,22:00,NHL,Whalers,Americans,5,1
+Wildcard Week,2021-04-19,21:00,Olympic,Maroons,Nordiques,5,6 (SO)
+Wildcard Week,2021-04-19,22:00,Olympic,North Stars,Tigers,2,3 (SO)
+Wildcard Week,2021-04-19,22:00,NHL,Whalers,Golden Seals,,
+Semis Week 1,2021-04-26,21:00,Olympic,Whalers,Tigers,2,3
+Semis Week 1,2021-04-26,22:00,Olympic,Golden Seals,Nordiques,2,5
+Semis Week 1,2021-04-26,22:00,NHL,Scrimmage,Scrimmage,,
+Semis Week 2,2021-05-03,21:00,Olympic,Nordiques,Golden Seals,2,3
+Semis Week 2,2021-05-03,22:00,Olympic,Tigers,Whalers,2,0
+Semis Week 2,2021-05-03,22:00,NHL,Scrimmage,Scrimmage,,
+Semis Week 3,2021-05-10,21:00,Olympic,Scrimmage,Scrimmage,,
+Semis Week 3,2021-05-10,22:00,Olympic,Golden Seals,Nordiques,5,2
+Finals Week 1,2021-05-17,21:00,Olympic,Golden Seals,Tigers,3,2
+Finals Week 1,2021-05-17,22:00,Olympic,Scrimmage,Scrimmage,,
+Finals Week 2,2021-05-24,21:00,Olympic,Tigers,Golden Seals,3,2
+Finals Week 2,2021-05-24,22:00,Olympic,Scrimmage,Scrimmage,,
+Finals Week 3,2021-06-07,21:00,Olympic,Golden Seals,Tigers,,
+Finals Week 3,2021-06-07,22:00,Olympic,Scrimmage,Scrimmage,,

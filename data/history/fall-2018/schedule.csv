@@ -1,0 +1,82 @@
+Week,Date,Time,Ice,Home Team,Away Team,Home Score,Away Score
+Week 1,2018-09-10,21:00,Olympic,Americans,Golden Seals,1,3
+,2018-09-10,22:00,Olympic,Nordiques,Mighty Ducks,2 (SO),1
+,2018-09-10,22:00,NHL,Whalers,North Stars,4,5 (SO)
+Week 2,2018-09-17,21:00,Olympic,North Stars,Golden Seals,4,2
+,2018-09-17,22:00,Olympic,Nordiques,Whalers,7,8 (SO)
+,2018-09-17,22:00,NHL,Mighty Ducks,Americans,4,3
+Week 3,2018-09-24,21:00,Olympic,Americans,North Stars,1,5
+,2018-09-24,22:00,Olympic,Golden Seals,Nordiques,2,4
+,2018-09-24,22:00,NHL,Whalers,Mighty Ducks,3,4 (OT)
+Week 4,2018-10-01,21:00,Olympic,Mighty Ducks,Golden Seals,2,0
+,2018-10-01,22:00,Olympic,Nordiques,North Stars,5,2
+,2018-10-01,22:00,NHL,Whalers,Americans,1,2
+Week 5,2018-10-08,21:00,Olympic,Americans,Nordiques,5,3
+,2018-10-08,22:00,Olympic,Golden Seals,Whalers,2,3 (SO)
+,2018-10-08,22:00,NHL,North Stars,Mighty Ducks,2,0
+Week 6,2018-10-15,21:00,Olympic,Mighty Ducks,Nordiques,1,2
+,2018-10-15,22:00,Olympic,Golden Seals,Americans,0,1
+,2018-10-15,22:00,NHL,North Stars,Whalers,5,1
+Week 7,2018-10-22,21:00,Olympic,Whalers,Nordiques,0,3
+,2018-10-22,22:00,Olympic,Golden Seals,North Stars,3,1
+,2018-10-22,22:00,NHL,Americans,Mighty Ducks,6,3
+Week 8,2018-10-29,21:00,Olympic,North Stars,Americans,5,4
+,2018-10-29,22:00,Olympic,Mighty Ducks,Whalers,1,4
+,2018-10-29,22:00,NHL,Nordiques,Golden Seals,3,6
+Week 9,2018-11-05,21:00,Olympic,Golden Seals,Mighty Ducks,1,2 (SO)
+,2018-11-05,22:00,Olympic,Americans,Whalers,2,3 (OT)
+,2018-11-05,22:00,NHL,North Stars,Nordiques,0,4
+Week 10,2018-11-12,21:00,Olympic,Nordiques,Americans,3,1
+,2018-11-12,22:00,Olympic,Whalers,Golden Seals,3,5
+,2018-11-12,22:00,NHL,Mighty Ducks,North Stars,2,1
+Week 11,2018-11-19,21:00,Olympic,Whalers,North Stars,1,4
+,2018-11-19,22:00,Olympic,Mighty Ducks,Nordiques,2,3 (OT)
+,2018-11-19,22:00,NHL,Americans,Golden Seals,3,2
+Week 12,2018-11-26,21:00,Olympic,Nordiques,Whalers,5,3
+,2018-11-26,22:00,Olympic,Mighty Ducks,Americans,6,2
+,2018-11-26,22:00,NHL,North Stars,Golden Seals,1,0
+Week 13,2018-12-03,21:00,Olympic,Golden Seals,Nordiques,1,3
+,2018-12-03,22:00,Olympic,Americans,North Stars,0,1
+,2018-12-03,22:00,NHL,Whalers,Mighty Ducks,2,0
+Week 14,2018-12-10,21:00,Olympic,Mighty Ducks,Golden Seals,3,2
+,2018-12-10,22:00,Olympic,Whalers,Americans,3,1
+,2018-12-10,22:00,NHL,Nordiques,North Stars,2,1
+Week 15,2018-12-17,21:00,Olympic,Americans,Nordiques,2,3 (OT)
+,2018-12-17,22:00,Olympic,North Stars,Mighty Ducks,4 (SO),3
+,2018-12-17,22:00,NHL,Golden Seals,Whalers,1,0
+Week 16,2019-01-07,21:00,Olympic,North Stars,Whalers,1,2 (OT)
+,2019-01-07,22:00,Olympic,Nordiques,Mighty Ducks,5,4
+,2019-01-07,22:00,NHL,Golden Seals,Americans,5,2
+Week 17,2019-01-14,21:00,Olympic,Whalers,Nordiques,2,3
+,2019-01-14,22:00,Olympic,Golden Seals,North Stars,0,2
+,2019-01-14,22:00,NHL,Americans,Mighty Ducks,4,6
+Week 18,2019-01-21,21:00,Olympic,North Stars,Americans,3,1
+,2019-01-21,22:00,Olympic,Mighty Ducks,Whalers,6,1
+,2019-01-21,22:00,NHL,Nordiques,Golden Seals,3,4 (OT)
+Week 19,2019-01-28,21:00,Olympic,Golden Seals,Mighty Ducks,2,5
+,2019-01-28,22:00,Olympic,North Stars,Nordiques,1,5
+,2019-01-28,22:00,NHL,Americans,Whalers,4,7
+Week 20,2019-02-04,21:00,Olympic,Whalers,Golden Seals,3,0
+,2019-02-04,22:00,Olympic,Mighty Ducks,North Stars,2,1
+,2019-02-04,22:00,NHL,Nordiques,Americans,4,3
+Wildcard Week,2019-02-11,21:00,Olympic,Whalers,Golden Seals,2 (SO),1
+,2019-02-11,22:00,Olympic,Mighty Ducks,Americans,3,0
+,2019-02-11,22:00,NHL,Nordiques,North Stars,FUN,FUN
+Semis Week 1,2019-02-18,21:00,Olympic,Nordiques,Whalers,3,0
+,2019-02-18,22:00,Olympic,North Stars,Mighty Ducks,2,3
+,2019-02-18,22:00,NHL,Golden Seals,Americans,FUN,FUN
+Semis Week 2,2019-02-25,21:00,Olympic,Mighty Ducks,North Stars,3,4
+,2019-02-25,22:00,Olympic,Whalers,Nordiques,0,4
+,2019-02-25,22:00,NHL,Americans,Golden Seals,FUN,FUN
+Semis Week 3,2019-03-04,21:00,Olympic,North Stars,Mighty Ducks,3,0
+,2019-03-04,22:00,Olympic,Par,ty,,
+,2019-03-04,22:00,NHL,Ti,me,,
+Finals Week 1,2019-03-11,21:00,Olympic,Nordiques,North Stars,3,1
+,2019-03-11,22:00,Olympic,,,,
+,2019-03-11,22:00,NHL,,,,
+Finals Week 2,2019-03-18,21:00,Olympic,North Stars,Nordiques,1,0
+,2019-03-18,22:00,Olympic,,,,
+,2019-03-18,22:00,NHL,,,,
+Finals Week 3,2019-03-25,21:00,Olympic,Nordiques,North Stars,1 (OT),0
+,2019-03-25,22:00,Olympic,,,,
+,2019-03-25,22:00,NHL,,,,

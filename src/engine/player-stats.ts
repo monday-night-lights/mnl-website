@@ -89,7 +89,7 @@ export function aggregatePlayerStats(
 
   for (const st of seasonTotals) {
     if (gameType !== 'ALL' && st.gameType !== gameType) continue;
-    const t = st.isSub ? bucket(st.playerId, st.teamId).sub : bucket(st.playerId, st.teamId).rostered;
+    const t = st.isSub ? bucket(st.playerId, st.teamId ?? '').sub : bucket(st.playerId, st.teamId ?? '').rostered;
     t.gp += st.gp;
     t.goals += st.goals;
     t.assists += st.assists;

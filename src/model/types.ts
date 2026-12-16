@@ -124,6 +124,12 @@ export interface Game {
   rink?: string;
   homeTeamId: string;
   awayTeamId: string;
+  /**
+   * Final score as written on the old Schedule tab, for seasons with no
+   * game log. A shootout winner's score includes the shootout goal.
+   */
+  homeScore?: number;
+  awayScore?: number;
   status: GameStatus;
   /** Set at Final. */
   result?: GameResult;
@@ -238,8 +244,12 @@ export interface SeasonTotal {
   seasonId: string;
   gameType: GameType;
   playerId: string;
-  teamId: string;
+  /** Null for subs in old sheets, which list them under "Sub" with no team. */
+  teamId: string | null;
   isSub: boolean;
+  role?: Position;
+  /** False when the old sheet had no games-played column for this player. */
+  gpRecorded?: boolean;
   gp: number;
   goals: number;
   assists: number; // already includes second assists

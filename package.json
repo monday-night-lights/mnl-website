@@ -12,6 +12,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "import:history": "tsx scripts/import-history.ts",
+    "apply:names": "tsx scripts/apply-name-answers.ts",
     "build:lambda": "esbuild src/api/handler.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/lambda/index.mjs --external:@aws-sdk/*"
   },
   "devDependencies": {
@@ -19,6 +21,7 @@
     "@aws-sdk/lib-dynamodb": "^3.1191.0",
     "@types/node": "^22.10.0",
     "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"
   },

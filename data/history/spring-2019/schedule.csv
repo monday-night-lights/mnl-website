@@ -1,0 +1,23 @@
+Week,Date,Time,Ice,Home Team,Away Team,Home Score,Away Score
+Week 1,2019-04-08,21:00,Olympic,Must Be Nice,Frontenacs,1,5
+,2019-04-08,22:00,Olympic,Stick Figures,Spitfires,1,2
+Week 2,2019-04-15,21:00,Olympic,Frontenacs,Stick Figures,0,1
+,2019-04-15,22:00,Olympic,Spitfires,Must Be Nice,2,3 (OT)
+Week 3,2019-04-22,21:00,Olympic,Stick Figures,Must Be Nice,3,0
+,2019-04-22,22:00,Olympic,Spitfires,Frontenacs,3,7
+Week 4,2019-04-29,21:00,Olympic,Spitfires,Stick Figures,5,2
+,2019-04-29,22:00,Olympic,Frontenacs,Must Be Nice,3,2
+Week 5,2019-05-06,21:00,Olympic,Must Be Nice,Spitfires,2,5
+,2019-05-06,22:00,Olympic,Stick Figures,Frontenacs,2,3 (SO)
+Week 6,2019-05-13,21:00,Olympic,Frontenacs,Spitfires,1,2
+,2019-05-13,22:00,Olympic,Must Be Nice,Stick Figures,4 (SO),3
+Playoff Bracket,2019-05-20,21:00,Olympic,Spitfires,Must Be Nice,3,2
+,2019-05-20,22:00,Olympic,Frontenacs,Stick Figures,6,2
+Winners' Game,2019-06-03,21:00,Olympic,Spitfires,Frontenacs,7,2
+Losers' Game,2019-06-03,22:00,Olympic,Stick Figures,Must Be Nice,5,2
+Losers Finals,2019-06-10,21:00,Olympic,Frontenacs,Stick Figures,6,2
+Scrimmage,2019-06-10,22:00,Olympic,Spitfires,Must Be Nice,Pain,Anguish
+Winners Finals,2019-06-17,21:00,Olympic,Spitfires,Frontenacs,4,2
+Scrimmage,2019-06-17,22:00,Olympic,Must Be Nice,Stick Figures,New,People
+Grand Finals,2019-06-24,21:00,Olympic,,,,
+Scrimmage,2019-06-24,22:00,Olympic,,,,

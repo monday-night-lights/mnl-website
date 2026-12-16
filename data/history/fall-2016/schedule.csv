@@ -1,0 +1,57 @@
+Week,Date,Time,Home Team,Away Team,Home Score,Away Score
+Week 1,2016-09-12,21:00,North Stars,Nordiques,1,2
+,2016-09-12,22:00,Whalers,Golden Seals,3,4
+Week 2,2016-09-19,21:00,Nordiques,Whalers,4,1
+,2016-09-19,22:00,Golden Seals,North Stars,5,8
+Week 3,2016-09-26,21:00,North Stars,Whalers,3 (SO),2
+,2016-09-26,22:00,Golden Seals,Nordiques,7,4
+Week 4,2016-10-03,21:00,Whalers,Golden Seals,0,6
+,2016-10-03,22:00,Nordiques,North Stars,4,3
+Week 5,2016-10-10,21:00,Golden Seals,North Stars,3,0
+,2016-10-10,22:00,Whalers,Nordiques,2,1
+Week 6,2016-10-17,21:00,Nordiques,Golden Seals,2,5
+,2016-10-17,22:00,North Stars,Whalers,2,4
+Week 7,2016-10-24,21:00,North Stars,Nordiques,3 (SO),2
+,2016-10-24,22:00,Whalers,Golden Seals,3,2
+Week 8,2016-10-31,21:00,Nordiques,Whalers,2,1
+,2016-10-31,22:00,Golden Seals,North Stars,3,4 (SO)
+Week 9,2016-11-07,21:00,North Stars,Whalers,3,2
+,2016-11-07,22:00,Golden Seals,Nordiques,5,1
+Week 10,2016-11-14,21:00,Nordiques,North Stars,1,4
+,2016-11-14,22:00,Whalers,Golden Seals,0,4
+Week 11,2016-11-21,21:00,Whalers,Nordiques,5,3
+,2016-11-21,22:00,Golden Seals,North Stars,3,5
+Week 12,2016-11-28,21:00,Nordiques,Golden Seals,1,3
+,2016-11-28,22:00,North Stars,Whalers,2 (SO),1
+Week 13,2016-12-05,21:00,North Stars,Nordiques,4,0
+,2016-12-05,22:00,Whalers,Golden Seals,4,2
+Week 14,2016-12-12,21:00,Nordiques,Whalers,1,2 (SO)
+,2016-12-12,22:00,Golden Seals,North Stars,3,2
+Week 15,2016-12-19,21:00,Golden Seals,Nordiques,5,1
+,2016-12-19,22:00,North Stars,Whalers,2,5
+Week 16,2017-01-02,21:00,Whalers,Golden Seals,3,4 (OT)
+,2017-01-02,22:00,Nordiques,North Stars,1,6
+Week 17,2017-01-09,21:00,Whalers,Nordiques,1 (SO),0
+,2017-01-09,22:00,Golden Seals,North Stars,4,0
+Week 18,2017-01-16,21:00,Nordiques,Golden Seals,2,5
+,2017-01-16,22:00,North Stars,Whalers,1,6
+Week 19,2017-01-23,21:00,North Stars,Nordiques,4 (OT),3
+,2017-01-23,22:00,Whalers,Golden Seals,3,5
+Week 20,2017-01-30,21:00,Golden Seals,North Stars,2,4
+,2017-01-30,22:00,Nordiques,Whalers,4,1
+Semis Week 1,2017-02-06,21:00,North Stars,Whalers,2,4
+,2017-02-06,22:00,Golden Seals,Nordiques,4,3
+Semis Week 2,2017-02-13,21:00,Nordiques,Golden Seals,0,3
+,2017-02-13,22:00,Whalers,North Stars,1,2
+Semis Week 3,2017-02-20,21:00,Golden Seals,Nordiques,1,0
+,2017-02-20,22:00,North Stars,Whalers,2,3 (SO)
+Finals Week 1,2017-02-27,21:00,North Stars,Nordiques,3,2
+,2017-02-27,22:00,Golden Seals,Whalers,1,2 (SO)
+Finals Week 2,2017-03-06,21:00,Whalers,Golden Seals,2,3
+,2017-03-06,22:00,Nordiques,North Stars,4 (OT),3
+Finals Week 3,2017-03-13,21:00,North Stars,Nordiques,3,4 (OT)
+,2017-03-13,22:00,Golden Seals,Whalers,4,1
+Finals Week 4,2017-03-20,21:00,Nordiques,North Stars,6,1
+,2017-03-20,22:00,Whalers,Golden Seals,1,4
+Finals Week 5,2017-03-27,21:00,Light,Dark,4,1
+,2017-03-27,22:00,North Stars,Nordiques,1,4

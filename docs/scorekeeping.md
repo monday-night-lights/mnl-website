@@ -1,6 +1,11 @@
-# Sign-in (site-wide) and the live scorekeeper
+# Sign-in and the live scorekeeper
 
 Pages in `site/`, plain JavaScript like the rest of the site.
+
+Every public page (home, standings, leaders, schedule, rosters, players, history) stays
+open to anonymous visitors. Signing in is optional and only needed for things that
+change data or are personal: keeping score, the People screen, and later things like
+ice dues. Sign-in itself is a general account feature in `account.js`, not tied to scoring.
 
 | Page | File | What it does |
 | --- | --- | --- |

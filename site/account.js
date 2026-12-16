@@ -1,5 +1,5 @@
-// Sign-in for the whole site: the account page, a gate other pages use, and small shared helpers.
-// Signing in is for anything that needs to know who you are (keeping score now, ice dues and more later).
+// Sign-in is a general account feature, optional for visitors. Public pages never call gate().
+// Pages that need to know who you are (keeping score, People, later dues) call gate() first.
 import { authEnabled, currentUser, signIn, signOut } from './auth.js';
 import { me } from './api-auth.js';
 

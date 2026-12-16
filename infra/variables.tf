@@ -6,7 +6,7 @@ variable "region" {
 variable "callback_urls" {
   description = "Where Cognito may send people back after sign-in (the site's sign-in page)."
   type        = list(string)
-  default     = ["http://localhost:5173/auth/callback", "https://mnlhl.com/auth/callback"]
+  default     = ["http://localhost:5173/auth.html"]
 }
 
 variable "logout_urls" {

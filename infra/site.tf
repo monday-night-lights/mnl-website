@@ -5,8 +5,9 @@ locals {
   site_host      = var.site_domain
   site_custom    = var.site_domain != "" && var.site_certificate_arn != ""
   site_origins   = concat(var.site_origins, local.site_host != "" ? ["https://${local.site_host}"] : [], ["https://${aws_cloudfront_distribution.site.domain_name}"])
-  callback_urls  = concat(var.callback_urls, local.site_host != "" ? ["https://${local.site_host}/auth/callback"] : [])
-  logout_urls    = concat(var.logout_urls, local.site_host != "" ? ["https://${local.site_host}/"] : [])
+  # Every place the site can live gets a sign-in return page (site/auth.html) and a sign-out landing page.
+  callback_urls = distinct(concat(var.callback_urls, [for o in local.site_origins : "${o}/auth.html"]))
+  logout_urls   = distinct(concat(var.logout_urls, [for o in local.site_origins : "${o}/"]))
 }
 
 resource "aws_s3_bucket" "site" {
@@ -85,5 +86,11 @@ resource "aws_s3_object" "config" {
   key           = "config.js"
   content_type  = "application/javascript"
   cache_control = "no-cache"
-  content       = "window.MNL = ${jsonencode({ apiUrl = trimsuffix(aws_lambda_function_url.api.function_url, "/") })};\n"
+  content = "window.MNL = ${jsonencode({
+    apiUrl = trimsuffix(aws_lambda_function_url.api.function_url, "/")
+    auth = {
+      domain   = "https://${aws_cognito_user_pool_domain.main.domain}.auth.${var.region}.amazoncognito.com"
+      clientId = aws_cognito_user_pool_client.web.id
+    }
+  })};\n"
 }

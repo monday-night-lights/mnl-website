@@ -47,6 +47,7 @@ cached for 15 seconds; writes need sign-in. Player emails are never returned.
 | `GET /seasons/{id}/standings` | no | Standings table and teams |
 | `GET /seasons/{id}/players?gameType=REGULAR\|PLAYOFF` | no | Player stats by player and team, rostered and sub apart |
 | `GET /seasons/{id}/games` | no | Schedule and results |
+| `GET /seasons/{id}/rosters` | no | Each team's roster stints with player names, for the scorekeeper's lineup screen |
 | `GET /players` | no | Player directory |
 | `GET /players/{id}` | no | Player page: career (Fall and Spring apart), each season, every game |
 | `GET /games/{id}` | no | Game, lineups, plays, score, `lastEventId`, possible duplicate goals |
@@ -95,9 +96,11 @@ and updates the `SEASON#` copy of the game (status, result, winner).
 2. **Repository variable `ADMIN_EMAILS`**: your email, only to bootstrap the first admin.
 3. **Link players to emails** with `PATCH /players/{id}`, or write the email
    on the Player record when importing.
-4. **Callback URLs.** The defaults allow `https://mnlhl.com/auth/callback` and
-   `http://localhost:5173/auth/callback`. Change `callback_urls` and
-   `site_origins` in `infra/variables.tf` if the site lives somewhere else.
+4. **Callback URLs.** Every address the site is served from (`site_origins`, the
+   `SITE_DOMAIN` host and the CloudFront address) automatically gets
+   `<address>/auth.html` as a sign-in return URL and `<address>/` as a sign-out
+   page. For a new home such as `mnlhl.com`, add its origin to `site_origins`
+   in `infra/variables.tf`.
 
 The Google client secret is stored in the OpenTofu state, which sits in the
 private state bucket.

@@ -2,6 +2,11 @@
 // Reads the public API (see docs/backend.md) and draws everything in the browser.
 
 import { pageHome } from './home.js';
+import { currentUser } from './auth.js';
+import { me } from './api-auth.js';
+import { leave, pageScoreGame, pageScoreList } from './score.js';
+import { pageSignIn } from './account.js';
+import { pageAdmin } from './admin.js';
 
 const API = (window.MNL && window.MNL.apiUrl) || '';
 const app = document.getElementById('app');
@@ -386,7 +391,32 @@ const notFound = () => (app.innerHTML = '<h1>Not found</h1><p class="muted">That
 // ---------------------------------------------------------------------------
 // Routing
 
+// Account links in the header: Sign in, or Score (and People for admins) plus Sign out.
+async function drawAccount() {
+  let box = document.getElementById('acct');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'acct';
+    box.className = 'acct';
+    document.querySelector('.top').append(box);
+  }
+  const user = currentUser();
+  if (!user) {
+    box.innerHTML = '<a href="#/signin">Sign in</a>';
+    return;
+  }
+  box.innerHTML = '<a href="#/score">Keep score</a><a href="#/signin">Account</a>';
+  try {
+    const who = await me();
+    if (who.isAdmin) box.innerHTML = '<a href="#/score">Keep score</a><a href="#/admin">People</a><a href="#/signin">Account</a>';
+  } catch {
+    /* not linked yet: the Keep score page explains it */
+  }
+}
+drawAccount();
+
 async function route() {
+  leave();
   const parts = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/').filter(Boolean);
   const [page = 'home', a, b, c, d] = parts;
   document.body.classList.toggle('is-home', page === 'home');
@@ -401,6 +431,9 @@ async function route() {
     else if (page === 'players') await pagePlayers();
     else if (page === 'player') (a ? await pagePlayer(a) : notFound());
     else if (page === 'history') await pageHistory();
+    else if (page === 'signin') pageSignIn();
+    else if (page === 'score') (a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());
+    else if (page === 'admin') await pageAdmin();
     else notFound();
   } catch (e) {
     app.innerHTML = `<div class="err"><b>Could not load this page.</b><br>${esc(e.message)}<br><a href="">Try again</a></div>`;

@@ -85,6 +85,25 @@ const seasonGamesRoute: Handler = async (_e, { id }) => {
   return respond(200, { games: games.map(strip) }, READ_CACHE_SECONDS);
 };
 
+/** Roster stints for a season with player names, so the scorekeeper page can offer each team's players. */
+const seasonRostersRoute: Handler = async (_e, { id }) => {
+  await getSeason(id!);
+  const data = await cached(`season:${id}:rosters`, READ_CACHE_SECONDS * 1000, async () => {
+    const [stints, players] = await Promise.all([query<RosterStint>(`SEASON#${id}`, { prefix: prefixes.stints }), loadPlayers()]);
+    const names = new Map(players.map((p) => [p.id, p.displayName]));
+    return stints.map((s) => ({
+      teamId: s.teamId,
+      playerId: s.playerId,
+      displayName: names.get(s.playerId) ?? s.playerId,
+      position: s.position,
+      jersey: s.jersey,
+      startDate: s.startDate,
+      endDate: s.endDate,
+    }));
+  });
+  return respond(200, { rosters: data }, READ_CACHE_SECONDS);
+};
+
 const listPlayersRoute: Handler = async () => {
   const players = await loadPlayers();
   return respond(200, { players: players.map(publicPlayer).sort((a, b) => a.displayName.localeCompare(b.displayName)) }, 60);
@@ -407,6 +426,7 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['GET', '/seasons/:id/standings', standingsRoute],
   ['GET', '/seasons/:id/players', seasonPlayersRoute],
   ['GET', '/seasons/:id/games', seasonGamesRoute],
+  ['GET', '/seasons/:id/rosters', seasonRostersRoute],
   ['GET', '/players', listPlayersRoute],
   ['GET', '/players/:id', playerRoute],
   ['GET', '/games/:id', gameRoute],

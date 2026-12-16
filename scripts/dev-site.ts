@@ -12,29 +12,66 @@ import { importHistory } from '../src/import/history/index.js';
 import { historyItems } from '../src/import/history/items.js';
 import { useMemoryTable } from '../src/api/db.js';
 import { handler } from '../src/api/handler.js';
+import { useDevVerifier } from '../src/api/auth.js';
+import { keys } from '../src/model/keys.js';
+import type { Game } from '../src/model/types.js';
 
 const port = Number(process.env.PORT ?? 5173);
 const dataDir = resolve('data/history');
 const history = importHistory({ dataDir, aliases: loadAliases(join(dataDir, 'aliases.csv')), currentDir: resolve('test/fixtures/fall-2026') });
-useMemoryTable(historyItems(history));
+const items = historyItems(history);
+
+// A practice game on the newest season, so the scorekeeper page can be tried without touching real data.
+const newest = (x: (typeof history.seasons)[number]) => x.games.reduce((d, g) => (g.date > d ? g.date : d), '');
+const season = [...history.seasons].sort((a, b) => (newest(a) < newest(b) ? 1 : -1))[0]!;
+const lastGame = [...season.games].sort((a, b) => (a.date < b.date ? 1 : -1))[0]!;
+const practice: Game = {
+  id: 'practice-game',
+  seasonId: season.season.id,
+  type: 'REGULAR',
+  date: lastGame.date,
+  time: '21:00',
+  rink: 'Practice rink',
+  homeTeamId: season.teamIds[0]!,
+  awayTeamId: season.teamIds[1]!,
+  status: 'LIVE',
+};
+items.push({ ...practice, ...keys.game(practice.id) }, { ...practice, ...keys.seasonGame(practice.seasonId, practice.date, practice.id) });
+useMemoryTable(items);
+
+// Sign-in is pretend here: the page hands out a token with an email, and that email is the commissioner.
+process.env.ADMIN_EMAILS = 'dev@example.com';
+useDevVerifier(async (token) => {
+  const claims = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8'));
+  return { sub: 'dev', email: claims.email, name: 'Dev User' };
+});
 
 const site = resolve('site');
 const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg' };
 
+function readBody(req: import('node:http').IncomingMessage): Promise<string> {
+  return new Promise((ok) => {
+    let b = '';
+    req.on('data', (c) => (b += c));
+    req.on('end', () => ok(b));
+  });
+}
+
 createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://localhost:${port}`);
   if (url.pathname === '/config.js') {
-    res.writeHead(200, { 'content-type': 'text/javascript' }).end(`window.MNL = { apiUrl: "http://localhost:${port}/api" };`);
+    res.writeHead(200, { 'content-type': 'text/javascript' }).end(`window.MNL = { apiUrl: "http://localhost:${port}/api", auth: { dev: true } };`);
     return;
   }
   if (url.pathname.startsWith('/api/')) {
     const r = await handler({
       rawPath: url.pathname.slice(4),
       queryStringParameters: Object.fromEntries(url.searchParams),
-      headers: {},
+      headers: { authorization: req.headers.authorization },
+      body: ['POST', 'PATCH'].includes(req.method ?? '') ? await readBody(req) : undefined,
       requestContext: { http: { method: req.method ?? 'GET' } },
     });
-    res.writeHead(r.statusCode, { 'content-type': 'application/json' }).end(r.body);
+    res.writeHead(r.statusCode, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }).end(r.body);
     return;
   }
   const file = join(site, url.pathname === '/' ? 'index.html' : url.pathname);

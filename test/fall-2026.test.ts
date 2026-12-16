@@ -173,10 +173,16 @@ describe('Fall 2026 standings match the sheet', () => {
       'Games Remaining': String(r.gamesRemaining),
       'Potential Points Remaining': String(r.potentialPointsRemaining),
       'Potential Max Points': String(r.maxPoints),
-      'Playoff Status*': r.playoffStatus,
-    }).toEqual(
-      pick(row, ['Games Remaining', 'Potential Points Remaining', 'Potential Max Points', 'Playoff Status*']),
-    );
+    }).toEqual(pick(row, ['Games Remaining', 'Potential Points Remaining', 'Potential Max Points']));
+  });
+
+  // The sheet decides playoff status on points alone. We also use the tiebreakers, so a team can be
+  // clinched earlier: the Whalers have 26 points and the 7th-place Scouts can at best tie them at 26,
+  // but the Whalers hold the head-to-head edge and the teams do not meet again.
+  it('playoff status and magic number use the tiebreakers', () => {
+    const status = Object.fromEntries(standings.map((r) => [r.teamId, [r.playoffStatus, r.magicNumber]]));
+    expect(status.whalers).toEqual(['Clinched', 0]);
+    expect(status.tigers?.[0]).toBe('In the Hunt');
   });
 });
 

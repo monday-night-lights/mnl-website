@@ -24,6 +24,14 @@ export interface StandingsRow {
   potentialPointsRemaining: number;
   maxPoints: number;
   playoffStatus: PlayoffStatus;
+  /**
+   * Points this team still needs to clinch a playoff spot if every rival wins
+   * out (0 once clinched). null when it cannot clinch on its own points, or is
+   * out. See playoffPicture().
+   */
+  magicNumber: number | null;
+  /** Total points that clinch a playoff spot (points + magicNumber), or null. */
+  clinchPoints: number | null;
 }
 
 /**
@@ -69,6 +77,8 @@ export function computeStandings(
       potentialPointsRemaining: 0,
       maxPoints: 0,
       playoffStatus: 'In the Hunt',
+      magicNumber: null,
+      clinchPoints: null,
     });
   }
 
@@ -136,21 +146,78 @@ export function computeStandings(
     r.maxPoints = r.points + r.potentialPointsRemaining;
   }
 
-  // Playoff status from points only (no tiebreakers), as the sheet does:
-  // eliminated when enough teams already have more points than our max to
-  // fill every playoff spot; clinched when enough teams can no longer reach
-  // our current points to guarantee a spot.
-  const all = [...rows.values()];
-  const outSpots = all.length - season.playoffTeams;
-  for (const r of all) {
-    const ahead = all.filter((o) => o !== r && o.points > r.maxPoints).length;
-    const cannotCatch = all.filter((o) => o !== r && o.maxPoints < r.points).length;
-    if (ahead >= season.playoffTeams) r.playoffStatus = 'Eliminated';
-    else if (outSpots > 0 && cannotCatch >= outSpots) r.playoffStatus = 'Clinched';
-    else r.playoffStatus = 'In the Hunt';
-  }
+  const ordered = orderStandings([...rows.values()], finals, season, opts);
+  const remaining = games.filter((g) => g.seasonId === season.id && g.type === 'REGULAR' && g.status !== 'FINAL');
+  playoffPicture(ordered, finals, remaining, season, p);
+  return ordered;
+}
 
-  return orderStandings(all, finals, season, opts);
+/**
+ * Playoff status and magic number, with the league tiebreakers.
+ *
+ * A rival is counted as "can finish ahead" when its best possible points beat
+ * ours, or equal ours and we cannot be sure to win the tiebreak. We win a tie
+ * for sure only when it is already settled:
+ *   - both teams are done with their season, so the full rule 12 order decides, or
+ *   - they have no games left against each other and we lead head to head on
+ *     points (the first tiebreaker).
+ * Anything else (goal differential, regulation wins, penalty minutes can still
+ * move) is treated as unsettled: against us when checking for a clinch, in our
+ * favor when checking for elimination. Points are compared at each team's
+ * best case, so a team that still has to play a rival counts that rival's
+ * best case too; that makes clinching slightly cautious, never wrong.
+ */
+function playoffPicture(ordered: StandingsRow[], finals: Game[], remaining: Game[], season: Season, p: Season['points']): void {
+  const spots = season.playoffTeams;
+  const place = new Map(ordered.map((r, i) => [r.teamId, i]));
+  const h2h = (a: string, b: string): number => {
+    let pts = 0;
+    for (const g of finals) {
+      if (!((g.homeTeamId === a && g.awayTeamId === b) || (g.homeTeamId === b && g.awayTeamId === a))) continue;
+      const won = g.winnerTeamId === a;
+      const extra = g.result === 'OT' || g.result === 'SO';
+      pts += won ? (extra ? p.overtimeWin : p.regulationWin) : extra ? p.overtimeLoss : p.regulationLoss;
+    }
+    return pts;
+  };
+  const meetAgain = (a: string, b: string) =>
+    remaining.some((g) => (g.homeTeamId === a && g.awayTeamId === b) || (g.homeTeamId === b && g.awayTeamId === a));
+  /** Who wins a tie on points between a and b: 'a', 'b' or null if not settled yet. */
+  const tieWinner = (a: StandingsRow, b: StandingsRow): 'a' | 'b' | null => {
+    if (a.gamesRemaining === 0 && b.gamesRemaining === 0) return place.get(a.teamId)! < place.get(b.teamId)! ? 'a' : 'b';
+    if (meetAgain(a.teamId, b.teamId)) return null;
+    const x = h2h(a.teamId, b.teamId);
+    const y = h2h(b.teamId, a.teamId);
+    return x > y ? 'a' : y > x ? 'b' : null;
+  };
+
+  for (const r of ordered) {
+    const others = ordered.filter((o) => o !== r);
+    // Rivals who are certain to finish ahead even if we win out.
+    const surelyAhead = others.filter((o) => o.points > r.maxPoints || (o.points === r.maxPoints && tieWinner(r, o) === 'b')).length;
+    // Rivals who could still finish ahead if we stay at `pts`.
+    const couldPass = (pts: number) =>
+      others.filter((o) => o.maxPoints > pts || (o.maxPoints === pts && tieWinner(r, o) !== 'a')).length;
+
+    r.magicNumber = null;
+    r.clinchPoints = null;
+    if (surelyAhead >= spots) {
+      r.playoffStatus = 'Eliminated';
+    } else if (couldPass(r.points) < spots) {
+      r.playoffStatus = 'Clinched';
+      r.magicNumber = 0;
+      r.clinchPoints = r.points;
+    } else {
+      r.playoffStatus = 'In the Hunt';
+      for (let pts = r.points + 1; pts <= r.maxPoints; pts++) {
+        if (couldPass(pts) < spots) {
+          r.clinchPoints = pts;
+          r.magicNumber = pts - r.points;
+          break;
+        }
+      }
+    }
+  }
 }
 
 /**

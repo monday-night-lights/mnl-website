@@ -210,11 +210,11 @@ export async function pageHome(ctx) {
     const rows = standingsData.standings;
     const live = rows.some((r) => r.gamesRemaining > 0);
     const strkColor = (x) => (x > 0 ? 'up' : x < 0 ? 'down' : '');
-    const standRows = rows.map((r, i) => `<tr><td class="l"><span class="rk">${i + 1}.</span> <a href="#/team/${esc(season.id)}/${esc(r.teamId)}">${teamLogo(r.teamId, 'tl-row', season.id)}${esc(names[r.teamId] || r.teamId)}</a></td><td>${r.gp}</td><td>${r.w}-${r.l}-${r.otw}-${r.otl}</td><td>${signed(r.gd)}</td><td class="${strkColor(r.streak)}">${esc(streak(r.streak))}</td>${live ? `<td class="dim">${r.maxPoints}</td>` : ''}<td class="pts">${r.points}</td></tr>`).join('');
+    const standRows = rows.map((r, i) => `<tr><td class="l"><span class="rk">${i + 1}.</span> <a href="#/team/${esc(season.id)}/${esc(r.teamId)}">${teamLogo(r.teamId, 'tl-row', season.id)}${esc(names[r.teamId] || r.teamId)}</a></td><td class="pts">${r.points}</td><td>${r.gp}</td><td>${r.w}-${r.l}-${r.otw}-${r.otl}</td><td>${signed(r.gd)}</td><td class="${strkColor(r.streak)}">${esc(streak(r.streak))}</td>${live ? `<td class="dim">${r.playoffStatus === 'Clinched' ? 'x' : r.magicNumber ?? '–'}</td>` : ''}</tr>`).join('');
     document.getElementById('standings').innerHTML = `
       <div class="sec-head"><h2>Standings</h2><span class="dim">${esc(season.name)}${live ? '' : ' final'}</span></div>
-      <div class="scroll"><table class="st"><thead><tr><th class="l">Team</th><th>GP</th><th title="Wins, losses, overtime wins, overtime losses">W-L-OTW-OTL</th><th>GD</th><th>Strk</th>${live ? '<th>Max</th>' : ''}<th>Pts</th></tr></thead><tbody>${standRows}</tbody></table></div>
-      <p class="dim legend">Teams earn 3 points for a regulation win, 2 for an overtime or shootout win and 1 for an overtime or shootout loss. W-L-OTW-OTL is regulation wins, regulation losses, overtime wins, overtime losses. GD is goal differential${live ? '; Max is the most points a team can still reach' : ''}.</p>
+      <div class="scroll"><table class="st"><thead><tr><th class="l">Team</th><th>Pts</th><th>GP</th><th title="Wins, losses, overtime wins, overtime losses">Record</th><th>GD</th><th>Strk</th>${live ? '<th title="Points still needed to clinch a playoff spot (x = clinched)">Magic</th>' : ''}</tr></thead><tbody>${standRows}</tbody></table></div>
+      <p class="dim legend">Teams earn 3 points for a regulation win, 2 for an overtime or shootout win and 1 for an overtime or shootout loss. Record is regulation wins, regulation losses, overtime wins, overtime losses. GD is goal differential${live ? '; Magic is the points a team still needs to clinch a playoff spot (x means clinched)' : ''}.</p>
       <p><a class="uline" href="#/standings/${esc(season.id)}">Full standings</a></p>`;
   }).catch(fail('standings', 'standings'));
 
@@ -244,7 +244,7 @@ export async function pageHome(ctx) {
       <div class="pills" id="race-tabs">${tabs.map(([k, t], i) => `<button type="button" data-k="${k}" class="${i ? '' : 'on'}">${t}</button>`).join('')}</div>
       <div class="hl" id="race">${boardHtml('points')}</div>
       <p class="dim legend">Skaters ranked by points (goals plus assists); goalies by goals against average.</p>
-      <p><a class="uline" href="#/leaders/${esc(season.id)}">All leaders</a></p>`;
+      <p><a class="uline" href="#/stats/${esc(season.id)}">All stats</a></p>`;
     document.getElementById('race-tabs').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-k]');
       if (!b) return;

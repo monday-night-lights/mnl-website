@@ -12,10 +12,11 @@
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="#/">MNL<span> Hockey</span></a>
+    <a class="brand" href="#/" aria-label="Monday Night Lights Hockey League"><img class="brand-logo" src="img/logo.png" alt="" onload="this.parentNode.classList.add('has-logo')" onerror="this.remove()"><span class="brand-text">MNL<span> Hockey</span></span></a>
+    <button type="button" id="navbtn" class="navbtn" aria-expanded="false" aria-controls="nav">Menu</button>
     <nav id="nav" aria-label="Main">
       <a href="#/standings" data-nav="standings">Standings</a>
-      <a href="#/leaders" data-nav="leaders">Leaders</a>
+      <a href="#/stats" data-nav="stats">Stats</a>
       <a href="#/schedule" data-nav="schedule">Schedule</a>
       <a href="#/players" data-nav="players">Players</a>
       <a href="#/history" data-nav="history">Seasons</a>

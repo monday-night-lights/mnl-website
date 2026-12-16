@@ -53,6 +53,24 @@ export function liveLines(lineups, plays) {
 
 let liveTimer;
 
+// Phone team switcher: which team's column is showing (kept across live refreshes).
+let gmSide = 'away', gmSideGame = null;
+const sideOf = (g, id) => (id === g.awayTeamId ? 'away' : 'home');
+function tabsHtml(g, tn, esc) {
+  const b = (side, id) => `<button type="button" class="gm-tab${gmSide === side ? ' on' : ''}" data-side="${side}" aria-pressed="${gmSide === side}">${esc(tn(id))}</button>`;
+  return `<div class="gm-tabs" role="group" aria-label="Show team">${b('away', g.awayTeamId)}${b('home', g.homeTeamId)}</div>`;
+}
+function wireTabs(app) {
+  const root = app.querySelector('.gm-sw');
+  if (!root) return;
+  root.dataset.side = gmSide;
+  app.querySelectorAll('.gm-tab').forEach((btn) => btn.addEventListener('click', () => {
+    gmSide = btn.dataset.side;
+    root.dataset.side = gmSide;
+    app.querySelectorAll('.gm-tab').forEach((x) => { const on = x.dataset.side === gmSide; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+  }));
+}
+
 export async function pageGame(ctx, gameId) {
   clearTimeout(liveTimer);
   const { app, api, esc, clock, longDate, shortDate, signed, streak, n2 } = ctx;
@@ -67,6 +85,7 @@ export async function pageGame(ctx, gameId) {
   const season = seasons.find((s) => s.id === g.seasonId);
   const names = Object.fromEntries(standingsData.teams.map((t) => [t.id, t.name]));
   const tn = (id) => names[id] || id;
+  if (gmSideGame !== gameId) { gmSideGame = gameId; gmSide = 'away'; }
   const rows = standingsData.standings;
   const rankOf = Object.fromEntries(rows.map((r, i) => [r.teamId, { rank: i + 1, ...r }]));
   const final = g.status === 'FINAL';
@@ -123,7 +142,7 @@ export async function pageGame(ctx, gameId) {
       if (!skaters.length && !goalies.length) return '';
       const sk = skaters.map((l) => `<tr><td class="l">${who(l.playerId, l.displayName)}${sub(l)}</td><td>${l.goals}</td><td>${l.assists + l.assists2}</td><td><b>${l.goals + l.assists + l.assists2}</b></td><td>${l.pim}</td></tr>`).join('');
       const gk = goalies.map((l) => `<tr><td class="l">${who(l.playerId, l.displayName)}${sub(l)}</td><td>${final ? (l.w ? 'W' : l.l ? 'L' : '–') : ''}</td><td>${l.ga}</td><td>${l.enga || ''}</td><td>${l.so ? 'SO' : ''}</td></tr>`).join('');
-      return `<div class="gm-col"><h2>${teamLink(id)}</h2>
+      return `<div class="gm-col side-${sideOf(g, id)}"><h2>${teamLink(id)}</h2>
         ${skaters.length ? `<div class="card"><table><thead><tr><th class="l">Skater</th><th title="Goals">G</th><th title="Assists">A</th><th title="Points">PTS</th><th title="Penalty minutes">PIM</th></tr></thead><tbody>${sk}</tbody></table></div>` : ''}
         ${goalies.length ? `<div class="card"><table><thead><tr><th class="l">Goalie</th><th title="Decision">Dec</th><th title="Goals against">GA</th><th title="Empty-net goals against">ENGA</th><th></th></tr></thead><tbody>${gk}</tbody></table></div>` : ''}</div>`;
     }).join('');
@@ -132,7 +151,8 @@ export async function pageGame(ctx, gameId) {
       : g.result === 'FORFEIT' ? '<p class="muted">This game was a forfeit.</p>' : '';
     app.innerHTML = `${nav}${scoreboard}${note}
       ${summary.length ? `<h2>Scoring</h2><div class="card"><table><thead><tr><th class="l">When</th><th class="l">Team</th><th class="l">Goal</th><th>Score</th></tr></thead><tbody>${summary.join('')}</tbody></table></div>` : ''}
-      ${sections ? `<h2>Box score</h2><div class="gm-cols">${sections}</div><p class="muted">G goals, A assists (including second assists), PTS points, PIM penalty minutes. Goalie GA excludes empty-net goals.</p>` : (live ? '<p class="muted">Lineups have not been entered yet.</p>' : '<p class="muted pad">A detailed box score was not recorded for this game. The final score is above.</p>')}`;
+      ${sections ? `<h2>Box score</h2><div class="gm-sw">${tabsHtml(g, tn, esc)}<div class="gm-cols">${sections}</div></div><p class="muted">G goals, A assists (including second assists), PTS points, PIM penalty minutes. Goalie GA excludes empty-net goals.</p>` : (live ? '<p class="muted">Lineups have not been entered yet.</p>' : '<p class="muted pad">A detailed box score was not recorded for this game. The final score is above.</p>')}`;
+    wireTabs(app);
     return;
   }
 
@@ -167,7 +187,7 @@ export async function pageGame(ctx, gameId) {
     return li.length ? `<ul class="gm-list">${li.join('')}</ul>` : '<p class="muted">No stats yet this season.</p>';
   };
 
-  const formCol = (id) => `<div class="gm-col"><h3>${teamLink(id)}</h3>${recent(id).map((x) => outcome(x, id)).join('') || '<p class="muted">No games played yet.</p>'}</div>`;
+  const formCol = (id) => `<div class="gm-col side-${sideOf(g, id)}"><h3>${teamLink(id)}</h3>${recent(id).map((x) => outcome(x, id)).join('') || '<p class="muted">No games played yet.</p>'}</div>`;
   const stake = g.type === 'PLAYOFF' ? 'A playoff game.' : season ? `Regular season: top ${season.playoffTeams} teams make the playoffs.` : '';
   const view = (id) => { const r = rankOf[id]; return { name: tn(id), rank: r ? r.rank : 99, points: r ? r.points : 0, streak: r ? r.streak || 0 : 0 }; };
   const notes = matchupNotes(view(g.awayTeamId), view(g.homeTeamId), { playoffTeams: season ? season.playoffTeams : 0, inSeason: rows.some((r) => r.gamesRemaining > 0) });
@@ -177,7 +197,8 @@ export async function pageGame(ctx, gameId) {
     ${watch4}
     <h2>Matchup</h2>${compare}
     <h2>Players to watch</h2>
-    <div class="gm-cols"><div class="gm-col"><h3>${teamLink(g.awayTeamId)}</h3>${watch(g.awayTeamId)}</div><div class="gm-col"><h3>${teamLink(g.homeTeamId)}</h3>${watch(g.homeTeamId)}</div></div>
-    <h2>Recent form</h2><div class="gm-cols">${formCol(g.awayTeamId)}${formCol(g.homeTeamId)}</div>
+    <div class="gm-sw">${tabsHtml(g, tn, esc)}<div class="gm-cols"><div class="gm-col side-away"><h3>${teamLink(g.awayTeamId)}</h3>${watch(g.awayTeamId)}</div><div class="gm-col side-home"><h3>${teamLink(g.homeTeamId)}</h3>${watch(g.homeTeamId)}</div></div>
+    <h2>Recent form</h2><div class="gm-cols">${formCol(g.awayTeamId)}${formCol(g.homeTeamId)}</div></div>
     <h2>Earlier this season</h2>${h2h.length ? `<div class="card gm-pad">${h2h.map((x) => `<a class="gm-form" href="#/game/${esc(x.id)}">${esc(shortDate(x.date))}: ${esc(tn(x.awayTeamId))} ${x.awayScore ?? ''}, ${esc(tn(x.homeTeamId))} ${x.homeScore ?? ''}${x.result === 'OT' ? ' (OT)' : x.result === 'SO' ? ' (SO)' : ''}</a>`).join('')}</div>` : '<p class="muted">These teams have not played each other yet this season.</p>'}`;
+  wireTabs(app);
 }

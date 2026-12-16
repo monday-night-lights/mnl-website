@@ -268,7 +268,13 @@ async function loadNews(esc, shortDate) {
       const author = p._embedded && p._embedded.author && p._embedded.author[0] && p._embedded.author[0].name;
       const date = shortDate(String(p.date).slice(0, 10));
       const dek = plainText(p.excerpt && p.excerpt.rendered);
-      const link = /^https:\/\/news\.mnlhl\.com\//.test(p.link) ? p.link : 'https://news.mnlhl.com';
+      // WordPress may report its link with another scheme or host (http, an internal name), so keep only the
+      // post's path and always point at the public news site; ?p=ID is the fallback and WordPress redirects it.
+      let link = p.id ? `https://news.mnlhl.com/?p=${encodeURIComponent(p.id)}` : 'https://news.mnlhl.com';
+      try {
+        const u = new URL(p.link);
+        if (u.pathname.length > 1 || u.search) link = `https://news.mnlhl.com${u.pathname}${u.search}`;
+      } catch { /* keep the fallback */ }
       return `<a class="nc" href="${esc(link)}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ''}<span class="nc-b"><span class="nc-m">${esc(date)}${author ? ` · ${esc(author)}` : ''}</span><span class="nc-t">${esc(plainText(p.title && p.title.rendered))}</span>${dek ? `<span class="nc-d">${esc(dek)}</span>` : ''}</span></a>`;
     }).join('');
   } catch {

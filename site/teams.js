@@ -55,3 +55,47 @@ export function logoFile(teamId, seasonId = '', kind = 'primary', extras = EXTRA
 
 export const teamLogo = (teamId, cls = '', seasonId = '', kind = 'primary') =>
   `<img class="tl ${cls}" src="img/teams/${encodeURIComponent(logoFile(teamId, seasonId, kind))}" alt="" loading="lazy" onerror="if(this.dataset.f){this.remove()}else{this.dataset.f=1;this.src='img/teams/${encodeURIComponent(primaryFile(teamId))}'}">`;
+
+// ---------------------------------------------------------------------------
+// Team colors. Same idea as logos: an all-time default per team, plus seasonal overrides.
+//
+// TEAM_COLORS      all-time colors: primary (main color) and alternate (second color).
+// SEASON_COLORS    per team, a list of { from, to, primary, alternate } like EXTRA_LOGOS; the newest match wins.
+//                  Leave out `to` for "still current". Anything left out falls back to the all-time colors.
+//
+// Example: the Nordiques wear gold in 2026-fall onward.
+export const TEAM_COLORS = {
+  whalers: { primary: '#0b6b3a', alternate: '#ffffff' },
+  tigers: { primary: '#111111', alternate: '#f5b800' },
+  nordiques: { primary: '#1d4f9f', alternate: '#d6232a' },
+  americans: { primary: '#c8102e', alternate: '#ffffff' },
+  'north-stars': { primary: '#0b6b3a', alternate: '#f5d000' },
+  'golden-seals': { primary: '#0b6b3a', alternate: '#f5d000' },
+  scouts: { primary: '#14284b', alternate: '#d6232a' },
+};
+
+export const SEASON_COLORS = {
+  nordiques: [{ from: '2026-fall', primary: '#f2b705', alternate: '#1d4f9f' }],
+};
+
+const FALLBACK_COLORS = { primary: '#1b2a3a', alternate: '#ffffff' };
+
+/** { primary, alternate } for a team in a season (seasonal override, else all-time, else a neutral navy). */
+export function teamColors(teamId, seasonId = '') {
+  const hit = seasonId
+    ? (SEASON_COLORS[teamId] || [])
+        .filter((c) => applies(c, seasonId))
+        .sort((a, b) => seasonOrder(b.from || '0000-spring') - seasonOrder(a.from || '0000-spring'))[0]
+    : null;
+  const base = TEAM_COLORS[teamId] || FALLBACK_COLORS;
+  return { primary: hit?.primary || base.primary, alternate: hit?.alternate || base.alternate };
+}
+
+/**
+ * Round player placeholder: the jersey number (or first initial) in the team's colors (primary background,
+ * alternate text). A photo at img/players/<playerId>.jpg covers it when one exists.
+ */
+export function playerAvatar({ playerId, name, jersey, teamId, seasonId, size = '' }, esc = (x) => x) {
+  const c = teamColors(teamId, seasonId);
+  return `<span class="pl-av ${size}" aria-hidden="true" style="background:${c.primary};color:${c.alternate}">${esc(jersey || (name || '?').slice(0, 1).toUpperCase())}<img src="img/players/${encodeURIComponent(playerId)}.jpg" alt="" loading="lazy" onerror="this.remove()"></span>`;
+}

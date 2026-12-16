@@ -2,7 +2,7 @@
 // Plain JavaScript, no build step. Called from app.js with a few shared helpers.
 
 import { matchupNotes, lastMeeting } from './matchup.js';
-import { teamLogo } from './teams.js';
+import { teamLogo, playerAvatar } from './teams.js';
 
 const ordinal = (n) => {
   const v = n % 100;
@@ -89,7 +89,7 @@ export async function pageGame(ctx, gameId) {
   // Jersey numbers (from the roster) for the placeholder player badge; swap for photos later.
   const jerseyOf = {};
   for (const r of rosterData.rosters || []) if (r.jersey) jerseyOf[`${r.teamId}|${r.playerId}`] = r.jersey;
-  const badge = (teamId, playerId, name) => { const j = jerseyOf[`${teamId}|${playerId}`]; return `<span class="pl-av" aria-hidden="true">${esc(j || (name || '?').slice(0, 1).toUpperCase())}</span>`; };
+  const badge = (teamId, playerId, name) => playerAvatar({ playerId, name, jersey: jerseyOf[`${teamId}|${playerId}`], teamId, seasonId: g.seasonId }, esc);
   if (gmSideGame !== gameId) { gmSideGame = gameId; gmSide = 'away'; }
   const rows = standingsData.standings;
   const rankOf = Object.fromEntries(rows.map((r, i) => [r.teamId, { rank: i + 1, ...r }]));

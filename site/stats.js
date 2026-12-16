@@ -3,6 +3,8 @@
 
 const RATE_KEYS = [['goals', 'gpg'], ['assists', 'apg'], ['points', 'ppg'], ['pim', 'pimpg']];
 
+import { playerAvatar } from './teams.js';
+
 export async function pageStats(ctx, id, mode = {}) {
   const { app, api, esc, n2, pickSeason, seasonPicker, seasonNote, teamNames, byPlayer, empty } = ctx;
   const { seasons, season } = await pickSeason(id);
@@ -13,7 +15,7 @@ export async function pageStats(ctx, id, mode = {}) {
   // Jersey numbers for the placeholder avatar. A photo at img/players/<playerId>.jpg replaces it when one exists.
   const jerseyOf = {};
   for (const r of rosterData.rosters || []) if (r.jersey) jerseyOf[r.playerId] = r.jersey;
-  const avatar = (p) => `<span class="pl-av" aria-hidden="true">${esc(jerseyOf[p.playerId] || (p.name || '?').slice(0, 1).toUpperCase())}<img src="img/players/${encodeURIComponent(p.playerId)}.jpg" alt="" loading="lazy" onerror="this.remove()"></span>`;
+  const avatar = (p, size = '') => playerAvatar({ playerId: p.playerId, name: p.name, jersey: jerseyOf[p.playerId], teamId: [...p.teams][0], seasonId: season.id, size }, esc);
   const all = byPlayer(data.players, which);
   const skaters = all.filter((p) => !p.isGoalie);
   const goalies = all.filter((p) => p.isGoalie && p.t.gs > 0);
@@ -106,7 +108,7 @@ export async function pageStats(ctx, id, mode = {}) {
         return (d ? d * dir : 0) || b.t.points - a.t.points || a.name.localeCompare(b.name);
       });
       thead.innerHTML = `<tr><th class="rank">#</th><th class="l">${firstHead}</th><th class="l">Team</th>${cols.map((c) => `<th data-k="${c.k}" class="sortable${c.strong ? ' strong' : ''}${c.k === sort.k ? ' sorted' : ''}" title="${esc(c.title || '')}" aria-sort="${c.k === sort.k ? (dir === 1 ? 'ascending' : 'descending') : 'none'}" role="columnheader" tabindex="0">${esc(c.t)}<i class="arr">${c.k === sort.k ? (dir === 1 ? '▲' : '▼') : ''}</i></th>`).join('')}</tr>`;
-      tbody.innerHTML = rows.map((p, i) => `<tr><td class="rank">${i + 1}</td><td class="l">${link(p)}</td><td class="l muted">${esc(teamOf(p))}</td>${cols.map((c) => `<td data-k="${c.k}" class="${c.k === sort.k ? 'sorted ' : ''}${c.strong ? 'strong' : ''}">${c.f(p)}</td>`).join('')}</tr>`).join('');
+      tbody.innerHTML = rows.map((p, i) => `<tr><td class="rank">${i + 1}</td><td class="l"><div class="who-in">${avatar(p, 'sm')}${link(p)}</div></td><td class="l muted">${esc(teamOf(p))}</td>${cols.map((c) => `<td data-k="${c.k}" class="${c.k === sort.k ? 'sorted ' : ''}${c.strong ? 'strong' : ''}">${c.f(p)}</td>`).join('')}</tr>`).join('');
     };
     const pick = (k) => {
       const c = byKey[k];

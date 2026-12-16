@@ -111,3 +111,7 @@ td.strong, th.strong { font-weight: 700; }
 .game .t a { display: inline-flex; align-items: center; }
 .gm-name { display: flex; align-items: center; }
 .gm-team:last-child .gm-name { justify-content: flex-end; }
+/* A soft light disc behind each logo keeps dark crests readable on the dark cards. */
+.tl-card, .tl-board { background: rgba(255,255,255,.92); border-radius: 50%; padding: 4px; box-sizing: border-box; }
+.tl-row { background: #fff; border-radius: 50%; padding: 2px; box-sizing: border-box; }
+.tl-head { background: #fff; border-radius: 50%; padding: 4px; box-sizing: border-box; border: 1px solid #dbe3ec; }

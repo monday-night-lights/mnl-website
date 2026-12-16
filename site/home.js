@@ -50,6 +50,8 @@ export async function pageHome(ctx) {
   const { app, api, esc, clock, longDate, shortDate, byPlayer, streak, signed, seasonsData } = ctx;
   const seasons = await seasonsData();
   const season = seasons[0];
+  // Years the league has run a Fall season (a split Fall counts once).
+  const fallYears = new Set(seasons.filter((x) => x.type === 'FALL').map((x) => x.year)).size;
   if (!season) {
     app.innerHTML = '<h1>Nothing here yet</h1><p class="muted">No seasons have been loaded.</p>';
     return;
@@ -137,8 +139,8 @@ export async function pageHome(ctx) {
         <div class="hero-in">
           <div class="intro">
             <p class="intro-t">Monday Night Lights Hockey League</p>
-            <p class="intro-h">Drafted teams. Monday night rivalries. The most prestigious hockey in Southeastern Michigan.</p>
-            <p class="intro-d">A draft league for over a decade, out of Hazel Park.</p>
+            <p class="intro-h">Any Given Monday</p>
+            <p class="intro-d">Draft League · ${fallYears} Years Running · Hazel Park, Michigan</p>
           </div>
           <div class="hero-head">
             <div><div class="kicker">${kicker}</div><h1>${esc(heading)}</h1>${subline}</div>

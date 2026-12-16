@@ -101,4 +101,4 @@ body.is-home .foot { background: #070b14; color: #8f9bb0; }
 .hg-go { margin-top: auto; font-size: 14px; font-weight: 600; color: #ff6b6e; }
 .hg-card:hover { border-color: #e03a3e; }
 .legend { font-size: 13px; line-height: 1.5; margin: 10px 0; }
-.intro-h { margin: 0 0 12px; font: 600 clamp(26px, 3.6vw, 42px)/1.1 Oswald, "Arial Narrow", Impact, sans-serif; text-transform: uppercase; color: #fff; }
+.intro-h { margin: 0 0 12px; font: 700 clamp(40px, 6.5vw, 76px)/1 Oswald, "Arial Narrow", Impact, sans-serif; text-transform: uppercase; color: #fff; }

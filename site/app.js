@@ -3,6 +3,7 @@
 
 import { pageHome } from './home.js';
 import { pageStats } from './stats.js';
+import { pagePlayer } from './player.js';
 import { pageGame } from './game.js';
 import { teamLogo } from './teams.js';
 import { currentUser } from './auth.js';
@@ -248,95 +249,6 @@ async function pagePlayers() {
   document.getElementById('find').addEventListener('input', (e) => draw(e.target.value));
 }
 
-async function pagePlayer(id) {
-  const [data, seasons] = await Promise.all([api(`/players/${encodeURIComponent(id)}`), seasonsData()]);
-  const p = data.player;
-  const teams = {};
-  const seasonIdsNeeded = new Set(data.seasons.map((s) => s.seasonId));
-  await Promise.all([...seasonIdsNeeded].map((sid) => teamNames(sid).then((n) => Object.assign(teams, n)).catch(() => {})));
-  const team = (t) => teams[t] || t || '';
-
-  // Career lines: Fall rolls into all-time stats, Spring is kept apart.
-  const careerCard = (type, title, blurb) => {
-    const c = data.career[type];
-    const reg = c.regular, po = c.playoffs;
-    const count = data.seasons.filter((s) => s.type === type).length;
-    if (!count) return '';
-    const line = (label, stats) => {
-      if (!stats) return '';
-      const rows = [];
-      if (hasAny(stats.rostered)) rows.push(statPills(label, stats.rostered));
-      if (hasAny(stats.sub)) rows.push(statPills(`${label} as a sub`, stats.sub));
-      return rows.join('');
-    };
-    return `<h2>${title}</h2><p class="muted">${blurb} ${count} season${count === 1 ? '' : 's'}.</p>${line('Regular season', reg)}${line('Playoffs', po)}`;
-  };
-  const statPills = (label, t) => {
-    const goalie = t.gs > 0;
-    const pills = goalie
-      ? [['GS', t.gs], ['W', t.w], ['L', t.l], ['GAA', n2(t.gaa)], ['SO', t.so], ['GA', t.ga]]
-      : [['GP', t.gp || '–'], ['G', t.goals], ['A', t.assists], ['PTS', t.points], ['PTS/GP', t.gp ? n2(t.pointsPerGame) : '–'], ['PIM', t.pim]];
-    return `<div class="muted" style="margin-top:10px">${esc(label)}</div><div class="stats">${pills.map(([k, v]) => `<div class="stat"><b>${esc(v)}</b><span>${k}</span></div>`).join('')}</div>`;
-  };
-
-  // Season by season, one block for Fall and one for Spring. Rostered seasons first (per team, linked to
-  // that team's season); subbing is a separate table with no team, added up per season.
-  const skHead = [{ t: 'Season', l: true }, { t: 'Team', l: true }, 'GP', 'G', 'A', { t: 'PTS', strong: true }, 'PTS/GP', 'PIM'];
-  const gkHead = [{ t: 'Season', l: true }, { t: 'Team', l: true }, 'GS', 'W', 'L', 'GA', 'GAA', 'SO'];
-  const subSkHead = [{ t: 'Season', l: true }, 'GP', 'G', 'A', { t: 'PTS', strong: true }, 'PTS/GP', 'PIM'];
-  const subGkHead = [{ t: 'Season', l: true }, 'GS', 'W', 'L', 'GA', 'GAA', 'SO'];
-  const seasonBlock = (type, title) => {
-    const list = data.seasons.filter((s) => s.type === type);
-    if (!list.length) return '';
-    const skate = [], goal = [], subSkate = [], subGoal = [];
-    for (const s of list) {
-      for (const [kind, rows] of [['', s.regular], ['Playoffs', s.playoffs]]) {
-        const label = `<a href="#/standings/${esc(s.seasonId)}">${esc(s.name)}</a>${kind ? ' <span class="tag">Playoffs</span>' : ''}`;
-        let sub = emptyTotals();
-        for (const r of rows) {
-          const t = r.rostered;
-          sub = addTotals(sub, r.sub || {});
-          if (!hasAny(t)) continue;
-          const tm = r.teamId ? `<a href="#/team/${esc(s.seasonId)}/${esc(r.teamId)}">${esc(team(r.teamId))}</a>` : '<span class="muted">–</span>';
-          if (t.gs > 0) goal.push(`<tr><td class="l">${label}</td><td class="l">${tm}</td><td>${t.gs}</td><td>${t.w}</td><td>${t.l}</td><td>${t.ga}</td><td>${n2(t.gaa)}</td><td>${t.so}</td></tr>`);
-          else skate.push(`<tr><td class="l">${label}</td><td class="l">${tm}</td><td>${t.gp || '–'}</td><td>${t.goals}</td><td>${t.assists}</td><td><b>${t.points}</b></td><td>${t.gp ? n2(t.pointsPerGame) : '–'}</td><td>${t.pim}</td></tr>`);
-        }
-        if (hasAny(sub)) {
-          const t = withRates(sub);
-          if (t.gs > 0) subGoal.push(`<tr><td class="l">${label}</td><td>${t.gs}</td><td>${t.w}</td><td>${t.l}</td><td>${t.ga}</td><td>${n2(t.gaa)}</td><td>${t.so}</td></tr>`);
-          else subSkate.push(`<tr><td class="l">${label}</td><td>${t.gp || '–'}</td><td>${t.goals}</td><td>${t.assists}</td><td><b>${t.points}</b></td><td>${t.gp ? n2(t.ppg) : '–'}</td><td>${t.pim}</td></tr>`);
-        }
-      }
-    }
-    return `${skate.length || goal.length ? `<h2>${title}</h2>` : ''}${skate.length ? table(skHead, skate) : ''}
-      ${goal.length ? `<h3>In goal</h3>${table(gkHead, goal)}` : ''}
-      ${subSkate.length || subGoal.length ? `<h2>${title.replace(' seasons', '')} subbing</h2><p class="muted">Games played as a sub, kept apart from regular stats.</p>${subSkate.length ? table(subSkHead, subSkate) : ''}${subGoal.length ? `<h3>In goal</h3>${table(subGkHead, subGoal)}` : ''}` : ''}`;
-  };
-
-  // Game by game, most recent season they played.
-  const latest = data.seasons[0];
-  let log = '';
-  if (latest) {
-    const lines = data.games.filter((g) => g.seasonId === latest.seasonId && g.gameType === 'REGULAR');
-    if (lines.length) {
-      const goalie = lines.some((l) => l.role === 'GOALIE');
-      const rows = lines.map((l) => goalie
-        ? `<tr><td class="l">${esc(shortDate(l.date))}</td><td class="l">vs <a href="#/team/${esc(latest.seasonId)}/${esc(l.opponentId)}">${esc(team(l.opponentId))}</a>${l.isSub ? ' <span class="tag">Sub</span>' : ''}</td><td>${l.w ? 'W' : l.l ? 'L' : '–'}</td><td>${l.ga}</td><td>${l.so ? 'SO' : ''}</td></tr>`
-        : `<tr><td class="l">${esc(shortDate(l.date))}</td><td class="l">vs <a href="#/team/${esc(latest.seasonId)}/${esc(l.opponentId)}">${esc(team(l.opponentId))}</a>${l.isSub ? ' <span class="tag">Sub</span>' : ''}</td><td>${l.goals}</td><td>${l.assists + l.assists2}</td><td>${l.goals + l.assists + l.assists2}</td><td>${l.pim}</td></tr>`);
-      log = `<h2>${esc(latest.name)} game by game</h2>${table(goalie ? [{ t: 'Date', l: true }, { t: 'Opponent', l: true }, 'Dec', 'GA', ''] : [{ t: 'Date', l: true }, { t: 'Opponent', l: true }, 'G', 'A', 'PTS', 'PIM'], rows)}`;
-    }
-  }
-
-  const aka = (p.aliases || []).filter((a) => a !== p.displayName);
-  app.innerHTML = `<h1>${esc(p.displayName)}</h1>${aka.length ? `<p class="muted">Also listed as ${esc(aka.join(', '))}</p>` : ''}
-    ${careerCard('FALL', 'Fall career (all-time)', 'Fall seasons count toward all-time stats.')}
-    ${careerCard('SPRING', 'Spring career', 'Spring seasons are tracked apart from the all-time Fall stats.')}
-    ${log}
-    ${seasonBlock('FALL', 'Fall seasons')}
-    ${seasonBlock('SPRING', 'Spring seasons')}
-    ${!data.seasons.length ? '<p class="muted">No stats recorded yet.</p>' : ''}`;
-}
-
 async function pageHistory() {
   const seasons = await seasonsData();
   const list = (type) => seasons.filter((s) => s.type === type)
@@ -399,7 +311,7 @@ async function route() {
     else if (page === 'schedule') await pageSchedule(a, { playoffs: b === 'playoffs' || c === 'playoffs', team: b === 'team' ? c : d });
     else if (page === 'team') (a && b ? await pageTeam(a, b) : notFound());
     else if (page === 'players') await pagePlayers();
-    else if (page === 'player') (a ? await pagePlayer(a) : notFound());
+    else if (page === 'player') (a ? await pagePlayer({ app, api, esc, n2, shortDate, seasonsData, teamNames }, a) : notFound());
     else if (page === 'history') await pageHistory();
     else if (page === 'signin') pageSignIn();
     else if (page === 'score') (a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());

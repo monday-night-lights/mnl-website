@@ -87,3 +87,23 @@ describe('admin rights on the player record', () => {
     expect(JSON.stringify(list.body)).not.toContain('example.com');
   });
 });
+
+describe('player profile', () => {
+  it('lets a linked player edit their own details, shown publicly without the email', async () => {
+    const r = await call('PATCH', '/me/profile', 'ann@example.com', { height: '5\'11"', shoots: 'L', hometown: 'Hazel Park' });
+    expect(r.status).toBe(200);
+    expect(r.body.player.profile).toEqual({ height: '5\'11"', shoots: 'L', hometown: 'Hazel Park' });
+    const pub = await call('GET', '/players/ann');
+    expect(pub.body.player.profile.hometown).toBe('Hazel Park');
+    expect(JSON.stringify(pub.body)).not.toContain('ann@example.com');
+    const cleared = await call('PATCH', '/me/profile', 'ann@example.com', { hometown: '' });
+    expect(cleared.body.player.profile).toEqual({ height: '5\'11"', shoots: 'L' });
+  });
+
+  it('refuses unlinked or signed-out callers and bad values', async () => {
+    expect((await call('PATCH', '/me/profile', undefined, { height: '6ft' })).status).toBe(401);
+    expect((await call('PATCH', '/me/profile', 'stranger@example.com', { height: '6ft' })).status).toBe(403);
+    expect((await call('PATCH', '/me/profile', 'ann@example.com', { shoots: 'X' })).status).toBe(400);
+    expect((await call('PATCH', '/me/profile', 'ann@example.com', { height: 'x'.repeat(41) })).status).toBe(400);
+  });
+});

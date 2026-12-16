@@ -80,6 +80,17 @@ export interface Player {
   isAdmin?: boolean;
   /** Other spellings seen in old sheets, e.g. ["Pistol Pete"]. */
   aliases: string[];
+  /** Optional details the player fills in themselves; shown on their public page. */
+  profile?: PlayerProfile;
+}
+
+export interface PlayerProfile {
+  /** Free text, e.g. 5'11" */
+  height?: string;
+  /** Free text, e.g. 185 lb */
+  weight?: string;
+  shoots?: 'L' | 'R';
+  hometown?: string;
 }
 
 export type Position = 'SKATER' | 'GOALIE';

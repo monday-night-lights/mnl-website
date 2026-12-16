@@ -410,6 +410,32 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
   return respond(200, { player: { ...publicPlayer(next), hasEmail: Boolean(next.email), isAdmin: next.isAdmin === true } });
 };
 
+/** A signed-in player edits their own public details (height, weight, shoots, hometown). */
+const patchMyProfileRoute: Handler = async (event) => {
+  const caller = await requireCaller(event);
+  if (!caller.player) throw new HttpError(409, 'Your email is not linked to a player yet. Ask the commissioner.', 'NOT_LINKED');
+  const b = parseBody(event);
+  const clip = (v: unknown, name: string) => {
+    if (v === null || v === '') return undefined;
+    if (typeof v !== 'string') throw new HttpError(400, `${name} must be text`);
+    if (v.trim().length > 40) throw new HttpError(400, `${name} is too long (40 characters at most)`);
+    return v.trim() || undefined;
+  };
+  const cur = await getItem<Player>(keys.player(caller.player.id));
+  if (!cur) throw new HttpError(404, `No player ${caller.player.id}`);
+  const old = cur.profile ?? {};
+  const pick = <K extends 'height' | 'weight' | 'hometown'>(k: K) => (k in b ? clip(b[k], k) : old[k]);
+  if ('shoots' in b && b.shoots !== null && b.shoots !== '' && b.shoots !== 'L' && b.shoots !== 'R') throw new HttpError(400, 'shoots must be L or R');
+  const shoots = 'shoots' in b ? ((b.shoots || undefined) as 'L' | 'R' | undefined) : old.shoots;
+  const profile = Object.fromEntries(Object.entries({ height: pick('height'), weight: pick('weight'), shoots, hometown: pick('hometown') }).filter(([, v]) => v));
+  const next: Player = { ...(strip(cur) as Player), profile };
+  if (!Object.keys(profile).length) delete next.profile;
+  await putItem({ ...next, ...keys.playerDirectory(next.id) });
+  await putItem({ ...next, ...keys.player(next.id) });
+  forgetPlayers();
+  return respond(200, { player: publicPlayer(next) });
+};
+
 /** Commissioner only: every player with whether an email is linked and whether they are an admin. Emails stay private. */
 const adminPlayersRoute: Handler = async (event) => {
   requireAdmin(await requireCaller(event));
@@ -443,6 +469,7 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['POST', '/games/:id/finalize', finalizeRoute],
   ['POST', '/games/:id/reopen', reopenRoute],
   ['POST', '/players', addPlayerRoute],
+  ['PATCH', '/me/profile', patchMyProfileRoute],
   ['PATCH', '/players/:id', patchPlayerRoute],
   ['GET', '/admin/players', adminPlayersRoute],
 ];

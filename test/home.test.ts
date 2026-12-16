@@ -24,8 +24,19 @@ describe('home page games', () => {
     expect(r.last).toBeNull();
     expect(r.upcoming?.games).toHaveLength(1);
   });
+  it('sets aside past nights with no result as pending', () => {
+    const r = pickGames([g('2026-12-07', 'FINAL'), g('2026-12-14', 'SCHEDULED'), g('2026-12-21', 'SCHEDULED')], '2026-12-16');
+    expect(r.pending?.date).toBe('2026-12-14');
+    expect(r.upcoming?.date).toBe('2026-12-21');
+    expect(r.last?.date).toBe('2026-12-07');
+  });
+  it('keeps a live game upcoming even when dated earlier', () => {
+    const r = pickGames([g('2026-12-14', 'LIVE')], '2026-12-16');
+    expect(r.upcoming?.games).toHaveLength(1);
+    expect(r.pending).toBeNull();
+  });
   it('handles no games', () => {
-    expect(pickGames([])).toEqual({ upcoming: null, last: null });
+    expect(pickGames([])).toEqual({ upcoming: null, pending: null, last: null });
   });
 });
 

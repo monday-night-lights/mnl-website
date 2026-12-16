@@ -29,16 +29,22 @@ const TWITCH_URL = 'https://www.twitch.tv/mnlhl';
 // Pure helpers (also used by tests)
 
 /**
- * The two nights to feature: the next date with unplayed games (including live ones)
- * and the most recent date with finished games. Either can be null.
+ * The nights to feature: the next date with unplayed games (including live ones), the most
+ * recent date with finished games, and any earlier night that still has no result entered
+ * ("pending"). `today` is an ISO date; by default nothing counts as past.
  */
-export function pickGames(games) {
+export function pickGames(games, today = '') {
   const onDate = (d, pred) => games.filter((g) => g.date === d && pred(g)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-  const open = games.filter((g) => g.status !== 'FINAL').map((g) => g.date).sort();
+  const isOpen = (g) => g.status !== 'FINAL';
+  const isPast = (g) => g.status === 'SCHEDULED' && g.date < today;
+  const coming = games.filter((g) => isOpen(g) && !isPast(g)).map((g) => g.date).sort();
+  const pending = games.filter(isPast).map((g) => g.date).sort();
   const done = games.filter((g) => g.status === 'FINAL').map((g) => g.date).sort();
+  const night = (dates, pred, pick) => (dates.length ? { date: pick(dates), games: onDate(pick(dates), pred) } : null);
   return {
-    upcoming: open.length ? { date: open[0], games: onDate(open[0], (g) => g.status !== 'FINAL') } : null,
-    last: done.length ? { date: done[done.length - 1], games: onDate(done[done.length - 1], (g) => g.status === 'FINAL') } : null,
+    upcoming: night(coming, (g) => isOpen(g) && !isPast(g), (d) => d[0]),
+    pending: night(pending, isPast, (d) => d[d.length - 1]),
+    last: night(done, (g) => g.status === 'FINAL', (d) => d[d.length - 1]),
   };
 }
 
@@ -123,7 +129,8 @@ export async function pageHome(ctx) {
     const rows = standingsData.standings;
     const rankOf = Object.fromEntries(rows.map((r, i) => [r.teamId, { rank: i + 1, ...r }]));
     const tn = (id) => names[id] || id;
-    const { upcoming, last } = pickGames(games.filter((g) => g.type === 'REGULAR' || g.type === 'PLAYOFF'));
+    const todayIso = new Date().toLocaleDateString('en-CA'); // the viewer's local date, as YYYY-MM-DD
+    const { upcoming, pending, last } = pickGames(games.filter((g) => g.type === 'REGULAR' || g.type === 'PLAYOFF'), todayIso);
 
     // ticker: latest results, then next games
     const next = upcoming && upcoming.games.some((g) => g.status === 'SCHEDULED') ? upcoming : null;
@@ -149,7 +156,8 @@ export async function pageHome(ctx) {
       const showScore = final || live;
       const line = (id, score, win) => `<div class="hg-team${win ? ' win' : ''}"><span class="hg-who"><span class="hg-name">${esc(tn(id))}</span><span class="hg-rec">${esc(recLine(id))}</span></span><span class="hg-aside">${showScore ? `<b data-score="${esc(g.id)}:${id === g.homeTeamId ? 'home' : 'away'}">${score ?? 0}</b>` : ''}</span></div>`;
       const status = final ? `Final${g.result === 'OT' ? '/OT' : g.result === 'SO' ? '/SO' : ''} · ${esc(shortDate(g.date))}`
-        : live ? '<span class="hg-live"><i></i>Live</span>' : `<span class="hg-time">${esc(shortDate(g.date))} · ${esc(clock(g.time))}</span>`;
+        : live ? '<span class="hg-live"><i></i>Live</span>'
+        : g.date < todayIso ? `<span>${esc(shortDate(g.date))} · Scores pending</span>` : `<span class="hg-time">${esc(shortDate(g.date))} · ${esc(clock(g.time))}</span>`;
       const notes = g.status === 'SCHEDULED' ? [streakNote(g.awayTeamId), streakNote(g.homeTeamId)].filter(Boolean).join(' ') : '';
       return `<a class="hg-card${live ? ' is-live' : ''}" href="#/game/${esc(g.id)}">
         <div class="hg-top"><span>${status}</span><span>${esc(g.rink || '')}${g.rink ? ' rink' : ''}</span></div>
@@ -165,8 +173,9 @@ export async function pageHome(ctx) {
     };
     const slate = document.getElementById('slate');
     slate.innerHTML = (upcoming ? group('Upcoming games', upcoming) : '')
-      + (last ? group(upcoming ? "Last week's games" : 'Latest results', last) : '')
-      + (!upcoming && !last ? '<p class="dim">Nothing is on the schedule yet.</p>' : '')
+      + (pending ? group('Awaiting scores', pending) : '')
+      + (last ? group(upcoming || pending ? "Last week's games" : 'Latest results', last) : '')
+      + (!upcoming && !pending && !last ? '<p class="dim">Nothing is on the schedule yet.</p>' : '')
       + `<p class="hg-more"><a class="uline" href="#/schedule/${esc(season.id)}">Full schedule</a></p>`;
 
     // Live games: pull the running score now and every few seconds while the page is open.

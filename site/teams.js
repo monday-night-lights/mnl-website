@@ -63,19 +63,25 @@ export const teamLogo = (teamId, cls = '', seasonId = '', kind = 'primary') =>
 // SEASON_COLORS    per team, a list of { from, to, primary, alternate } like EXTRA_LOGOS; the newest match wins.
 //                  Leave out `to` for "still current". Anything left out falls back to the all-time colors.
 //
-// Example: the Nordiques wear gold in 2026-fall onward.
 export const TEAM_COLORS = {
-  whalers: { primary: '#0b6b3a', alternate: '#ffffff' },
-  tigers: { primary: '#111111', alternate: '#f5b800' },
-  nordiques: { primary: '#1d4f9f', alternate: '#d6232a' },
-  americans: { primary: '#c8102e', alternate: '#ffffff' },
+  whalers: { primary: '#14284b', alternate: '#0b6b3a' },
+  tigers: { primary: '#f5c400', alternate: '#111111' },
+  nordiques: { primary: '#8fc7ee', alternate: '#d6232a' },
+  americans: { primary: '#c8102e', alternate: '#1d4f9f' },
   'north-stars': { primary: '#0b6b3a', alternate: '#f5d000' },
-  'golden-seals': { primary: '#0b6b3a', alternate: '#f5d000' },
-  scouts: { primary: '#14284b', alternate: '#d6232a' },
+  'golden-seals': { primary: '#0f8b8d', alternate: '#f5b800' },
+  scouts: { primary: '#7a1f2b', alternate: '#f5c400' },
 };
 
+// Fall 2026 jerseys. Add a new entry (with from/to) when a team changes colors for a season.
+// The Whalers had no change noted, so they use their all-time colors.
 export const SEASON_COLORS = {
-  nordiques: [{ from: '2026-fall', primary: '#f2b705', alternate: '#1d4f9f' }],
+  nordiques: [{ from: '2026-fall', to: '2026-fall', primary: '#f2b705', alternate: '#111111' }],
+  'golden-seals': [{ from: '2026-fall', to: '2026-fall', primary: '#f4a259', alternate: '#111111' }],
+  americans: [{ from: '2026-fall', to: '2026-fall', primary: '#c8102e', alternate: '#ffffff' }],
+  tigers: [{ from: '2026-fall', to: '2026-fall', primary: '#6bb7e8', alternate: '#14305e' }],
+  'north-stars': [{ from: '2026-fall', to: '2026-fall', primary: '#ffffff', alternate: '#0b6b3a' }],
+  scouts: [{ from: '2026-fall', to: '2026-fall', primary: '#111111', alternate: '#d6232a' }],
 };
 
 const FALLBACK_COLORS = { primary: '#1b2a3a', alternate: '#ffffff' };

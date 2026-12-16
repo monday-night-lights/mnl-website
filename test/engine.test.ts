@@ -208,3 +208,19 @@ describe('standings tiebreakers', () => {
   });
 });
 
+describe('playoff picture with tiebreakers', () => {
+  it('eliminates a team that can at best tie and has lost the head to head, and sets a magic number', () => {
+    const tiny: Season = { ...season, gamesPerTeam: 2, playoffTeams: 1 };
+    const g = game('h1', '2027-04-05', 'a', 'b');
+    const lu = [...lineup('h1', 'a', ['a1'], 'aG'), ...lineup('h1', 'b', ['b1'], 'bG')];
+    const done = finalizeGame(g, lu, applyEvents([add('h1', goal('a', 'a1'))]), { result: 'REG' });
+    const later = [game('s1', '2027-04-12', 'a', 'c'), game('s2', '2027-04-19', 'b', 'c')].map((x) => ({ ...x, status: 'SCHEDULED' as const }));
+    const rows = computeStandings(tiny, ['a', 'b', 'c'], [done.game, ...later], done.statLines);
+    const r = (t: string) => rows.find((x) => x.teamId === t)!;
+    expect(r('b').playoffStatus).toBe('Eliminated'); // best case ties a on 3 points, but a won head to head
+    expect(r('a').playoffStatus).toBe('In the Hunt'); // c can still pass with a 6-point best case
+    expect(r('c').playoffStatus).toBe('In the Hunt');
+    // a wins out: 6 points, but c can also reach 6 and a meets c again, so no sure clinch yet
+    expect(r('a').magicNumber).toBeNull();
+  });
+});

@@ -147,3 +147,39 @@ td.strong, th.strong { font-weight: 700; }
 .gm-list li { align-items: center; justify-content: flex-start; flex-wrap: nowrap; }
 .gm-list .pl-t { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex: 1; flex-wrap: wrap; min-width: 0; }
 @media (max-width: 720px) { .gm-list li { flex-direction: row; gap: 12px; } .gm-list .pl-t { flex-direction: column; gap: 0; } }
+
+/* Header: brand logo and a menu button on phones, so the nav never wraps. */
+.brand { display: inline-flex; align-items: center; }
+.brand-logo { height: 38px; width: auto; display: block; }
+.brand.has-logo .brand-text { display: none; }
+.navbtn { display: none; margin-left: auto; font: inherit; font-weight: 600; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+.top .acct { margin-left: auto; display: flex; gap: 14px; font-size: 14px; }
+.top .acct a { color: #cfe0f2; }
+@media (max-width: 720px) {
+  .top { gap: 0 12px; padding: 10px 16px; }
+  .navbtn { display: inline-block; }
+  .top .acct { display: none; }
+  .top nav { display: none; flex-basis: 100%; flex-direction: column; gap: 2px; padding-top: 10px; }
+  .top.open nav { display: flex; }
+  .top.open .acct { display: flex; flex-basis: 100%; margin: 6px 0 0; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.15); }
+  .top nav a { padding: 11px 12px; font-size: 17px; }
+  .top.open { flex-wrap: wrap; }
+}
+
+/* Stats tables: sort indicator, rank column, phone stat chooser */
+.sx-tbl th.sortable { cursor: pointer; user-select: none; }
+.sx-tbl th.sortable:hover { color: var(--ink); }
+.sx-tbl th.sorted { color: var(--accent); background: #eef5fe; }
+.sx-tbl td.sorted { background: #f3f8fe; font-weight: 700; }
+.sx-tbl th .arr { font-style: normal; display: inline-block; width: 1em; margin-left: 2px; font-size: 10px; }
+.sx-tbl td.rank, .sx-tbl th.rank { width: 32px; padding-right: 2px; text-align: right; color: var(--muted); }
+.sx-chips { display: none; gap: 6px; overflow-x: auto; margin: 0 0 10px; padding-bottom: 2px; }
+.sx-chips button { flex: none; font: inherit; font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+.sx-chips button.on { background: var(--head); color: #fff; border-color: var(--head); }
+.legend { font-size: 13px; }
+@media (max-width: 720px) {
+  .sx-chips { display: flex; }
+  .sx-tbl .opt:not(.mshow) { display: none; }
+  .sx-tbl td.l.muted { font-size: 13px; white-space: normal; }
+  .sx-tbl th, .sx-tbl td { padding: 9px 6px; }
+}

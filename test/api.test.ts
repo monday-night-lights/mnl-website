@@ -131,6 +131,11 @@ describe('scorekeeping API', () => {
     expect(fin.status).toBe(200);
     expect((await call('POST', '/games/g1/events', { kind: 'ADD', play: { type: 'GOAL', teamId: 'whalers', scorerId: 'ann' } })).status).toBe(409);
 
+    const box = await call('GET', '/games/g1');
+    expect(box.body.lines.length).toBeGreaterThan(0);
+    expect(box.body.lines.find((l: { playerId: string }) => l.playerId === 'gus')).toMatchObject({ goals: 1, displayName: expect.any(String) });
+    expect(JSON.stringify(box.body)).not.toContain('@');
+
     const standings = await call('GET', '/seasons/2027-spring/standings');
     expect(standings.body.standings[0]).toMatchObject({ teamId: 'whalers', points: 3, gp: 1 });
 

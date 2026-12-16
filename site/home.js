@@ -50,6 +50,8 @@ export async function pageHome(ctx) {
   const { app, api, esc, clock, longDate, shortDate, byPlayer, streak, signed, seasonsData } = ctx;
   const seasons = await seasonsData();
   const season = seasons[0];
+  // Years the league has run a Fall season (a split Fall counts once).
+  const fallYears = new Set(seasons.filter((x) => x.type === 'FALL').map((x) => x.year)).size;
   if (!season) {
     app.innerHTML = '<h1>Nothing here yet</h1><p class="muted">No seasons have been loaded.</p>';
     return;
@@ -77,20 +79,22 @@ export async function pageHome(ctx) {
 
   // --- slate cards
   const live = rows.some((r) => r.gamesRemaining > 0);
-  const rec = (id) => {
+  // "9-4-2-1 · 3rd" style line: the team's record and place in the standings (current, not as of that night).
+  const recLine = (id) => {
     const r = rankOf[id];
-    return r ? `${r.points} pts · ${ordinal(r.rank)}` : '';
+    return r ? `${r.w + r.otw}-${r.l + r.otl} · ${ordinal(r.rank)} · ${r.points} pts` : '';
   };
   const card = (g) => {
     const final = g.status === 'FINAL';
-    const line = (id, score, win) => `<div class="hg-team${win ? ' win' : ''}"><span class="hg-name">${esc(tn(id))}</span><span class="hg-aside">${final ? `<b>${score ?? ''}</b>` : esc(rec(id))}</span></div>`;
+    const line = (id, score, win) => `<div class="hg-team${win ? ' win' : ''}"><span class="hg-who"><span class="hg-name">${esc(tn(id))}</span><span class="hg-rec">${esc(recLine(id))}</span></span><span class="hg-aside">${final ? `<b>${score ?? ''}</b>` : ''}</span></div>`;
     const top = final ? `<span>${g.result === 'OT' ? 'Final/OT' : g.result === 'SO' ? 'Final/SO' : g.result === 'FORFEIT' ? 'Forfeit' : 'Final'}</span>` : `<span class="hg-time">${esc(clock(g.time))}</span>`;
     const notes = !final ? [r2(g.awayTeamId), r2(g.homeTeamId)].filter(Boolean).join(' ') : '';
-    return `<a class="hg-card" href="#/schedule/${esc(season.id)}${g.type === 'PLAYOFF' ? '/playoffs' : ''}">
+    return `<a class="hg-card" href="#/game/${esc(g.id)}">
       <div class="hg-top">${top}<span>${esc(g.rink || '')}${g.rink ? ' rink' : ''}</span></div>
       ${line(g.awayTeamId, g.awayScore, final && g.winnerTeamId === g.awayTeamId)}
       ${line(g.homeTeamId, g.homeScore, final && g.winnerTeamId === g.homeTeamId)}
-      ${notes ? `<div class="hg-note">${notes}</div>` : ''}</a>`;
+      ${notes ? `<div class="hg-note">${notes}</div>` : ''}
+      <div class="hg-go">${final ? 'Box score' : 'Game preview'} &rarr;</div></a>`;
   };
   function r2(id) {
     const r = rankOf[id];
@@ -133,6 +137,11 @@ export async function pageHome(ctx) {
         <div class="hero-photos" id="hero-photos"></div>
         <div class="hero-shade"></div>
         <div class="hero-in">
+          <div class="intro">
+            <p class="intro-t">Monday Night Lights Hockey League</p>
+            <p class="intro-h">Any Given Monday</p>
+            <p class="intro-d">Draft League · ${fallYears} Years Running · Hazel Park, Michigan</p>
+          </div>
           <div class="hero-head">
             <div><div class="kicker">${kicker}</div><h1>${esc(heading)}</h1>${subline}</div>
             <a class="uline" href="#/schedule/${esc(season.id)}">Full schedule</a>
@@ -145,16 +154,18 @@ export async function pageHome(ctx) {
         </div>
       </section>
       <section class="band">
-        <div class="wrap two">
+        <div class="wrap home-two">
           <div class="c3">
-            <div class="sec-head"><h2>Standings</h2>${live ? '<span class="dim">Max = most points still reachable</span>' : `<span class="dim">${esc(season.name)} final</span>`}</div>
+            <div class="sec-head"><h2>Standings</h2>${live ? `<span class="dim">${esc(season.name)}</span>` : `<span class="dim">${esc(season.name)} final</span>`}</div>
             <div class="scroll"><table class="st"><thead><tr><th class="l">Team</th><th>GP</th><th title="Wins, losses, overtime wins, overtime losses">W-L-OTW-OTL</th><th>GD</th><th>Strk</th>${live ? '<th>Max</th>' : ''}<th>Pts</th></tr></thead><tbody>${standRows}</tbody></table></div>
+            <p class="dim legend">Teams earn 3 points for a regulation win, 2 for an overtime or shootout win and 1 for an overtime or shootout loss. W-L-OTW-OTL is regulation wins, regulation losses, overtime wins, overtime losses. GD is goal differential${live ? '; Max is the most points a team can still reach' : ''}.</p>
             <p><a class="uline" href="#/standings/${esc(season.id)}">Full standings</a></p>
           </div>
           <div class="c2">
-            <div class="sec-head"><h2>Scoring race</h2></div>
+            <div class="sec-head"><h2>Stats leaders</h2><span class="dim">${esc(season.name)}</span></div>
             <div class="pills" id="race-tabs">${tabs.map(([k, t], i) => `<button type="button" data-k="${k}" class="${i ? '' : 'on'}">${t}</button>`).join('')}</div>
             <div class="hl" id="race">${boardHtml('points')}</div>
+            <p class="dim legend">Skaters ranked by points (goals plus assists); goalies by goals against average.</p>
             <p><a class="uline" href="#/leaders/${esc(season.id)}">All leaders</a></p>
           </div>
         </div>

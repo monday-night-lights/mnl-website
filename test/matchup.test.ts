@@ -25,6 +25,14 @@ describe('matchup notes', () => {
     expect(tags(matchupNotes(t('A', 1, 30, 5), t('B', 4, 15, 1), { playoffTeams: 6 }))).toContain('Streak');
     expect(tags(matchupNotes(t('A', 1, 30, 3), t('B', 4, 15, 1), { playoffTeams: 6 }))).not.toContain('Streak');
   });
+  it('flags a win that would move a team up the standings', () => {
+    const note = (hi: number, lo: number) => matchupNotes(t('A', 3, hi), t('B', 4, lo), { playoffTeams: 6 }).find((n: { tag: string }) => n.tag === 'Move up')?.text;
+    expect(note(20, 20)).toContain('A win moves them ahead');
+    expect(note(20, 19)).toContain('Any win');
+    expect(note(20, 18)).toContain('win in regulation moves them ahead');
+    expect(note(20, 17)).toContain('pulls them level');
+    expect(note(20, 16)).toBeUndefined();
+  });
   it('says nothing about the table once the regular season is over', () => {
     expect(tags(matchupNotes(t('A', 1, 26), t('B', 2, 25), { playoffTeams: 6, inSeason: false }))).toEqual([]);
   });

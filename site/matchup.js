@@ -38,9 +38,17 @@ export function matchupNotes(a, b, { playoffTeams = 0, inSeason = true } = {}) {
     }
   }
 
-  const gap = Math.abs(a.points - b.points);
-  if (inSeason && gap <= 2 && !out.some((n) => n.tag === 'Top of the table' || n.tag === 'Playoff line')) {
-    out.push({ tag: 'Standings', text: `${plural(gap, 'point')} separate ${hi.name} (${ordinal(hi.rank)}) and ${lo.name} (${ordinal(lo.rank)}).` });
+  // A win that would move the lower team past the higher one. A regulation win is worth 3 points,
+  // an overtime or shootout win 2, so the gap decides how much it takes.
+  const gap = hi.points - lo.points;
+  if (inSeason && gap <= 3 && !out.some((n) => n.tag === 'Top of the table' || n.tag === 'Playoff line')) {
+    const them = `${hi.name} (${ordinal(hi.rank)})`;
+    let text;
+    if (gap <= 0) text = `${lo.name} (${ordinal(lo.rank)}) are level on points with ${them}. A win moves them ahead.`;
+    else if (gap === 1) text = `${lo.name} (${ordinal(lo.rank)}) trail ${them} by a point. Any win moves them ahead.`;
+    else if (gap === 2) text = `${lo.name} (${ordinal(lo.rank)}) trail ${them} by ${plural(gap, 'point')}. A win in regulation moves them ahead.`;
+    else text = `${lo.name} (${ordinal(lo.rank)}) trail ${them} by ${plural(gap, 'point')}. A win in regulation pulls them level on points.`;
+    out.push({ tag: 'Move up', text });
   }
   return out;
 }

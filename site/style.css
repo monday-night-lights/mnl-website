@@ -173,13 +173,41 @@ td.strong, th.strong { font-weight: 700; }
 .sx-tbl td.sorted { background: #f3f8fe; font-weight: 700; }
 .sx-tbl th .arr { font-style: normal; display: inline-block; width: 1em; margin-left: 2px; font-size: 10px; }
 .sx-tbl td.rank, .sx-tbl th.rank { width: 32px; padding-right: 2px; text-align: right; color: var(--muted); }
-.sx-chips { display: none; gap: 6px; overflow-x: auto; margin: 0 0 10px; padding-bottom: 2px; }
+.sx-chips { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 10px; padding-bottom: 2px; }
 .sx-chips button { flex: none; font: inherit; font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
 .sx-chips button.on { background: var(--head); color: #fff; border-color: var(--head); }
 .legend { font-size: 13px; }
 @media (max-width: 720px) {
-  .sx-chips { display: flex; }
-  .sx-tbl .opt:not(.mshow) { display: none; }
-  .sx-tbl td.l.muted { font-size: 13px; white-space: normal; }
   .sx-tbl th, .sx-tbl td { padding: 9px 6px; }
+  .sx-tbl td.l.muted { font-size: 13px; }
 }
+
+/* Leaders rows with an avatar, and tidier stats tables */
+.card td.who { white-space: normal; }
+.who-in { display: flex; align-items: center; gap: 10px; }
+.who-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.who-t a { font-weight: 600; }
+.who-t small { font-size: 12px; }
+.pl-av { position: relative; overflow: hidden; }
+.pl-av.sm { width: 26px; height: 26px; font-size: 12px; }
+.pl-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.sx-tbl { min-width: 520px; }
+.sx-tbl th, .sx-tbl td { padding: 10px 12px; }
+.sx-tbl th.rank, .sx-tbl td.rank { width: 1%; padding-left: 12px; padding-right: 4px; text-align: left; }
+.sx-tbl th:nth-child(2), .sx-tbl td:nth-child(2) { padding-left: 4px; }
+.sx-tbl td:nth-child(3), .sx-tbl th:nth-child(3) { padding-right: 20px; }
+.sx-tbl th.sortable { position: relative; padding-right: 22px; }
+.sx-tbl th .arr { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: auto; margin: 0; }
+.sx-tbl td:nth-child(n+4) { padding-right: 22px; }
+.sx-tbl td.l.muted { font-size: 14px; }
+@media (max-width: 720px) {
+  .sx-tbl { min-width: 480px; }
+  .sx-tbl th, .sx-tbl td { padding: 10px 10px; }
+  .sx-tbl td:nth-child(n+4) { padding-right: 20px; }
+}
+
+/* Card titles (the Leaders card and any other card heading) need their own padding outside .grid */
+.card > h3 { margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 16px; }
+.sx-tbl .who-in { gap: 8px; }
+
+.pl-av { box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); }

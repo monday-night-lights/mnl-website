@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Signing in… · MNL</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="msg"><p class="muted pad">Signing you in…</p></main>
+  <script src="config.js"></script>
+  <script type="module">
+    import { finishSignIn } from './auth.js';
+    finishSignIn().then(
+      (to) => location.replace('/' + (to.startsWith('#') ? to : '#/')),
+      (e) => {
+        document.getElementById('msg').innerHTML = '<div class="err"><b>Could not sign you in.</b><br></div><p><a href="/#/signin">Try again</a></p>';
+        document.querySelector('.err').append(e.message);
+      },
+    );
+  </script>
+</body>
+</html>

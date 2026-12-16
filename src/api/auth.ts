@@ -48,7 +48,8 @@ export function forgetPlayers() {
 /**
  * Check the Cognito ID token and match the login's email to a league player.
  * Anyone can create a Cognito login, so only logins whose email is on a
- * Player record (or in ADMIN_EMAILS) get to write anything.
+ * Player record (or in ADMIN_EMAILS) get to write anything. Commissioner
+ * rights come from the player's isAdmin flag, or ADMIN_EMAILS for the first admin.
  */
 export async function requireCaller(event: HttpEvent): Promise<Caller> {
   const header = event.headers.authorization ?? event.headers.Authorization;
@@ -62,9 +63,10 @@ export async function requireCaller(event: HttpEvent): Promise<Caller> {
   }
   const email = String(claims.email ?? '').toLowerCase();
   if (!email || claims.email_verified === false) throw new HttpError(401, 'Your email is not verified', 'SIGN_IN');
-  const isAdmin = adminEmails().has(email);
   const players = await loadPlayers();
   const player = players.find((p) => p.email?.toLowerCase() === email);
+  // ADMIN_EMAILS only bootstraps the first admin; after that rights live on the player record.
+  const isAdmin = adminEmails().has(email) || player?.isAdmin === true;
   if (!player && !isAdmin) {
     throw new HttpError(403, `${email} is not linked to a league player yet. Ask the commissioner to add it.`, 'NOT_LINKED');
   }

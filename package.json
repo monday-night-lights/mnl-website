@@ -14,7 +14,8 @@
     "test:watch": "vitest",
     "import:history": "tsx scripts/import-history.ts",
     "apply:names": "tsx scripts/apply-name-answers.ts",
-    "build:lambda": "esbuild src/api/handler.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/lambda/index.mjs --external:@aws-sdk/*"
+    "build:lambda": "esbuild src/api/handler.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/lambda/index.mjs --external:@aws-sdk/*",
+    "load:history": "tsx scripts/load-history.ts"
   },
   "devDependencies": {
     "@aws-sdk/client-dynamodb": "^3.1191.0",

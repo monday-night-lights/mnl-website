@@ -26,8 +26,13 @@ requests that would take sustained abuse.
    `email` on a Player record. Anyone can create a Cognito login, so a login that
    matches no player gets `403 NOT_LINKED` and can only read.
 4. The commissioner links a login to a player once with
-   `PATCH /players/<id>` `{ "email": "..." }`. Emails in the `ADMIN_EMAILS`
-   variable always count as commissioner and may link emails.
+   `PATCH /players/<id>` `{ "email": "..." }`.
+5. Commissioner rights are an `isAdmin` flag on the player record. An admin
+   grants or revokes it with `PATCH /players/<id>` `{ "isAdmin": true }`. The
+   player needs a linked email first, and nobody can change their own flag.
+   `ADMIN_EMAILS` only bootstraps the first admin: those emails always count
+   as admin, so you cannot lock yourself out. Once you have flagged yourself
+   (and anyone else), the variable can be left as is or emptied.
 
 Every signed-in, linked player can keep score. There is no scorekeeper role.
 
@@ -54,7 +59,8 @@ cached for 15 seconds; writes need sign-in. Player emails are never returned.
 | `POST /games/{id}/finalize` | yes | `{result: "REG"\|"OT"\|"SO"\|"FORFEIT", winnerTeamId?}` computes the stat lines |
 | `POST /games/{id}/reopen` | yes | Undo Final to fix a mistake |
 | `POST /players` | yes | Add a player with no roster spot (outside sub): `{displayName, fullName?}` |
-| `PATCH /players/{id}` | commissioner | Link an email, fix names and aliases |
+| `PATCH /players/{id}` | commissioner | Link an email, fix names and aliases, grant or revoke `isAdmin` |
+| `GET /admin/players` | commissioner | Every player with `hasEmail` and `isAdmin` (emails stay private) |
 
 A play is `{type:"GOAL", teamId, scorerId, assistId?, assist2Id?, emptyNet?, period?, time?}`
 or `{type:"PENALTY", teamId, penalizedId, minutes, period?, time?}`. Everyone in a
@@ -86,7 +92,7 @@ and updates the `SEASON#` copy of the game (status, result, winner).
    repository variable `GOOGLE_CLIENT_ID`, repository secret
    `GOOGLE_CLIENT_SECRET`, and re-run the deploy workflow. Without them, only
    the emailed code works.
-2. **Repository variable `ADMIN_EMAILS`**: your email, so you can link players.
+2. **Repository variable `ADMIN_EMAILS`**: your email, only to bootstrap the first admin.
 3. **Link players to emails** with `PATCH /players/{id}`, or write the email
    on the Player record when importing.
 4. **Callback URLs.** The defaults allow `https://mnlhl.com/auth/callback` and

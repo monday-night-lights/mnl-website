@@ -4,6 +4,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DEFAULT_POINTS } from '../../model/types.js';
 import type {
   Game,
   GameType,
@@ -15,9 +16,10 @@ import type {
   StatLine,
   Team,
 } from '../../model/types.js';
+import { scoreFromLines } from '../../engine/scores.js';
 import { computeStandings, type StandingsRow } from '../../engine/standings.js';
 import { parseCsvObjects } from '../../util/csv.js';
-import { gameId, importGameLog, slug } from '../sheet-game-log.js';
+import { gameId, importGameLog, slug, type GameLogRow, type ScheduleRow } from '../sheet-game-log.js';
 import { normalizeLog, parseSubName, scheduleRows, type LogIssue } from './gamelogs.js';
 import { parseSchedule, teamKey, type ScheduleGame } from './schedule.js';
 import { HISTORY_SEASONS, seasonFor, type SeasonSource } from './seasons.js';
@@ -66,6 +68,8 @@ export interface SeasonImport {
   stints: RosterStint[];
   /** Jersey numbers seen for each player id this season (old sheets only; rostered and sub). */
   jerseys: Record<string, string[]>;
+  /** Team id -> place in the draft order (first pick), when known. */
+  draftPosition?: Record<string, number>;
   report: SeasonReport;
 }
 
@@ -75,7 +79,7 @@ export interface HistoryImport {
   teams: Team[];
 }
 
-class PlayerRegistry {
+export class PlayerRegistry {
   readonly players = new Map<string, Player>();
   private readonly aliasByKey = new Map<string, string>();
   private readonly seasonAliasByKey = new Map<string, string>();
@@ -499,6 +503,12 @@ function finish(
 
 export interface HistoryOptions {
   dataDir: string;
+  /**
+   * Folder holding the in-progress Fall 2026 export (game-log.csv, schedule.csv,
+   * draft.csv). When given, that season is imported too, through the same
+   * name registry so people keep one id across seasons.
+   */
+  currentDir?: string;
   aliases?: AliasMap;
   /** Only these season ids (default: all). */
   only?: string[];
@@ -511,6 +521,11 @@ export function importHistory(opts: HistoryOptions): HistoryImport {
     if (opts.only && !opts.only.includes(src.id)) continue;
     players.season = src.id;
     seasons.push(importSeason(src, opts.dataDir, players));
+    players.season = undefined;
+  }
+  if (opts.currentDir) {
+    players.season = '2026-fall';
+    seasons.push(importFall2026(opts.currentDir, players));
     players.season = undefined;
   }
   const teams = new Map<string, Team>();
@@ -543,4 +558,88 @@ function scoreChecks(seasonId: string, games: Game[], lines: StatLine[], issues:
   }
   if (bad.length) issues.push(`${bad.length} games where goals in the game log differ from the Schedule tab score: ${bad.slice(0, 5).join('; ')}${bad.length > 5 ? '; ...' : ''}.`);
   if (noLines.length) issues.push(`${noLines.length} played games have a score but no player stat lines: ${noLines.slice(0, 5).join('; ')}${noLines.length > 5 ? '; ...' : ''}.`);
+}
+
+/** Fall 2026, read from its Game Log, Schedule and Draft Results tabs. Only the games already played are imported. */
+export function importFall2026(dir: string, players: PlayerRegistry): SeasonImport {
+  const season: Season = {
+    id: '2026-fall',
+    name: 'Fall 2026',
+    type: 'FALL',
+    year: 2026,
+    gamesPerTeam: 18,
+    playoffTeams: 6,
+    points: DEFAULT_POINTS,
+  };
+  const table = (f: string) => parseCsvObjects(readFileSync(join(dir, f), 'utf8'));
+  const log = table('game-log.csv') as unknown as GameLogRow[];
+  const schedule = table('schedule.csv') as unknown as ScheduleRow[];
+  const draft = table('draft.csv');
+
+  const raws = new Set<string>([...log.map((r) => r.Player?.trim() ?? ''), ...draft.map((d) => d.Player?.trim() ?? '')]);
+  raws.delete('');
+  const names = Object.fromEntries([...raws].map((raw) => [raw, displayOf(players, raw)]));
+  const imp = importGameLog(season, log, schedule, 'REGULAR', names);
+  const idOf = (raw: string) => slug(names[raw.trim()] ?? raw);
+
+  const draftPosition = Object.fromEntries(draft.filter((d) => d.Round === '1').map((d) => [slug(d.Team!), Number(d.Pick)]));
+  const dates = imp.games.map((g) => g.date).sort();
+  season.startDate = dates[0];
+  season.endDate = dates.at(-1);
+
+  for (const g of imp.games) Object.assign(g, scoreFromLines(g, imp.statLines.filter((l) => l.gameId === g.id)));
+
+  const goalies = new Set(imp.statLines.filter((l) => l.role === 'GOALIE' && !l.isSub).map((l) => `${l.playerId}|${l.teamId}`));
+  const stints: RosterStint[] = [];
+  for (const d of draft) {
+    if (!d.Player?.trim()) continue;
+    const playerId = idOf(d.Player);
+    const teamId = slug(d.Team!);
+    const round = roundOf(d.Round ?? '');
+    const stint: RosterStint = {
+      id: `${season.id}_${teamId}_${playerId}`,
+      seasonId: season.id,
+      teamId,
+      playerId,
+      position: goalies.has(`${playerId}|${teamId}`) ? 'GOALIE' : 'SKATER',
+      startDate: season.startDate!,
+      endDate: null,
+    };
+    if (round !== undefined) stint.draftRound = round;
+    if (Number(d.Pick)) stint.draftPick = Number(d.Pick);
+    if (d['#']?.trim()) stint.jersey = d['#'].trim();
+    stints.push(stint);
+  }
+
+  const teamIds = imp.teams.map((t) => t.id);
+  const standings = computeStandings(season, teamIds, imp.games, imp.statLines, { draftPosition });
+  const report: SeasonReport = {
+    seasonId: season.id,
+    name: season.name,
+    kind: 'log',
+    teams: imp.teams.length,
+    gamesRegular: imp.games.length,
+    gamesPlayoff: 0,
+    scheduleSkipped: [],
+    statLines: imp.statLines.length,
+    totals: 0,
+    playersRostered: new Set(stints.map((s) => s.playerId)).size,
+    playersSubOnly: new Set(imp.statLines.filter((l) => l.isSub).map((l) => l.playerId)).size,
+    rosterStints: stints.length,
+    issues: [],
+    gaps: ['Fall 2026 is imported as played so far; the remaining scheduled games are left out.'],
+    standings,
+  };
+  return {
+    season,
+    teams: imp.teams,
+    teamIds,
+    games: imp.games,
+    statLines: imp.statLines,
+    totals: [],
+    stints,
+    jerseys: {},
+    report,
+    draftPosition,
+  };
 }

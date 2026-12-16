@@ -12,14 +12,14 @@
  *   SEASON#<id>      TEAM#<teamId>                             SeasonTeam
  *   SEASON#<id>      STINT#<playerId>#<startDate>#<teamId>     RosterStint
  *   SEASON#<id>      GAME#<date>#<gameId>                      Game (schedule copy)
- *   SEASON#<id>      TOTAL#<playerId>#<teamId>#<R|S>           SeasonTotal (old seasons)
+ *   SEASON#<id>      TOTAL#<playerId>#<teamId>#<R|S>#<G|P>         SeasonTotal (old seasons)
  *   GAME#<id>        META                                      Game
  *   GAME#<id>        LINEUP#<teamId>#<playerId>                Lineup
  *   GAME#<id>        EVENT#<eventId>                           PlayEvent
  *   GAME#<id>        LINE#<teamId>#<playerId>                  StatLine
  *   PLAYER#<id>      META                                      Player
  *   PLAYER#<id>      LINE#<date>#<gameId>#<teamId>             StatLine (copy)
- *   PLAYER#<id>      TOTAL#<seasonId>#<teamId>#<R|S>           SeasonTotal (copy)
+ *   PLAYER#<id>      TOTAL#<seasonId>#<teamId>#<R|S>#<G|P>         SeasonTotal (copy)
  *
  * Event ids sort by time (e.g. ULIDs), so live polling is
  * Query(PK = GAME#id, SK > EVENT#<last seen eventId>).
@@ -28,6 +28,8 @@
  * StatLines by the engine rather than stored, so they can never drift.
  * A season is under 1,000 StatLines, well inside one Query page set.
  */
+
+import type { GameType } from './types.js';
 
 export const LEAGUE_PK = 'LEAGUE';
 
@@ -48,9 +50,9 @@ export const keys = {
     PK: `SEASON#${seasonId}`,
     SK: `GAME#${date}#${gameId}`,
   }),
-  seasonTotal: (seasonId: string, playerId: string, teamId: string, isSub: boolean) => ({
+  seasonTotal: (seasonId: string, playerId: string, teamId: string, isSub: boolean, gameType: GameType = 'REGULAR') => ({
     PK: `SEASON#${seasonId}`,
-    SK: `TOTAL#${playerId}#${teamId}#${subFlag(isSub)}`,
+    SK: `TOTAL#${playerId}#${teamId}#${subFlag(isSub)}#${gameType === 'PLAYOFF' ? 'P' : 'G'}`,
   }),
 
   game: (gameId: string) => ({ PK: `GAME#${gameId}`, SK: 'META' }),
@@ -69,9 +71,9 @@ export const keys = {
     PK: `PLAYER#${playerId}`,
     SK: `LINE#${date}#${gameId}#${teamId}`,
   }),
-  playerSeasonTotal: (playerId: string, seasonId: string, teamId: string, isSub: boolean) => ({
+  playerSeasonTotal: (playerId: string, seasonId: string, teamId: string, isSub: boolean, gameType: GameType = 'REGULAR') => ({
     PK: `PLAYER#${playerId}`,
-    SK: `TOTAL#${seasonId}#${teamId}#${subFlag(isSub)}`,
+    SK: `TOTAL#${seasonId}#${teamId}#${subFlag(isSub)}#${gameType === 'PLAYOFF' ? 'P' : 'G'}`,
   }),
 } as const;
 

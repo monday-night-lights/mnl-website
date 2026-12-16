@@ -138,9 +138,8 @@ export async function pageHome(ctx) {
         <div class="hero-shade"></div>
         <div class="hero-in">
           <div class="intro">
-            <p class="intro-t">Monday Night Lights Hockey League</p>
-            <p class="intro-h">Any Given Monday</p>
-            <p class="intro-d">Draft League · ${fallYears} Years Running · Hazel Park, Michigan</p>
+            <p class="intro-h">Monday Night Lights Hockey League</p>
+            <p class="intro-d">Any Given Monday · Draft League · ${fallYears} Years Running · Hazel Park, Michigan</p>
           </div>
           <div class="hero-head">
             <div><div class="kicker">${kicker}</div><h1>${esc(heading)}</h1>${subline}</div>

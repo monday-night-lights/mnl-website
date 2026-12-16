@@ -82,7 +82,8 @@ export async function pageGame(ctx, gameId) {
       <div class="gm-rec">${r ? `${r.w + r.otw}-${r.l + r.otl} · ${ordinal(r.rank)} place · ${r.points} pts` : ''}</div>
       ${final || live ? `<div class="gm-score">${score ?? 0}</div>` : ''}</div>`;
   };
-  const status = final ? resultWord(g) : live ? 'Live now' : 'Upcoming';
+  const today = new Date().toLocaleDateString('en-CA');
+  const status = final ? resultWord(g) : live ? 'Live now' : g.date < today ? 'Score pending' : 'Upcoming';
   const scoreboard = `<section class="gm-board">
     <div class="gm-meta"><span class="gm-status${live ? ' live' : ''}">${esc(status)}</span><span>${esc(label)}</span></div>
     <div class="gm-teams">${head(g.awayTeamId, as, final && g.winnerTeamId === g.awayTeamId)}<div class="gm-at">${final || live ? '' : 'at'}</div>${head(g.homeTeamId, hs, final && g.winnerTeamId === g.homeTeamId)}</div>

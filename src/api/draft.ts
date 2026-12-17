@@ -157,63 +157,9 @@ const deleteTradeRoute: Handler = async (event, { id, tradeId }) => {
   return respond(200, { removed: true });
 };
 
-/**
- * Find pick swaps: in snake rounds (default 1 to 6, because the 7th round is a random
- * draw and later rounds follow it) a pick that went to a different team than the
- * draft order gives it was traded. One trade is created per pair of teams.
- * Picks that already belong to a trade are left alone.
- */
-export function detectSwaps(
-  order: string[],
-  picks: Array<{ round: number | 'G'; pick?: number; teamId: string }>,
-  maxRound = 6,
-): Array<{ overall: number; fromTeamId: string; toTeamId: string }> {
-  const n = order.length;
-  const out: Array<{ overall: number; fromTeamId: string; toTeamId: string }> = [];
-  if (!n) return out;
-  for (const p of picks) {
-    if (typeof p.round !== 'number' || p.round > maxRound || !p.pick) continue;
-    const i = (p.pick - 1) % n;
-    if (Math.floor((p.pick - 1) / n) + 1 !== p.round) continue; // pick numbers that do not match the round
-    const slot = p.round % 2 ? order[i]! : order[n - 1 - i]!;
-    if (slot !== p.teamId) out.push({ overall: p.pick, fromTeamId: slot, toTeamId: p.teamId });
-  }
-  return out;
-}
-
-const detectRoute: Handler = async (event, { id }) => {
-  await admin(event);
-  await getSeason(id!);
-  const b = event.body ? parseBody(event) : {};
-  const maxRound = Number.isInteger(b.maxRound) ? (b.maxRound as number) : 6;
-  const [seasonTeams, stints, infos] = await Promise.all([
-    query<SeasonTeam>(`SEASON#${id}`, { prefix: prefixes.teams }),
-    query<RosterStint>(`SEASON#${id}`, { prefix: prefixes.stints }),
-    query<DraftPickInfo>(`SEASON#${id}`, { prefix: prefixes.draftPicks }),
-  ]);
-  const order = seasonTeams.filter((t) => t.order).sort((a, b) => a.order! - b.order!).map((t) => t.teamId);
-  if (!order.length) throw new HttpError(422, 'Set the draft order first', 'NO_ORDER');
-  const taken = new Set(infos.filter((i) => i.tradeId).map((i) => i.overall));
-  const swaps = detectSwaps(order, stints.filter((s) => s.draftRound !== undefined).map((s) => ({ round: s.draftRound!, pick: s.draftPick, teamId: s.teamId })), maxRound).filter((s) => !taken.has(s.overall));
-  const byPair = new Map<string, typeof swaps>();
-  for (const s of swaps) {
-    const key = [s.fromTeamId, s.toTeamId].sort().join('|');
-    byPair.set(key, [...(byPair.get(key) ?? []), s]);
-  }
-  const created: DraftTrade[] = [];
-  for (const [key, list] of byPair) {
-    const trade: DraftTrade = { id: newId(), seasonId: id!, teamIds: key.split('|') as [string, string], picks: list.sort((a, b) => a.overall - b.overall) };
-    await saveTrade(id!, trade);
-    created.push(trade);
-  }
-  forgetCached('');
-  return respond(200, { created: created.length, trades: created });
-};
-
 export const draftRoutes: Array<[string, string, Handler]> = [
   ['GET', '/seasons/:id/draft', draftRoute],
   ['PATCH', '/seasons/:id/draft/picks/:overall', patchPickRoute],
   ['POST', '/seasons/:id/draft/trades', addTradeRoute],
   ['DELETE', '/seasons/:id/draft/trades/:tradeId', deleteTradeRoute],
-  ['POST', '/seasons/:id/draft/detect-trades', detectRoute],
 ];

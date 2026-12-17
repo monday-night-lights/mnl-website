@@ -31,6 +31,7 @@ vi.mock('aws-jwt-verify', () => ({
 }));
 
 process.env.ADMIN_EMAILS = 'boss@example.com';
+import { draftTradeItems } from '../src/import/history/items.js';
 const { handler } = await import('../src/api/handler.js');
 const { forgetPlayers } = await import('../src/api/auth.js');
 
@@ -72,22 +73,14 @@ beforeEach(() => {
 });
 
 describe('draft board, notes and pick trades', () => {
-  it('finds the swap, saves it as one trade and shows "acquired from" on the board', async () => {
-    expect((await call('POST', '/seasons/2026-fall/draft/detect-trades', 'ann@example.com', {})).status).toBe(403);
-    const r = await call('POST', '/seasons/2026-fall/draft/detect-trades', boss, {});
-    expect(r.body.created).toBe(1);
-    expect(r.body.trades[0].picks).toEqual([
-      { overall: 4, fromTeamId: 'c', toTeamId: 'a' },
-      { overall: 6, fromTeamId: 'a', toTeamId: 'c' },
-    ]);
-    // Running it again does not duplicate the trade.
-    expect((await call('POST', '/seasons/2026-fall/draft/detect-trades', boss, {})).body.created).toBe(0);
+  it('shows a seeded pick trade as "acquired from" on the board, and removing it clears the marks', async () => {
+    const trade = { id: 't1', seasonId: '2026-fall', teamIds: ['a', 'c'], picks: [{ overall: 4, fromTeamId: 'c', toTeamId: 'a' }, { overall: 6, fromTeamId: 'a', toTeamId: 'c' }] };
+    for (const i of draftTradeItems([trade as never])) table.set(k(i.PK, i.SK), i);
     const d = (await call('GET', '/seasons/2026-fall/draft')).body;
     expect(d.trades).toHaveLength(1);
-    const p4 = d.picks.find((p: { pick: number }) => p.pick === 4);
-    expect(p4).toMatchObject({ teamId: 'a', fromTeamId: 'c', tradeId: d.trades[0].id });
-    // Removing the trade clears the notes it made.
-    await call('DELETE', `/seasons/2026-fall/draft/trades/${d.trades[0].id}`, boss);
+    expect(d.picks.find((p: { pick: number }) => p.pick === 4)).toMatchObject({ teamId: 'a', fromTeamId: 'c', tradeId: 't1' });
+    expect((await call('DELETE', '/seasons/2026-fall/draft/trades/t1', 'ann@example.com')).status).toBe(403);
+    await call('DELETE', '/seasons/2026-fall/draft/trades/t1', boss);
     const after = (await call('GET', '/seasons/2026-fall/draft')).body;
     expect(after.trades).toHaveLength(0);
     expect(after.picks.find((p: { pick: number }) => p.pick === 4).fromTeamId).toBeUndefined();

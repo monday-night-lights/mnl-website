@@ -63,8 +63,7 @@ function draw() {
     ? `<label class="muted"><input type="checkbox" data-dr-keeper="${p.pick}" ${p.keeper ? 'checked' : ''}> Keeper</label>
        <input class="field" data-dr-note="${p.pick}" value="${esc(p.note ?? '')}" placeholder="Note" maxlength="200" style="width:100%;margin-top:4px"> ${p.fromTeamId ? notes({ fromTeamId: p.fromTeamId, tradeId: p.tradeId }) : ''}`
     : '');
-  const tools = admin ? `<div class="card" style="padding:10px 14px"><b>Admin</b> <button class="btn small" data-dr="detect">Find pick swaps</button>
-      <button class="btn small" data-dr="addtrade">Add a pick trade</button><div data-dr-form></div></div>` : '';
+  const tools = admin ? `<div class="card" style="padding:10px 14px"><b>Admin</b> <button class="btn small" data-dr="addtrade">Add a pick trade</button><div data-dr-form></div></div>` : '';
   const rows = rounds.map((r) => `<tr class="rd"><td colspan="4"><b>${label(r)}</b></td></tr>${data.picks.filter((p) => p.round === r).map((p) =>
     `<tr><td class="pk">${pickLabel(p)}</td>
       <td class="l ic">${playerAvatar({ playerId: p.playerId, name: p.displayName, jersey: p.jersey, teamId: p.teamId, seasonId: season.id, size: 'sm' }, esc)}<a href="#/player/${esc(p.playerId)}">${esc(p.displayName)}</a></td>
@@ -120,12 +119,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-dr]');
   if (!C || !b || !C.ctx.app.contains(b)) return;
   const sid = encodeURIComponent(C.season.id);
-  if (b.dataset.dr === 'detect') {
-    act(async () => {
-      const r = await call('POST', `/seasons/${sid}/draft/detect-trades`, {});
-      toast(r.created ? `Found ${r.created} pick trade${r.created === 1 ? '' : 's'}` : 'No new pick swaps found in rounds 1 to 6');
-    });
-  } else if (b.dataset.dr === 'addtrade') {
+  if (b.dataset.dr === 'addtrade') {
     const opts = C.data.order.map((o) => `<option value="${C.ctx.esc(o.teamId)}">${C.ctx.esc(teamName(o.teamId))}</option>`).join('');
     C.ctx.app.querySelector('[data-dr-form]').innerHTML = `<div class="bar" style="margin-top:8px">
       <select class="field" data-dr-a style="width:auto">${opts}</select> gives picks # <input class="field" data-dr-ap style="width:90px" placeholder="22, 30">

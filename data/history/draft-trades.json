@@ -1,0 +1,14 @@
+[
+  {
+    "id": "2026-fall-nordiques-whalers",
+    "seasonId": "2026-fall",
+    "teamIds": ["nordiques", "whalers"],
+    "note": "Nordiques and Whalers swapped round 4 and round 5 picks.",
+    "picks": [
+      { "overall": 22, "fromTeamId": "nordiques", "toTeamId": "whalers" },
+      { "overall": 27, "fromTeamId": "whalers", "toTeamId": "nordiques" },
+      { "overall": 30, "fromTeamId": "whalers", "toTeamId": "nordiques" },
+      { "overall": 35, "fromTeamId": "nordiques", "toTeamId": "whalers" }
+    ]
+  }
+]

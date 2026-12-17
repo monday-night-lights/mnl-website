@@ -168,7 +168,7 @@ const setTeamsRoute: Handler = async (event, { id }) => {
 // ---------------------------------------------------------------------------
 
 async function loadSetup(id: string) {
-  const [season, seasonTeams, entries, stints, players, teams] = await Promise.all([
+  let [season, seasonTeams, entries, stints, players, teams] = await Promise.all([
     adminSeason(id),
     query<SeasonTeam>(`SEASON#${id}`, { prefix: prefixes.teams }),
     query<SeasonEntry>(`SEASON#${id}`, { prefix: prefixes.entries }),
@@ -176,6 +176,19 @@ async function loadSetup(id: string) {
     loadPlayers(0),
     listTeams(),
   ]);
+  if (!entries.length && stints.length) {
+    // An imported season has rosters but no signup list yet: build it from the rosters so it can be edited.
+    const now = new Date().toISOString();
+    const pool = new Map<string, SeasonEntry>();
+    for (const s of stints) {
+      const cur = pool.get(s.playerId);
+      if (!cur) pool.set(s.playerId, { seasonId: id, playerId: s.playerId, position: s.position, addedAt: now });
+      else if (s.position === 'GOALIE') cur.position = 'GOALIE';
+    }
+    const made = [...pool.values()];
+    await batchWrite(made.map((e) => ({ ...e, ...keys.entry(id, e.playerId) })));
+    entries = made.map((e) => ({ ...e, ...keys.entry(id, e.playerId) }));
+  }
   const names = new Map(players.map((p) => [p.id, p]));
   const open = new Map<string, RosterStint>();
   for (const s of stints) if (s.endDate === null) open.set(s.playerId, s);
@@ -364,7 +377,32 @@ const removeEntryRoute: Handler = async (event, { id, playerId }) => {
   return respond(200, { removed: true });
 };
 
+/** Public, read-only: who was drafted where. Built from roster stints, so it works for every imported season. */
+const draftRoute: Handler = async (_e, { id }) => {
+  const season = await getSeason(id!);
+  const [seasonTeams, stints, players, teams] = await Promise.all([
+    query<SeasonTeam>(`SEASON#${id}`, { prefix: prefixes.teams }),
+    query<RosterStint>(`SEASON#${id}`, { prefix: prefixes.stints }),
+    loadPlayers(),
+    listTeams(),
+  ]);
+  const names = new Map(players.map((p) => [p.id, p.displayName]));
+  const order = new Map(seasonTeams.map((t) => [t.teamId, t.order ?? 99]));
+  // The drafting team is the first stint of the player with a draft round.
+  const first = new Map<string, RosterStint>();
+  for (const s of stints.filter((x) => x.draftRound !== undefined).sort((a, b) => (a.startDate < b.startDate ? -1 : 1))) {
+    if (!first.has(s.playerId)) first.set(s.playerId, s);
+  }
+  const rank = (r: number | 'G' | undefined) => (r === 'G' ? 1000 : (r ?? 999));
+  const picks = [...first.values()]
+    .map((s) => ({ round: s.draftRound!, pick: s.draftPick, teamId: s.teamId, playerId: s.playerId, displayName: names.get(s.playerId) ?? s.playerId, position: s.position, jersey: s.jersey }))
+    .sort((a, b) => rank(a.round) - rank(b.round) || (a.pick ?? 999) - (b.pick ?? 999) || (order.get(a.teamId) ?? 99) - (order.get(b.teamId) ?? 99) || a.displayName.localeCompare(b.displayName));
+  const used = seasonTeams.map(strip).sort((a, b) => ((a as SeasonTeam).order ?? 99) - ((b as SeasonTeam).order ?? 99));
+  return respond(200, { season: strip(season), teams: teams.filter((t) => order.has(t.id)).map(strip), order: used, picks }, 60);
+};
+
 export const seasonSetupRoutes: Array<[string, string, Handler]> = [
+  ['GET', '/seasons/:id/draft', draftRoute],
   ['GET', '/admin/seasons', adminSeasonsRoute],
   ['POST', '/seasons', createSeasonRoute],
   ['PATCH', '/seasons/:id', patchSeasonRoute],

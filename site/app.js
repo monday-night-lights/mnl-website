@@ -253,10 +253,28 @@ async function pagePlayers() {
 async function pageHistory() {
   const seasons = await seasonsData();
   const list = (type) => seasons.filter((s) => s.type === type)
-    .map((s) => `<tr><td class="l"><b>${esc(s.name)}</b></td><td><a href="#/standings/${esc(s.id)}">Standings</a></td><td><a href="#/stats/${esc(s.id)}">Stats</a></td><td><a href="#/schedule/${esc(s.id)}">Schedule</a></td></tr>`);
+    .map((s) => `<tr><td class="l"><b>${esc(s.name)}</b></td><td><a href="#/standings/${esc(s.id)}">Standings</a></td><td><a href="#/stats/${esc(s.id)}">Stats</a></td><td><a href="#/schedule/${esc(s.id)}">Schedule</a></td><td><a href="#/draft/${esc(s.id)}">Draft</a></td></tr>`);
   app.innerHTML = `<h1>Seasons</h1>
-    <h2>Fall</h2><p class="muted">The serious season. Fall stats roll into all-time totals.</p>${table([{ t: 'Season', l: true }, '', '', ''], list('FALL'))}
-    <h2>Spring</h2><p class="muted">Tracked on its own and not part of all-time stats.</p>${table([{ t: 'Season', l: true }, '', '', ''], list('SPRING'))}`;
+    <h2>Fall</h2><p class="muted">The serious season. Fall stats roll into all-time totals.</p>${table([{ t: 'Season', l: true }, '', '', '', ''], list('FALL'))}
+    <h2>Spring</h2><p class="muted">Tracked on its own and not part of all-time stats.</p>${table([{ t: 'Season', l: true }, '', '', '', ''], list('SPRING'))}`;
+}
+
+async function pageDraft(id) {
+  const { seasons, season } = await pickSeason(id);
+  if (!season) return empty();
+  const d = await api(`/seasons/${season.id}/draft`);
+  const names = Object.fromEntries(d.teams.map((t) => [t.id, t.name]));
+  const head = `<h1>Draft</h1><div class="bar">${seasonPicker(seasons, season, 'draft')}</div>`;
+  if (!d.picks.length) {
+    app.innerHTML = `${head}<p class="muted">No draft results are recorded for ${esc(season.name)}.</p>`;
+    return;
+  }
+  const order = d.order.map((o) => o.teamId);
+  const rounds = [...new Set(d.picks.map((p) => p.round))];
+  const label = (r) => (r === 'G' ? 'Goalies' : `Round ${r}`);
+  const perTeam = order.length ? `<p class="muted">Pick order: ${order.map((t, i) => `${i + 1}. ${esc(names[t] || t)}`).join(' &middot; ')}</p>` : '';
+  app.innerHTML = `${head}${perTeam}${rounds.map((r) => `<h2>${label(r)}</h2>${table(['Pick', { t: 'Player', l: true }, { t: 'Team', l: true }],
+    d.picks.filter((p) => p.round === r).map((p) => `<tr><td>${p.pick ?? ''}</td><td class="l"><a href="#/player/${esc(p.playerId)}">${esc(p.displayName)}</a></td><td class="l"><a href="#/team/${esc(season.id)}/${esc(p.teamId)}">${esc(names[p.teamId] || p.teamId)}</a></td></tr>`))}`).join('')}`;
 }
 
 const empty = () => (app.innerHTML = '<h1>Nothing here yet</h1><p class="muted">No seasons have been loaded.</p>');
@@ -314,6 +332,7 @@ async function route() {
     else if (page === 'players') await pagePlayers();
     else if (page === 'player') (a ? await pagePlayer({ app, api, esc, n2, shortDate, seasonsData, teamNames }, a) : notFound());
     else if (page === 'history') await pageHistory();
+    else if (page === 'draft') await pageDraft(a);
     else if (page === 'signin') pageSignIn();
     else if (page === 'score') (a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());
     else if (page === 'admin') (a === 'seasons' ? await pageSeasons(b) : await pageAdmin());

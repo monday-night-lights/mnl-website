@@ -129,3 +129,18 @@ describe('season setup', () => {
     expect((await call('POST', '/teams', boss, { name: 'Ice Holes' })).status).toBe(409);
   });
 });
+
+describe('draft results and imported seasons', () => {
+  it('serves a read-only draft board built from roster stints', async () => {
+    table.set(k('SEASON#2026-fall', 'STINT#ann'), { ...table.get(k('SEASON#2026-fall', 'STINT#ann'))!, draftRound: 1, draftPick: 2 });
+    table.set(k('SEASON#2026-fall', 'STINT#bob'), { ...table.get(k('SEASON#2026-fall', 'STINT#bob'))!, draftRound: 'G', draftPick: 70 });
+    const d = (await call('GET', '/seasons/2026-fall/draft')).body;
+    expect(d.picks.map((p: { playerId: string; round: unknown }) => `${p.playerId}:${p.round}`)).toEqual(['ann:1', 'bob:G']);
+  });
+
+  it('builds the signup list of an imported season from its rosters when an admin opens it', async () => {
+    const setup = (await call('GET', '/seasons/2026-fall/setup', boss)).body;
+    expect(setup.entries.map((e: { playerId: string }) => e.playerId)).toEqual(['ann', 'bob']);
+    expect((await call('PATCH', '/seasons/2026-fall/entries/ann', boss, { salary: 12 })).body.entry.salary).toBe(12);
+  });
+});

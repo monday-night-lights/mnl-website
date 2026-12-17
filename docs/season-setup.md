@@ -41,3 +41,13 @@ Admin page: `#/admin/seasons` (header link "Seasons" for admins).
 
 Not built yet: running the draft live, snake pick generation, mid-season trades
 from the UI, auction bidding.
+
+## Past seasons
+
+- `#/draft/<season>` (also a "Draft" link on the Seasons page) is a public,
+  read-only draft board built from each season's roster stints (round, pick,
+  team). `GET /seasons/:id/draft`. Fall 2026 has full round and pick data;
+  other seasons show whatever the import has.
+- Opening an imported season (e.g. Fall 2026) in `#/admin/seasons/<id>` builds
+  its signup list from its rosters the first time, so it can be viewed and
+  edited like a new one.

@@ -146,7 +146,7 @@ resource "aws_iam_policy" "deploy" {
       # Lets the pool send its emails through the verified SES identity (Cognito makes its own service-linked role).
       { Sid = "SesReadIdentity", Effect = "Allow", Action = ["ses:GetIdentityVerificationAttributes", "ses:GetEmailIdentity", "ses:ListIdentities"], Resource = "*" },
       { Sid = "CognitoEmailServiceRole", Effect = "Allow", Action = "iam:CreateServiceLinkedRole",
-        Resource = "arn:aws:iam::${local.acct}:role/aws-service-role/email.cognito-idp.amazonaws.com/AWSServiceRoleForAmazonCognitoIdpEmail",
+        Resource = "arn:aws:iam::${local.acct}:role/aws-service-role/email.cognito-idp.amazonaws.com/AWSServiceRoleForAmazonCognitoIdpEmailService",
       Condition = { StringEquals = { "iam:AWSServiceName" = "email.cognito-idp.amazonaws.com" } } },
       { Sid = "ReadBoundary", Effect = "Allow", Action = ["iam:GetPolicy", "iam:GetPolicyVersion"], Resource = aws_iam_policy.boundary.arn },
       { Sid = "PassOwnRolesToLambdaOnly", Effect = "Allow", Action = "iam:PassRole", Resource = "arn:aws:iam::${local.acct}:role/mnl-website-*",

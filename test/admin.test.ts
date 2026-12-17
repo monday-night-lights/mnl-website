@@ -127,3 +127,29 @@ describe('player profile', () => {
     expect((await call('PATCH', '/me/profile', 'ann@example.com', { skateNights: [{ day: 'MON', skill: 'God' }] })).status).toBe(400);
   });
 });
+
+describe('player photos', () => {
+  const jpeg = 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]).toString('base64');
+  const store = new Map<string, Buffer>();
+  beforeEach(async () => {
+    store.clear();
+    (await import('../src/api/photos.js')).useMemoryPhotos(store);
+  });
+
+  it('a player can set and remove their own photo', async () => {
+    expect((await call('PUT', '/players/ann/photo', 'ann@example.com', { image: jpeg })).status).toBe(200);
+    expect(store.has('ann')).toBe(true);
+    expect((await call('DELETE', '/players/ann/photo', 'ann@example.com')).status).toBe(200);
+    expect(store.has('ann')).toBe(false);
+  });
+  it('another player cannot, but an admin can', async () => {
+    expect((await call('PUT', '/players/bob/photo', 'ann@example.com', { image: jpeg })).status).toBe(403);
+    expect((await call('PUT', '/players/bob/photo', 'cy@example.com', { image: jpeg })).status).toBe(200);
+    expect(store.has('bob')).toBe(true);
+  });
+  it('only accepts small JPEGs', async () => {
+    expect((await call('PUT', '/players/ann/photo', 'ann@example.com', { image: Buffer.from('not a jpeg at all'.repeat(20)).toString('base64') })).status).toBe(400);
+    const big = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(500_000)]).toString('base64');
+    expect((await call('PUT', '/players/ann/photo', 'ann@example.com', { image: big })).status).toBe(413);
+  });
+});

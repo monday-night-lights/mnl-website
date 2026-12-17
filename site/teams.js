@@ -99,9 +99,9 @@ export function teamColors(teamId, seasonId = '') {
 
 /**
  * Round player placeholder: the jersey number (or first initial) in the team's colors (primary background,
- * alternate text). A photo at img/players/<playerId>.jpg covers it when one exists.
+ * alternate text). A photo at players/<playerId>.jpg covers it when one exists.
  */
 export function playerAvatar({ playerId, name, jersey, teamId, seasonId, size = '' }, esc = (x) => x) {
   const c = teamColors(teamId, seasonId);
-  return `<span class="pl-av ${size}" aria-hidden="true" style="background:${c.primary};color:${c.alternate}">${esc(jersey || (name || '?').slice(0, 1).toUpperCase())}<img src="img/players/${encodeURIComponent(playerId)}.jpg" alt="" loading="lazy" onerror="this.remove()"></span>`;
+  return `<span class="pl-av ${size}" aria-hidden="true" style="background:${c.primary};color:${c.alternate}">${esc(jersey || (name || '?').slice(0, 1).toUpperCase())}<img src="players/${encodeURIComponent(playerId)}.jpg" alt="" loading="lazy" onerror="this.remove()"></span>`;
 }

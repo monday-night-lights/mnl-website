@@ -269,12 +269,14 @@ async function pageDraft(id) {
     app.innerHTML = `${head}<p class="muted">No draft results are recorded for ${esc(season.name)}.</p>`;
     return;
   }
-  const order = d.order.map((o) => o.teamId);
+  const order = d.order.filter((o) => o.order).map((o) => o.teamId);
   const rounds = [...new Set(d.picks.map((p) => p.round))];
+  const hasPick = d.picks.some((p) => p.pick);
   const label = (r) => (r === 'G' ? 'Goalies' : `Round ${r}`);
   const perTeam = order.length ? `<p class="muted">Pick order: ${order.map((t, i) => `${i + 1}. ${esc(names[t] || t)}`).join(' &middot; ')}</p>` : '';
-  app.innerHTML = `${head}${perTeam}${rounds.map((r) => `<h2>${label(r)}</h2>${table(['Pick', { t: 'Player', l: true }, { t: 'Team', l: true }],
-    d.picks.filter((p) => p.round === r).map((p) => `<tr><td>${p.pick ?? ''}</td><td class="l"><a href="#/player/${esc(p.playerId)}">${esc(p.displayName)}</a></td><td class="l"><a href="#/team/${esc(season.id)}/${esc(p.teamId)}">${esc(names[p.teamId] || p.teamId)}</a></td></tr>`))}`).join('')}`;
+  const note = hasPick ? '' : '<p class="muted">Only the round each player was drafted in was kept for this season, not the pick order.</p>';
+  app.innerHTML = `${head}${perTeam}${note}${rounds.map((r) => `<h2>${label(r)}</h2>${table([...(hasPick ? ['Pick'] : []), { t: 'Player', l: true }, { t: 'Team', l: true }],
+    d.picks.filter((p) => p.round === r).map((p) => `<tr>${hasPick ? `<td>${p.pick ?? ''}</td>` : ''}<td class="l"><a href="#/player/${esc(p.playerId)}">${esc(p.displayName)}</a></td><td class="l"><a href="#/team/${esc(season.id)}/${esc(p.teamId)}">${esc(names[p.teamId] || p.teamId)}</a></td></tr>`))}`).join('')}`;
 }
 
 const empty = () => (app.innerHTML = '<h1>Nothing here yet</h1><p class="muted">No seasons have been loaded.</p>');

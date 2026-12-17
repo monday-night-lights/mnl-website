@@ -87,3 +87,43 @@ describe('admin rights on the player record', () => {
     expect(JSON.stringify(list.body)).not.toContain('example.com');
   });
 });
+
+describe('player profile', () => {
+  it('lets a linked player edit their own details, shown publicly without the email', async () => {
+    const r = await call('PATCH', '/me/profile', 'ann@example.com', { height: '5\'11"', shoots: 'L', hometown: 'Hazel Park' });
+    expect(r.status).toBe(200);
+    expect(r.body.player.profile).toEqual({ height: '5\'11"', shoots: 'L', hometown: 'Hazel Park' });
+    const pub = await call('GET', '/players/ann');
+    expect(pub.body.player.profile.hometown).toBe('Hazel Park');
+    expect(JSON.stringify(pub.body)).not.toContain('ann@example.com');
+    const cleared = await call('PATCH', '/me/profile', 'ann@example.com', { hometown: '' });
+    expect(cleared.body.player.profile).toEqual({ height: '5\'11"', shoots: 'L' });
+  });
+
+  it('refuses unlinked or signed-out callers and bad values', async () => {
+    expect((await call('PATCH', '/me/profile', undefined, { height: '6ft' })).status).toBe(401);
+    expect((await call('PATCH', '/me/profile', 'stranger@example.com', { height: '6ft' })).status).toBe(403);
+    expect((await call('PATCH', '/me/profile', 'ann@example.com', { shoots: 'X' })).status).toBe(400);
+    expect((await call('PATCH', '/me/profile', 'ann@example.com', { height: 'x'.repeat(41) })).status).toBe(400);
+  });
+
+  it('stores preferred positions, goal song and skate nights, and clears them', async () => {
+    const r = await call('PATCH', '/me/profile', 'ann@example.com', {
+      positions: ['RD', 'LW', 'RW'],
+      goalSong: { song: 'Sandstorm', artist: 'Darude' },
+      skateNights: [{ day: 'WED', location: 'Troy', skill: 'Advanced' }, { day: 'MON', team: 'Scouts' }],
+    });
+    expect(r.status).toBe(200);
+    expect(r.body.player.profile.positions).toEqual(['LW', 'RW', 'RD']);
+    expect(r.body.player.profile.goalSong).toEqual({ song: 'Sandstorm', artist: 'Darude' });
+    expect(r.body.player.profile.skateNights.map((n: { day: string }) => n.day)).toEqual(['MON', 'WED']);
+    const cleared = await call('PATCH', '/me/profile', 'ann@example.com', { positions: [], goalSong: null, skateNights: null });
+    expect(cleared.body.player.profile).toBeUndefined();
+  });
+
+  it('rejects bad positions, days and skill levels', async () => {
+    expect((await call('PATCH', '/me/profile', 'ann@example.com', { positions: ['QB'] })).status).toBe(400);
+    expect((await call('PATCH', '/me/profile', 'ann@example.com', { skateNights: [{ day: 'FUNDAY' }] })).status).toBe(400);
+    expect((await call('PATCH', '/me/profile', 'ann@example.com', { skateNights: [{ day: 'MON', skill: 'God' }] })).status).toBe(400);
+  });
+});

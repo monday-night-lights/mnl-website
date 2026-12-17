@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { daysBetween, pickGames } from '../site/home.js';
 // @ts-expect-error plain JavaScript module served to the browser
 import { liveLines } from '../site/game.js';
+// @ts-expect-error plain JavaScript module served to the browser
+import { positionLabel } from '../site/profile.js';
 
 const g = (date: string, status: string, time = '21:00') => ({ date, status, time });
 
@@ -61,5 +63,18 @@ describe('live box score', () => {
     expect(by('ag')).toMatchObject({ assists: 1, ga: 0 });
     expect(by('bg')).toMatchObject({ ga: 1, enga: 1 });
     expect(by('b1')).toMatchObject({ pim: 2 });
+  });
+});
+
+describe('preferred position display', () => {
+  it('rolls positions up for display', () => {
+    expect(positionLabel(['LW', 'RW'])).toBe('W');
+    expect(positionLabel(['LW', 'C', 'RW'])).toBe('F');
+    expect(positionLabel(['LD', 'RD'])).toBe('D');
+    expect(positionLabel(['LW', 'C', 'RW', 'LD', 'RD'])).toBe('Any');
+    expect(positionLabel(['LW', 'C', 'RW', 'LD', 'RD', 'G'])).toBe('Any, G');
+    expect(positionLabel(['C', 'RD'])).toBe('C, RD');
+    expect(positionLabel(['G'])).toBe('G');
+    expect(positionLabel(['LW', 'RD', 'RW', 'LD'])).toBe('W, D');
   });
 });

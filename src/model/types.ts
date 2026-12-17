@@ -307,3 +307,28 @@ export interface SeasonTotal {
   ga: number;
   so: number;
 }
+
+/**
+ * Commissioner notes on a draft pick, keyed by overall pick number: a keeper
+ * spot, a free-text note, or "acquired from" another team through a pick trade.
+ */
+export interface DraftPickInfo {
+  seasonId: string;
+  overall: number;
+  keeper?: boolean;
+  note?: string;
+  /** Team the pick was acquired from, when it changed hands before the draft. */
+  fromTeamId?: string;
+  tradeId?: string;
+}
+
+/** A trade of draft picks between two teams, made before or during the draft. */
+export interface DraftTrade {
+  id: string;
+  seasonId: string;
+  date?: ISODate;
+  teamIds: [string, string];
+  /** `fromTeamId` gives the pick up and `toTeamId` receives it. */
+  picks: Array<{ overall: number; fromTeamId: string; toTeamId: string }>;
+  note?: string;
+}

@@ -51,3 +51,22 @@ from the UI, auction bidding.
 - Opening an imported season (e.g. Fall 2026) in `#/admin/seasons/<id>` builds
   its signup list from its rosters the first time, so it can be viewed and
   edited like a new one.
+
+## Draft notes and pick trades
+
+On the draft board (`#/draft/<season>`) admins see a Keeper checkbox and a
+Note box on every pick, plus **Find pick swaps** and **Add a pick trade**.
+Everyone sees the result in the Notes column: a Keeper tag, the note, and
+"via <team>" for a traded pick, which links to `#/draft/<season>/trade/<id>`.
+
+- Notes are stored per overall pick number (`DPICK#`), so they survive a
+  re-draw of the order. A pick trade (`DTRADE#`) lists the picks and who gave
+  each up, and marks them "via".
+- **Find pick swaps** compares each pick in rounds 1 to 6 with the snake
+  order (`SeasonTeam.order`) and records a trade between each pair of teams
+  that swapped. Round 7 (a random draw) and later rounds are not checked.
+  Fall 2026 finds one Nordiques/Whalers trade: picks 22/27 (round 4) and
+  30/35 (round 5).
+- API: `GET /seasons/:id/draft`, `PATCH /seasons/:id/draft/picks/:overall`,
+  `POST /seasons/:id/draft/trades`, `DELETE .../trades/:id`,
+  `POST /seasons/:id/draft/detect-trades` (writes are admin only).

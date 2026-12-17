@@ -5,7 +5,8 @@ import { pageHome } from './home.js';
 import { pageStats } from './stats.js';
 import { pagePlayer } from './player.js';
 import { pageGame } from './game.js';
-import { teamLogo, playerAvatar } from './teams.js';
+import { teamLogo } from './teams.js';
+import { pageDraft } from './draft.js';
 import { currentUser } from './auth.js';
 import { me } from './api-auth.js';
 import { leave, pageScoreGame, pageScoreList } from './score.js';
@@ -259,35 +260,6 @@ async function pageHistory() {
     <h2>Spring</h2><p class="muted">Tracked on its own and not part of all-time stats.</p>${table([{ t: 'Season', l: true }, '', '', '', ''], list('SPRING'))}`;
 }
 
-async function pageDraft(id) {
-  const { seasons, season } = await pickSeason(id);
-  if (!season) return empty();
-  const d = await api(`/seasons/${season.id}/draft`);
-  const names = Object.fromEntries(d.teams.map((t) => [t.id, t.name]));
-  const head = `<h1>Draft</h1><div class="bar">${seasonPicker(seasons, season, 'draft')}</div>`;
-  if (!d.picks.length) {
-    app.innerHTML = `${head}<p class="muted">No draft results are recorded for ${esc(season.name)}.</p>`;
-    return;
-  }
-  const order = d.order.filter((o) => o.order).map((o) => o.teamId);
-  const rounds = [...new Set(d.picks.map((p) => p.round))];
-  const hasPick = d.picks.some((p) => p.pick);
-  const n = order.length || d.teams.length;
-  const label = (r) => (r === 'G' ? 'Goalies' : `Round ${r}`);
-  // "2.01" = round 2, first pick of that round; the overall pick follows in brackets.
-  const pickLabel = (p) => {
-    if (!p.pick) return '';
-    if (typeof p.round !== 'number' || !n) return `#${p.pick}`;
-    const inRound = p.pick - (p.round - 1) * n;
-    return `${p.round}.${String(inRound).padStart(2, '0')} <span class="muted">(#${p.pick})</span>`;
-  };
-  const who = (p) => `<div class="who-in">${playerAvatar({ playerId: p.playerId, name: p.displayName, jersey: p.jersey, teamId: p.teamId, seasonId: season.id, size: 'sm' }, esc)}<a href="#/player/${esc(p.playerId)}">${esc(p.displayName)}</a></div>`;
-  const perTeam = order.length ? `<p class="muted">Pick order: ${order.map((t, i) => `${i + 1}. ${esc(names[t] || t)}`).join(' &middot; ')}</p>` : '';
-  const note = hasPick ? '' : '<p class="muted">Only the round each player was drafted in was kept for this season, not the pick order.</p>';
-  app.innerHTML = `${head}${perTeam}${note}${rounds.map((r) => `<h2>${label(r)}</h2>${table([...(hasPick ? ['Pick'] : []), { t: 'Player', l: true }, { t: 'Team', l: true }],
-    d.picks.filter((p) => p.round === r).map((p) => `<tr>${hasPick ? `<td>${pickLabel(p)}</td>` : ''}<td class="l">${who(p)}</td><td class="l"><a href="#/team/${esc(season.id)}/${esc(p.teamId)}">${teamLogo(p.teamId, 'tl-row', season.id)}${esc(names[p.teamId] || p.teamId)}</a></td></tr>`))}`).join('')}`;
-}
-
 const empty = () => (app.innerHTML = '<h1>Nothing here yet</h1><p class="muted">No seasons have been loaded.</p>');
 const notFound = () => (app.innerHTML = '<h1>Not found</h1><p class="muted">That page does not exist. <a href="#/standings">Back to standings</a></p>');
 
@@ -343,7 +315,7 @@ async function route() {
     else if (page === 'players') await pagePlayers();
     else if (page === 'player') (a ? await pagePlayer({ app, api, esc, n2, shortDate, seasonsData, teamNames }, a) : notFound());
     else if (page === 'history') await pageHistory();
-    else if (page === 'draft') await pageDraft(a);
+    else if (page === 'draft') await pageDraft({ app, api, fresh, esc, pickSeason, seasonPicker, empty }, a, b === 'trade' ? c : null);
     else if (page === 'signin') pageSignIn();
     else if (page === 'score') (a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());
     else if (page === 'admin') (a === 'seasons' ? await pageSeasons(b) : await pageAdmin());

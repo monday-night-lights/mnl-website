@@ -123,15 +123,12 @@ and updates the `SEASON#` copy of the game (status, result, winner).
    page. For a new home such as `mnlhl.com`, add its origin to `site_origins`
    in `infra/variables.tf`.
 
-2b. **Sign in with Apple (optional).** Needs a paid Apple Developer account. In
-   developer.apple.com > Certificates, Identifiers & Profiles: create an **App ID**
-   with Sign in with Apple on, then a **Services ID** (this is the client id). Configure the
-   Services ID with the domain `mnl-website-<account>.auth.us-east-2.amazoncognito.com` and the
-   return URL `https://<that domain>/oauth2/idpresponse`. Create a **Key** with Sign in with Apple
-   and download the `.p8`. Then add repository variables `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`,
-   `APPLE_KEY_ID` and repository secret `APPLE_PRIVATE_KEY` (the whole `.p8` contents), and re-run the deploy.
-   Apple lets people hide their email behind a relay address; that login will not match a player,
-   so people should choose "Share My Email".
+2b. **Sign in with Microsoft (optional, free).** For personal accounts (Outlook, Hotmail, Live).
+   In entra.microsoft.com > App registrations > New registration: supported account types
+   **Personal Microsoft accounts only**, redirect URI (type Web)
+   `https://<sign-in domain>/oauth2/idpresponse`. Under Certificates & secrets create a client secret
+   (they expire, at most 24 months: set a reminder). Add repository variable `MICROSOFT_CLIENT_ID`
+   (the Application/client id) and repository secret `MICROSOFT_CLIENT_SECRET` (the secret's Value), then re-run the deploy.
 
 The Google client secret is stored in the OpenTofu state, which sits in the
 private state bucket.

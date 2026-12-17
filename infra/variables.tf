@@ -38,27 +38,16 @@ variable "google_client_secret" {
   sensitive = true
 }
 
-variable "apple_services_id" {
-  description = "Sign in with Apple Services ID (e.g. com.mnlhl.signin). Leave empty to turn Sign in with Apple off."
+variable "microsoft_client_id" {
+  description = "Microsoft (Entra) app registration id for personal Microsoft accounts. Leave empty to turn Sign in with Microsoft off."
   type        = string
   default     = ""
 }
 
-variable "apple_team_id" {
-  type    = string
-  default = ""
-}
-
-variable "apple_key_id" {
-  type    = string
-  default = ""
-}
-
-variable "apple_private_key" {
-  description = "Contents of the AuthKey_XXXX.p8 file."
-  type        = string
-  default     = ""
-  sensitive   = true
+variable "microsoft_client_secret" {
+  type      = string
+  default   = ""
+  sensitive = true
 }
 
 variable "site_domain" {

@@ -10,6 +10,7 @@
  *   LEAGUE           SEASON#<seasonId>                         Season (list)
  *   SEASON#<id>      META                                      Season
  *   SEASON#<id>      TEAM#<teamId>                             SeasonTeam
+ *   SEASON#<id>      ENTRY#<playerId>                          SeasonEntry (signed up for the season)
  *   SEASON#<id>      STINT#<playerId>#<startDate>#<teamId>     RosterStint
  *   SEASON#<id>      GAME#<date>#<gameId>                      Game (schedule copy)
  *   SEASON#<id>      TOTAL#<playerId>#<teamId>#<R|S>#<G|P>         SeasonTotal (old seasons)
@@ -46,6 +47,7 @@ export const keys = {
     PK: `SEASON#${seasonId}`,
     SK: `STINT#${playerId}#${startDate}#${teamId}`,
   }),
+  entry: (seasonId: string, playerId: string) => ({ PK: `SEASON#${seasonId}`, SK: `ENTRY#${playerId}` }),
   seasonGame: (seasonId: string, date: string, gameId: string) => ({
     PK: `SEASON#${seasonId}`,
     SK: `GAME#${date}#${gameId}`,
@@ -83,6 +85,7 @@ export const prefixes = {
   players: 'PLAYER#',
   seasons: 'SEASON#',
   stints: 'STINT#',
+  entries: 'ENTRY#',
   games: 'GAME#',
   totals: 'TOTAL#',
   lineups: 'LINEUP#',

@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { LEAGUE_PK, keys } from '../src/model/keys.js';
+import type { Player, RosterStint, Season } from '../src/model/types.js';
+import { DEFAULT_POINTS } from '../src/model/types.js';
+
+const table = new Map<string, Record<string, unknown>>();
+const k = (pk: string, sk: string) => `${pk}\u0000${sk}`;
+
+vi.mock('../src/api/db.js', () => ({
+  TABLE: 'test',
+  strip: (item: Record<string, unknown>) => {
+    const { PK: _a, SK: _b, ...rest } = item;
+    return rest;
+  },
+  getItem: async (key: { PK: string; SK: string }) => table.get(k(key.PK, key.SK)),
+  query: async (pk: string, opts: { prefix?: string } = {}) =>
+    [...table.values()]
+      .filter((i) => i.PK === pk && (opts.prefix ? String(i.SK).startsWith(opts.prefix) : true))
+      .sort((a, b) => (String(a.SK) < String(b.SK) ? -1 : 1)),
+  putItem: async (item: { PK: string; SK: string }, opts: { onlyIfNew?: boolean } = {}) => {
+    if (opts.onlyIfNew && table.has(k(item.PK, item.SK))) throw Object.assign(new Error('exists'), { name: 'ConditionalCheckFailedException' });
+    table.set(k(item.PK, item.SK), item);
+  },
+  batchWrite: async (puts: Array<{ PK: string; SK: string }>, deletes: Array<{ PK: string; SK: string }> = []) => {
+    for (const p of puts) table.set(k(p.PK, p.SK), p);
+    for (const d of deletes) table.delete(k(d.PK, d.SK));
+  },
+}));
+vi.mock('aws-jwt-verify', () => ({
+  CognitoJwtVerifier: { create: () => ({ verify: async (t: string) => ({ sub: t, email: t, email_verified: true }) }) },
+}));
+
+process.env.ADMIN_EMAILS = 'boss@example.com';
+const { handler } = await import('../src/api/handler.js');
+const { forgetPlayers } = await import('../src/api/auth.js');
+
+const call = async (method: string, path: string, as?: string, body?: unknown) => {
+  const r = await handler({
+    rawPath: path,
+    headers: as ? { authorization: `Bearer ${as}` } : {},
+    body: body === undefined ? undefined : JSON.stringify(body),
+    requestContext: { http: { method } },
+  });
+  return { status: r.statusCode, body: JSON.parse(r.body) };
+};
+const boss = 'boss@example.com';
+
+const putPlayer = (id: string) => {
+  const p: Player = { id, displayName: id.toUpperCase(), aliases: [] };
+  table.set(k(LEAGUE_PK, `PLAYER#${id}`), { ...p, ...keys.playerDirectory(id) });
+  table.set(k(`PLAYER#${id}`, 'META'), { ...p, ...keys.player(id) });
+};
+
+beforeEach(() => {
+  forgetPlayers();
+  table.clear();
+  for (const id of ['ann', 'bob', 'cy', 'dee']) putPlayer(id);
+  for (const t of ['whalers', 'nordiques']) table.set(k(LEAGUE_PK, `TEAM#${t}`), { id: t, name: t, ...keys.team(t) });
+  const fall: Season = { id: '2026-fall', name: 'Fall 2026', type: 'FALL', year: 2026, gamesPerTeam: 18, playoffTeams: 6, points: DEFAULT_POINTS };
+  table.set(k(LEAGUE_PK, 'SEASON#2026-fall'), { ...fall, ...keys.seasonList('2026-fall') });
+  table.set(k('SEASON#2026-fall', 'META'), { ...fall, ...keys.season('2026-fall') });
+  const stint = (playerId: string, position: 'SKATER' | 'GOALIE'): RosterStint => ({
+    id: playerId, seasonId: '2026-fall', teamId: 'whalers', playerId, position, startDate: '2026-09-01', endDate: null,
+  });
+  for (const [p, pos] of [['ann', 'SKATER'], ['bob', 'GOALIE']] as const) {
+    table.set(k('SEASON#2026-fall', `STINT#${p}`), { ...stint(p, pos), ...keys.stint('2026-fall', p, '2026-09-01', 'whalers') });
+  }
+});
+
+describe('season setup', () => {
+  it('only admins can use it', async () => {
+    expect((await call('POST', '/seasons', undefined, { type: 'SPRING', year: 2027 })).status).toBe(401);
+    expect((await call('POST', '/seasons', 'ann@example.com', { type: 'SPRING', year: 2027 })).status).toBe(403);
+  });
+
+  it('creates a hidden season, then lists it only for admins until published', async () => {
+    const r = await call('POST', '/seasons', boss, { type: 'SPRING', year: 2027, startDate: '2027-04-05' });
+    expect(r.status).toBe(201);
+    expect(r.body.season).toMatchObject({ id: '2027-spring', name: 'Spring 2027', unlisted: true });
+    expect((await call('POST', '/seasons', boss, { type: 'SPRING', year: 2027 })).status).toBe(409);
+    expect((await call('GET', '/seasons')).body.seasons.map((s: Season) => s.id)).toEqual(['2026-fall']);
+    expect((await call('GET', '/admin/seasons', boss)).body.seasons).toHaveLength(2);
+    await call('PATCH', '/seasons/2027-spring', boss, { unlisted: false });
+    expect((await call('GET', '/seasons')).body.seasons).toHaveLength(2);
+  });
+
+  it('imports last season, adds and removes players, keeps positions', async () => {
+    await call('POST', '/seasons', boss, { type: 'SPRING', year: 2027 });
+    const imp = await call('POST', '/seasons/2027-spring/entries/import', boss, {});
+    expect(imp.body).toMatchObject({ fromSeasonId: '2026-fall', added: 2 });
+    expect((await call('POST', '/seasons/2027-spring/entries/import', boss, {})).body).toMatchObject({ added: 0, skipped: 2 });
+    expect((await call('POST', '/seasons/2027-spring/entries', boss, { playerId: 'cy' })).status).toBe(201);
+    expect((await call('POST', '/seasons/2027-spring/entries', boss, { playerId: 'cy' })).status).toBe(409);
+    expect((await call('DELETE', '/seasons/2027-spring/entries/ann', boss)).body.removed).toBe(true);
+    const setup = (await call('GET', '/seasons/2027-spring/setup', boss)).body;
+    expect(setup.entries.map((e: { playerId: string; position: string }) => `${e.playerId}:${e.position}`)).toEqual(['bob:GOALIE', 'cy:SKATER']);
+  });
+
+  it('sets teams in draft order and puts players on them with a salary', async () => {
+    await call('POST', '/seasons', boss, { type: 'SPRING', year: 2027, startDate: '2027-04-05' });
+    expect((await call('POST', '/seasons/2027-spring/teams', boss, { teams: ['nordiques', 'whalers'] })).status).toBe(200);
+    await call('POST', '/seasons/2027-spring/entries', boss, { playerId: 'cy' });
+    // Salary before any team is fine.
+    await call('PATCH', '/seasons/2027-spring/entries/cy', boss, { salary: 35 });
+    expect((await call('PATCH', '/seasons/2027-spring/entries/cy', boss, { teamId: 'nope' })).status).toBe(404);
+    const r = await call('PATCH', '/seasons/2027-spring/entries/cy', boss, { teamId: 'whalers', draftRound: 2, draftPick: 9, jersey: '17' });
+    expect(r.body.entry).toMatchObject({ teamId: 'whalers', salary: 35, draftRound: 2, draftPick: 9, jersey: '17' });
+    // Move to another team: replaces the draft assignment instead of making a trade.
+    const moved = await call('PATCH', '/seasons/2027-spring/entries/cy', boss, { teamId: 'nordiques' });
+    expect(moved.body.entry).toMatchObject({ teamId: 'nordiques', draftRound: 2, salary: 35 });
+    const rosters = (await call('GET', '/seasons/2027-spring/rosters')).body.rosters;
+    expect(rosters).toHaveLength(1);
+    expect(rosters[0]).toMatchObject({ teamId: 'nordiques', salary: 35, startDate: '2027-04-05' });
+    // A team with players cannot be dropped.
+    expect((await call('POST', '/seasons/2027-spring/teams', boss, { teams: ['whalers'] })).status).toBe(409);
+    // Off the team again.
+    expect((await call('PATCH', '/seasons/2027-spring/entries/cy', boss, { teamId: null })).body.entry.teamId).toBeNull();
+    const setup = (await call('GET', '/seasons/2027-spring/setup', boss)).body;
+    expect(setup.seasonTeams.map((t: { teamId: string }) => t.teamId)).toEqual(['nordiques', 'whalers']);
+  });
+
+  it('does not show salary on rosters when none is set, and creates teams', async () => {
+    await call('POST', '/seasons', boss, { type: 'SPRING', year: 2027 });
+    await call('POST', '/seasons/2027-spring/teams', boss, { teams: ['whalers'] });
+    await call('POST', '/seasons/2027-spring/entries', boss, { playerId: 'dee' });
+    await call('PATCH', '/seasons/2027-spring/entries/dee', boss, { teamId: 'whalers' });
+    expect((await call('GET', '/seasons/2027-spring/rosters')).body.rosters[0]).not.toHaveProperty('salary');
+    expect((await call('POST', '/teams', boss, { name: 'Ice Holes' })).body.team.id).toBe('ice-holes');
+    expect((await call('POST', '/teams', boss, { name: 'Ice Holes' })).status).toBe(409);
+  });
+});

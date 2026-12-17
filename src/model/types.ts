@@ -49,6 +49,8 @@ export interface Season {
   /** How many teams make the playoffs (6 of 7 in Fall 2026). */
   playoffTeams: number;
   points: PointsRules;
+  /** Hidden from the public site while the commissioner sets up rosters. Cleared to publish. */
+  unlisted?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -129,6 +131,21 @@ export interface RosterStint {
   position: Position;
   startDate: ISODate;
   endDate: ISODate | null;
+}
+
+/**
+ * A player signed up for a season ("in the pool"), before or after the draft.
+ * The team comes from the player's RosterStint; salary only matters for
+ * auction drafts and is left out when unused.
+ */
+export interface SeasonEntry {
+  seasonId: string;
+  playerId: string;
+  position: Position;
+  /** Auction price or similar. Optional. */
+  salary?: number;
+  note?: string;
+  addedAt: ISOTimestamp;
 }
 
 // ---------------------------------------------------------------------------

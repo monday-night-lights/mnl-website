@@ -11,6 +11,7 @@ import { me } from './api-auth.js';
 import { leave, pageScoreGame, pageScoreList } from './score.js';
 import { pageSignIn } from './account.js';
 import { pageAdmin } from './admin.js';
+import { pageSeasons } from './seasons.js';
 
 const API = (window.MNL && window.MNL.apiUrl) || '';
 const app = document.getElementById('app');
@@ -281,7 +282,7 @@ async function drawAccount() {
   box.innerHTML = '<a href="#/score">Keep score</a><a href="#/signin">Account</a>';
   try {
     const who = await me();
-    if (who.isAdmin) box.innerHTML = '<a href="#/score">Keep score</a><a href="#/admin">People</a><a href="#/signin">Account</a>';
+    if (who.isAdmin) box.innerHTML = '<a href="#/score">Keep score</a><a href="#/admin/seasons">Seasons</a><a href="#/admin">People</a><a href="#/signin">Account</a>';
   } catch {
     /* not linked yet: the Keep score page explains it */
   }
@@ -315,7 +316,7 @@ async function route() {
     else if (page === 'history') await pageHistory();
     else if (page === 'signin') pageSignIn();
     else if (page === 'score') (a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());
-    else if (page === 'admin') await pageAdmin();
+    else if (page === 'admin') (a === 'seasons' ? await pageSeasons(b) : await pageAdmin());
     else notFound();
   } catch (e) {
     app.innerHTML = `<div class="err"><b>Could not load this page.</b><br>${esc(e.message)}<br><a href="">Try again</a></div>`;

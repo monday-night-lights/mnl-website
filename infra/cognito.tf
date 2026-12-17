@@ -16,10 +16,13 @@ resource "aws_cognito_user_pool" "main" {
     allowed_first_auth_factors = ["EMAIL_OTP", "PASSWORD"]
   }
 
-  # Cognito's own sender, free, capped at 50 emails a day. Plenty for a league's
-  # sign-in codes; switch to SES if that ever stops being true.
+  # Emailed one-time codes must go through Amazon SES (Cognito's own sender cannot send them).
+  # With ses_from_email empty the pool falls back to Cognito's sender: Google sign-in still works,
+  # but emailed codes do not.
   email_configuration {
-    email_sending_account = "COGNITO_DEFAULT"
+    email_sending_account = var.ses_from_email == "" ? "COGNITO_DEFAULT" : "DEVELOPER"
+    from_email_address    = var.ses_from_email == "" ? null : "MNL Hockey <${var.ses_from_email}>"
+    source_arn            = var.ses_from_email == "" ? null : "arn:aws:ses:${var.region}:${local.acct}:identity/${split("@", var.ses_from_email)[1]}"
   }
 
   account_recovery_setting {

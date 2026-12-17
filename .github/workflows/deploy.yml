@@ -23,6 +23,7 @@ jobs:
     env:
       TF_VAR_google_client_id: ${{ vars.GOOGLE_CLIENT_ID }}
       TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      TF_VAR_ses_from_email: ${{ vars.SES_FROM_EMAIL }}
       TF_VAR_admin_emails: ${{ vars.ADMIN_EMAILS }}
       TF_VAR_site_domain: ${{ vars.SITE_DOMAIN }}
       TF_VAR_site_certificate_arn: ${{ vars.SITE_CERTIFICATE_ARN }}

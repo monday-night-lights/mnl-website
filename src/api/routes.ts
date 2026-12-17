@@ -23,6 +23,7 @@ import { forgetPlayers, loadPlayers, requireAdmin, requireCaller, type Caller } 
 import { batchWrite, getItem, putItem, query, strip } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
 import { newId, slug } from './ids.js';
+import { ensureLogin } from './logins.js';
 import {
   cached,
   forgetCached,
@@ -410,7 +411,9 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
   await putItem({ ...next, ...keys.playerDirectory(id!) });
   await putItem({ ...next, ...keys.player(id!) });
   forgetPlayers();
-  return respond(200, { player: { ...publicPlayer(next), hasEmail: Boolean(next.email), isAdmin: next.isAdmin === true } });
+  // Linking an email also creates the login, so there is nothing for the player to set up.
+  const login = next.email && next.email !== cur.email ? await ensureLogin(next.email) : undefined;
+  return respond(200, { login, player: { ...publicPlayer(next), hasEmail: Boolean(next.email), isAdmin: next.isAdmin === true } });
 };
 
 /** A signed-in player edits their own public details. Send only the fields to change; null or empty clears one. */

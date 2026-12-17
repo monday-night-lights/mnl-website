@@ -10,6 +10,12 @@ resource "aws_cognito_user_pool" "main" {
   auto_verified_attributes = ["email"]
   mfa_configuration        = "OFF"
 
+  # No sign-up: the commissioner creates every login (linking a player's email in People does it,
+  # or `npm run create:logins` for everyone at once).
+  admin_create_user_config {
+    allow_admin_create_user_only = true
+  }
+
   # Choice-based sign-in: emailed code first. Cognito requires PASSWORD to be listed too;
   # the sign-in page just doesn't offer it.
   sign_in_policy {

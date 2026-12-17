@@ -30,6 +30,12 @@ resource "aws_iam_role_policy" "api" {
         Resource = aws_dynamodb_table.main.arn
       },
       {
+        # Linking a player's email in People creates their login.
+        Effect   = "Allow"
+        Action   = ["cognito-idp:AdminCreateUser", "cognito-idp:AdminGetUser"]
+        Resource = aws_cognito_user_pool.main.arn
+      },
+      {
         Effect   = "Allow"
         Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = "${aws_cloudwatch_log_group.api.arn}:*"

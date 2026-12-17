@@ -29,7 +29,7 @@ function draw() {
   const linked = players.filter((p) => p.hasEmail).length;
   const myId = who.player?.id;
   app.innerHTML = `<div class="sk" style="max-width:760px"><h1>People</h1>
-    <p class="muted">Link a player to the email they sign in with, so they can keep score. Admins can also manage this page.
+    <p class="muted">Each player's email is their login. Linking one creates the login too, and there is no sign-up, so the player just signs in with an emailed code. Admins can also manage this page.
     ${linked} of ${players.length} players have an email linked. Emails are never shown on the site.</p>
     ${who.player ? '' : '<div class="note">You are signed in as an admin through the site setting, and your own email is not linked to a player yet. Find yourself below and link it.</div>'}
     <div class="bar"><input type="search" data-a-q placeholder="Search by name" value="${esc(state.q)}" autocomplete="off">
@@ -50,12 +50,13 @@ function draw() {
 
 async function patch(id, body, done) {
   try {
-    const { player } = await call('PATCH', `/players/${encodeURIComponent(id)}`, body);
+    const { player, login } = await call('PATCH', `/players/${encodeURIComponent(id)}`, body);
     const i = state.players.findIndex((p) => p.id === id);
     state.players[i] = { ...state.players[i], ...player };
     state.editing = null;
     draw();
-    toast(done);
+    if (login === 'failed') toast(`${done}, but the login could not be created. Try again in a minute.`, true);
+    else toast(login === 'created' ? `${done} and login created` : done);
   } catch (e) {
     toast(e.message, true);
   }

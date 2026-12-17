@@ -23,10 +23,15 @@ requests that would take sustained abuse.
 2. The site gets an ID token and sends it as `Authorization: Bearer <token>`
    on every write.
 3. The Lambda verifies the token, then checks the login's email against the
-   `email` on a Player record. Anyone can create a Cognito login, so a login that
-   matches no player gets `403 NOT_LINKED` and can only read.
-4. The commissioner links a login to a player once with
-   `PATCH /players/<id>` `{ "email": "..." }`.
+   `email` on a Player record. There is no sign-up (the pool is admin-create only),
+   so every login was made by the commissioner. A login that matches no player
+   (a rare non-player account) gets `403 NOT_LINKED` and can only read.
+4. The commissioner links an email to a player with
+   `PATCH /players/<id>` `{ "email": "..." }` (the People page). That also
+   creates the Cognito login, silently; the player just signs in with an emailed code.
+   To create logins for everyone who already has an email, run
+   `npm run create:logins` (dry run) then `npm run create:logins -- --apply`
+   with your AWS credentials. Both are safe to repeat.
 5. Commissioner rights are an `isAdmin` flag on the player record. An admin
    grants or revokes it with `PATCH /players/<id>` `{ "isAdmin": true }`. The
    player needs a linked email first, and nobody can change their own flag.
@@ -109,8 +114,9 @@ and updates the `SEASON#` copy of the game (status, result, winner).
    repository variable `GOOGLE_CLIENT_ID`, repository secret
    `GOOGLE_CLIENT_SECRET`, and re-run the deploy workflow.
 3. **Repository variable `ADMIN_EMAILS`**: your email, only to bootstrap the first admin.
-4. **Link players to emails** with `PATCH /players/{id}`, or write the email
-   on the Player record when importing.
+4. **Link players to emails** in the People page (or `PATCH /players/{id}`), which
+   also creates the login. For emails already stored, run `npm run create:logins -- --apply`.
+   A non-player account (a rare case) is made with `aws cognito-idp admin-create-user`.
 5. **Callback URLs.** Every address the site is served from (`site_origins`, the
    `SITE_DOMAIN` host and the CloudFront address) automatically gets
    `<address>/auth.html` as a sign-in return URL and `<address>/` as a sign-out

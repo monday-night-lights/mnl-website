@@ -5,7 +5,7 @@ import { pageHome } from './home.js';
 import { pageStats } from './stats.js';
 import { pagePlayer } from './player.js';
 import { pageGame } from './game.js';
-import { teamLogo } from './teams.js';
+import { teamLogo, playerAvatar } from './teams.js';
 import { currentUser } from './auth.js';
 import { me } from './api-auth.js';
 import { leave, pageScoreGame, pageScoreList } from './score.js';
@@ -264,7 +264,21 @@ const notFound = () => (app.innerHTML = '<h1>Not found</h1><p class="muted">That
 // ---------------------------------------------------------------------------
 // Routing
 
-// Account links in the header: Sign in, or Score (and People for admins) plus Sign out.
+// Account corner of the header: "Sign in", or your picture and name with a menu
+// (My profile, Keep score, People for admins, Account, Sign out).
+async function myTeamInfo(playerId) {
+  try {
+    const { seasons } = await api('/seasons');
+    const sid = seasons[0]?.id;
+    if (!sid) return {};
+    const { rosters } = await api(`/seasons/${sid}/rosters`);
+    const mine = (rosters || []).filter((r) => r.playerId === playerId).sort((x, y) => ((x.endDate || '9') < (y.endDate || '9') ? 1 : -1))[0];
+    return { teamId: mine?.teamId, jersey: mine?.jersey, seasonId: sid };
+  } catch {
+    return {};
+  }
+}
+
 async function drawAccount() {
   let box = document.getElementById('acct');
   if (!box) {
@@ -275,18 +289,37 @@ async function drawAccount() {
   }
   const user = currentUser();
   if (!user) {
-    box.innerHTML = '<a href="#/signin">Sign in</a>';
+    box.innerHTML = '<a class="acct-in" href="#/signin">Sign in</a>';
     return;
   }
-  box.innerHTML = '<a href="#/score">Keep score</a><a href="#/signin">Account</a>';
+  const first = (user.name || user.email || '').split(/[ @]/)[0];
+  box.innerHTML = `<button type="button" class="acct-btn" aria-expanded="false" aria-haspopup="true"><span class="pl-av sm">${esc((first || '?')[0].toUpperCase())}</span><span class="acct-name">${esc(first)}</span><span class="acct-caret" aria-hidden="true">\u25BE</span></button>`;
+  let who = null;
   try {
-    const who = await me();
-    if (who.isAdmin) box.innerHTML = '<a href="#/score">Keep score</a><a href="#/admin">People</a><a href="#/signin">Account</a>';
+    who = await me();
   } catch {
-    /* not linked yet: the Keep score page explains it */
+    /* a login with no player record (rare): the menu still offers Sign out */
   }
+  const p = who?.player;
+  const info = p ? await myTeamInfo(p.id) : {};
+  const name = p?.displayName || who?.name || user.email;
+  const avatar = p ? playerAvatar({ playerId: p.id, name: p.displayName, jersey: info.jersey, teamId: info.teamId, seasonId: info.seasonId, size: 'sm' }, esc) : `<span class="pl-av sm">${esc((name || '?')[0].toUpperCase())}</span>`;
+  const items = [
+    p ? `<a href="#/player/${esc(p.id)}">My player page</a>` : '',
+    '<a href="#/score">Keep score</a>',
+    '<a href="#/account">Account and details</a>',
+    who?.isAdmin ? '<a href="#/admin">Manage people</a>' : '',
+  ].filter(Boolean).join('');
+  box.innerHTML = `<button type="button" class="acct-btn" aria-expanded="false" aria-haspopup="true">${avatar}<span class="acct-name">${esc(name)}</span><span class="acct-caret" aria-hidden="true">\u25BE</span></button>
+    <div class="acct-menu" hidden><div class="acct-who"><b>${esc(name)}</b><small>${esc(user.email)}</small>${who?.isAdmin ? '<small class="acct-tag">Admin</small>' : ''}</div>${items}<button type="button" class="acct-out" data-act="signout">Sign out</button></div>`;
 }
 drawAccount();
+
+function closeAcct() {
+  const m = document.querySelector('.acct-menu');
+  if (m) m.hidden = true;
+  document.querySelector('.acct-btn')?.setAttribute('aria-expanded', 'false');
+}
 
 function closeMenu() {
   document.querySelector('.top').classList.remove('open');
@@ -313,7 +346,7 @@ async function route() {
     else if (page === 'players') await pagePlayers();
     else if (page === 'player') (a ? await pagePlayer({ app, api, esc, n2, shortDate, seasonsData, teamNames }, a) : notFound());
     else if (page === 'history') await pageHistory();
-    else if (page === 'signin') pageSignIn();
+    else if (page === 'signin' || page === 'account') pageSignIn();
     else if (page === 'score') (a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());
     else if (page === 'admin') await pageAdmin();
     else notFound();
@@ -338,7 +371,15 @@ document.addEventListener('click', (e) => {
     const open = document.querySelector('.top').classList.toggle('open');
     nb.setAttribute('aria-expanded', String(open));
     nb.textContent = open ? 'Close' : 'Menu';
-  } else if (e.target.closest('.top nav a, .top .acct a')) closeMenu();
+  } else if (e.target.closest('.acct-btn')) {
+    const m = document.querySelector('.acct-menu');
+    m.hidden = !m.hidden;
+    e.target.closest('.acct-btn').setAttribute('aria-expanded', String(!m.hidden));
+  } else if (e.target.closest('.acct-menu a, .acct-out')) {
+    closeAcct();
+    closeMenu();
+  } else if (!e.target.closest('.acct')) closeAcct();
+  if (e.target.closest('.top nav a')) closeMenu();
   const go = e.target.closest('[data-go]');
   if (go) location.hash = go.dataset.go;
 });

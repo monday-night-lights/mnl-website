@@ -1,7 +1,8 @@
 // Sign-in is a general account feature, optional for visitors. Public pages never call gate().
 // Pages that need to know who you are (keeping score, People, later dues) call gate() first.
 import { authEnabled, currentUser, signIn, signOut } from './auth.js';
-import { me, call, forgetMe } from './api-auth.js';
+import { me, call, forgetMe, API } from './api-auth.js';
+import { POSITIONS, DAYS, SKILLS } from './profile.js';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31,6 +32,21 @@ export function pageSignIn() {
     ${authEnabled() ? '' : '<div class="note">Sign-in is not set up on this copy of the site.</div>'}</div>`;
 }
 
+// The player's current MNL team name, used to pre-fill their Monday skate night.
+async function mnlTeamName(playerId) {
+  try {
+    const get = (path) => fetch(API + path).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
+    const { seasons } = await get('/seasons');
+    const sid = seasons[0]?.id;
+    if (!sid) return '';
+    const [{ rosters }, { teams }] = await Promise.all([get(`/seasons/${sid}/rosters`), get(`/seasons/${sid}/standings`)]);
+    const mine = (rosters || []).filter((r) => r.playerId === playerId).sort((a, b) => ((a.endDate || '9') < (b.endDate || '9') ? 1 : -1))[0];
+    return teams.find((t) => t.id === mine?.teamId)?.name || '';
+  } catch {
+    return '';
+  }
+}
+
 // "Your details": the player fills these in, they show on their public player page.
 async function drawProfile() {
   const box = document.getElementById('profile');
@@ -42,19 +58,50 @@ async function drawProfile() {
   }
   if (!who.player) return;
   const pr = who.player.profile || {};
+  const saved = pr.skateNights || [];
+  const defaultTeam = saved.length ? '' : await mnlTeamName(who.player.id);
+  // One row per night. With nothing saved yet, Monday starts ticked with MNL and the player's team.
+  const night = (code) => saved.find((n) => n.day === code) || (!saved.length && code === 'MON' ? { day: 'MON', location: 'MNL', team: defaultTeam } : null);
+  const picked = new Set(pr.positions || []);
   box.innerHTML = `<h2>Your details</h2><p class="muted">Shown on your public player page. All optional.</p>
     <form class="pf" id="pf">
+      <fieldset class="pf-set"><legend>Preferred positions</legend><div class="pf-chips">${POSITIONS.map((p) => `<label class="pf-chip"><input type="checkbox" name="pos" value="${p}"${picked.has(p) ? ' checked' : ''}><span>${p}</span></label>`).join('')}</div>
+        <small class="muted">LW + RW shows as W, LW + C + RW as F, LD + RD as D, and all five skater spots as Any.</small></fieldset>
       <label>Height<input name="height" maxlength="40" placeholder="5'11&quot;" value="${esc(pr.height || '')}"></label>
       <label>Weight<input name="weight" maxlength="40" placeholder="185 lb" value="${esc(pr.weight || '')}"></label>
       <label>Shoots<select name="shoots"><option value="">–</option><option value="L"${pr.shoots === 'L' ? ' selected' : ''}>Left</option><option value="R"${pr.shoots === 'R' ? ' selected' : ''}>Right</option></select></label>
       <label>Hometown<input name="hometown" maxlength="40" placeholder="Hazel Park" value="${esc(pr.hometown || '')}"></label>
+      <fieldset class="pf-set"><legend>Goal song</legend>
+        <label>Song<input name="song" maxlength="80" value="${esc(pr.goalSong?.song || '')}"></label>
+        <label>Artist (optional)<input name="artist" maxlength="80" value="${esc(pr.goalSong?.artist || '')}"></label></fieldset>
+      <fieldset class="pf-set"><legend>Skate nights</legend><small class="muted">Tick the nights you skate. Location, team and skill are optional.</small>
+        ${DAYS.map(([code, name]) => {
+          const n = night(code);
+          return `<div class="pf-night" data-day="${code}"><label class="pf-day"><input type="checkbox" name="night" value="${code}"${n ? ' checked' : ''}> ${name}</label>
+            <div class="pf-night-f"${n ? '' : ' hidden'}><input name="loc-${code}" maxlength="40" placeholder="Location" value="${esc(n?.location || '')}"><input name="team-${code}" maxlength="40" placeholder="Team" value="${esc(n?.team || '')}">
+            <select name="skill-${code}"><option value="">Skill</option>${SKILLS.map((k) => `<option${n?.skill === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div></div>`;
+        }).join('')}</fieldset>
       <p><button class="btn primary" type="submit">Save details</button> <a href="#/player/${esc(who.player.id)}">View my page</a></p>
     </form>`;
-  document.getElementById('pf').addEventListener('submit', async (e) => {
+  const form = document.getElementById('pf');
+  form.addEventListener('change', (e) => {
+    if (e.target.name !== 'night') return;
+    e.target.closest('.pf-night').querySelector('.pf-night-f').hidden = !e.target.checked;
+  });
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const f = new FormData(e.target);
+    const f = new FormData(form);
+    const skateNights = f.getAll('night').map((code) => ({ day: code, location: f.get(`loc-${code}`), team: f.get(`team-${code}`), skill: f.get(`skill-${code}`) }));
     try {
-      await call('PATCH', '/me/profile', { height: f.get('height'), weight: f.get('weight'), shoots: f.get('shoots'), hometown: f.get('hometown') });
+      await call('PATCH', '/me/profile', {
+        positions: f.getAll('pos'),
+        height: f.get('height'),
+        weight: f.get('weight'),
+        shoots: f.get('shoots'),
+        hometown: f.get('hometown'),
+        goalSong: f.get('song') ? { song: f.get('song'), artist: f.get('artist') } : null,
+        skateNights: skateNights.length ? skateNights : null,
+      });
       forgetMe();
       toast('Saved. Your player page may take a minute to update.');
     } catch (err) {

@@ -3,12 +3,15 @@ import type {
   GameResult,
   Lineup,
   Player,
+  PlayerProfile,
   PlayEvent,
   RosterStint,
   SeasonTeam,
   SeasonTotal,
+  SkateNight,
   StatLine,
 } from '../model/types.js';
+import { PREFERRED_POSITIONS, SKATE_DAYS, SKILL_LEVELS } from '../model/types.js';
 import { keys, prefixes } from '../model/keys.js';
 import { scoreFromLines } from '../engine/scores.js';
 import { aggregatePlayerStats, skaterOrder, type PlayerStats } from '../engine/player-stats.js';
@@ -410,24 +413,60 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
   return respond(200, { player: { ...publicPlayer(next), hasEmail: Boolean(next.email), isAdmin: next.isAdmin === true } });
 };
 
-/** A signed-in player edits their own public details (height, weight, shoots, hometown). */
+/** A signed-in player edits their own public details. Send only the fields to change; null or empty clears one. */
 const patchMyProfileRoute: Handler = async (event) => {
   const caller = await requireCaller(event);
   if (!caller.player) throw new HttpError(409, 'Your email is not linked to a player yet. Ask the commissioner.', 'NOT_LINKED');
   const b = parseBody(event);
-  const clip = (v: unknown, name: string) => {
-    if (v === null || v === '') return undefined;
-    if (typeof v !== 'string') throw new HttpError(400, `${name} must be text`);
-    if (v.trim().length > 40) throw new HttpError(400, `${name} is too long (40 characters at most)`);
-    return v.trim() || undefined;
-  };
   const cur = await getItem<Player>(keys.player(caller.player.id));
   if (!cur) throw new HttpError(404, `No player ${caller.player.id}`);
-  const old = cur.profile ?? {};
-  const pick = <K extends 'height' | 'weight' | 'hometown'>(k: K) => (k in b ? clip(b[k], k) : old[k]);
-  if ('shoots' in b && b.shoots !== null && b.shoots !== '' && b.shoots !== 'L' && b.shoots !== 'R') throw new HttpError(400, 'shoots must be L or R');
-  const shoots = 'shoots' in b ? ((b.shoots || undefined) as 'L' | 'R' | undefined) : old.shoots;
-  const profile = Object.fromEntries(Object.entries({ height: pick('height'), weight: pick('weight'), shoots, hometown: pick('hometown') }).filter(([, v]) => v));
+  const profile: PlayerProfile = { ...(cur.profile ?? {}) };
+  const has = (k: string) => k in b;
+  const empty = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
+  const clip = (v: unknown, name: string, max = 40): string | undefined => {
+    if (empty(v)) return undefined;
+    if (typeof v !== 'string') throw new HttpError(400, `${name} must be text`);
+    if (v.trim().length > max) throw new HttpError(400, `${name} is too long (${max} characters at most)`);
+    return v.trim() || undefined;
+  };
+  const set = <K extends keyof PlayerProfile>(k: K, v: PlayerProfile[K] | undefined) => {
+    if (v === undefined) delete profile[k];
+    else profile[k] = v;
+  };
+  for (const k of ['height', 'weight', 'hometown'] as const) if (has(k)) set(k, clip(b[k], k));
+  if (has('shoots')) {
+    if (!empty(b.shoots) && b.shoots !== 'L' && b.shoots !== 'R') throw new HttpError(400, 'shoots must be L or R');
+    set('shoots', empty(b.shoots) ? undefined : (b.shoots as 'L' | 'R'));
+  }
+  if (has('positions')) {
+    if (empty(b.positions)) set('positions', undefined);
+    else {
+      if (!Array.isArray(b.positions) || b.positions.some((x) => !(PREFERRED_POSITIONS as readonly unknown[]).includes(x))) {
+        throw new HttpError(400, `positions must be from ${PREFERRED_POSITIONS.join(', ')}`);
+      }
+      set('positions', PREFERRED_POSITIONS.filter((x) => (b.positions as string[]).includes(x)));
+    }
+  }
+  if (has('goalSong')) {
+    const g = b.goalSong as { song?: unknown; artist?: unknown } | null;
+    const song = g && typeof g === 'object' ? clip(g.song, 'song', 80) : undefined;
+    const artist = g && typeof g === 'object' ? clip(g.artist, 'artist', 80) : undefined;
+    set('goalSong', song ? { song, ...(artist ? { artist } : {}) } : undefined);
+  }
+  if (has('skateNights')) {
+    if (empty(b.skateNights)) set('skateNights', undefined);
+    else {
+      if (!Array.isArray(b.skateNights) || b.skateNights.length > 14) throw new HttpError(400, 'skateNights must be a list of at most 14 nights');
+      const nights = (b.skateNights as Array<Record<string, unknown>>).map((n) => {
+        if (!n || !(SKATE_DAYS as readonly unknown[]).includes(n.day)) throw new HttpError(400, `day must be one of ${SKATE_DAYS.join(', ')}`);
+        if (!empty(n.skill) && !(SKILL_LEVELS as readonly unknown[]).includes(n.skill)) throw new HttpError(400, `skill must be one of ${SKILL_LEVELS.join(', ')}`);
+        const location = clip(n.location, 'location');
+        const team = clip(n.team, 'team');
+        return { day: n.day as SkateNight['day'], ...(location ? { location } : {}), ...(team ? { team } : {}), ...(empty(n.skill) ? {} : { skill: n.skill as SkateNight['skill'] }) };
+      });
+      set('skateNights', nights.sort((x, y) => SKATE_DAYS.indexOf(x.day) - SKATE_DAYS.indexOf(y.day)));
+    }
+  }
   const next: Player = { ...(strip(cur) as Player), profile };
   if (!Object.keys(profile).length) delete next.profile;
   await putItem({ ...next, ...keys.playerDirectory(next.id) });

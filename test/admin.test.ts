@@ -106,4 +106,24 @@ describe('player profile', () => {
     expect((await call('PATCH', '/me/profile', 'ann@example.com', { shoots: 'X' })).status).toBe(400);
     expect((await call('PATCH', '/me/profile', 'ann@example.com', { height: 'x'.repeat(41) })).status).toBe(400);
   });
+
+  it('stores preferred positions, goal song and skate nights, and clears them', async () => {
+    const r = await call('PATCH', '/me/profile', 'ann@example.com', {
+      positions: ['RD', 'LW', 'RW'],
+      goalSong: { song: 'Sandstorm', artist: 'Darude' },
+      skateNights: [{ day: 'WED', location: 'Troy', skill: 'Advanced' }, { day: 'MON', team: 'Scouts' }],
+    });
+    expect(r.status).toBe(200);
+    expect(r.body.player.profile.positions).toEqual(['LW', 'RW', 'RD']);
+    expect(r.body.player.profile.goalSong).toEqual({ song: 'Sandstorm', artist: 'Darude' });
+    expect(r.body.player.profile.skateNights.map((n: { day: string }) => n.day)).toEqual(['MON', 'WED']);
+    const cleared = await call('PATCH', '/me/profile', 'ann@example.com', { positions: [], goalSong: null, skateNights: null });
+    expect(cleared.body.player.profile).toBeUndefined();
+  });
+
+  it('rejects bad positions, days and skill levels', async () => {
+    expect((await call('PATCH', '/me/profile', 'ann@example.com', { positions: ['QB'] })).status).toBe(400);
+    expect((await call('PATCH', '/me/profile', 'ann@example.com', { skateNights: [{ day: 'FUNDAY' }] })).status).toBe(400);
+    expect((await call('PATCH', '/me/profile', 'ann@example.com', { skateNights: [{ day: 'MON', skill: 'God' }] })).status).toBe(400);
+  });
 });

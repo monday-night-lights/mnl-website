@@ -91,6 +91,23 @@ export interface PlayerProfile {
   weight?: string;
   shoots?: 'L' | 'R';
   hometown?: string;
+  /** Positions the player likes to play. Display rolls these up (LW+RW = W, LW+C+RW = F, LD+RD = D, all skater spots = Any). */
+  positions?: PreferredPosition[];
+  goalSong?: { song: string; artist?: string };
+  /** Nights of the week the player skates, in the league or elsewhere. */
+  skateNights?: SkateNight[];
+}
+
+export const PREFERRED_POSITIONS = ['LW', 'C', 'RW', 'LD', 'RD', 'G'] as const;
+export type PreferredPosition = (typeof PREFERRED_POSITIONS)[number];
+export const SKATE_DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
+export const SKILL_LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'Elite'] as const;
+
+export interface SkateNight {
+  day: (typeof SKATE_DAYS)[number];
+  location?: string;
+  team?: string;
+  skill?: (typeof SKILL_LEVELS)[number];
 }
 
 export type Position = 'SKATER' | 'GOALIE';

@@ -3,6 +3,7 @@
 import { teamLogo, playerAvatar, seasonOrder } from './teams.js';
 import { currentUser } from './auth.js';
 import { me } from './api-auth.js';
+import { positionLabel, dayName } from './profile.js';
 
 const ZERO = () => ({ gp: 0, goals: 0, assists: 0, points: 0, pim: 0, gs: 0, w: 0, l: 0, ga: 0, so: 0 });
 const add = (a, b) => Object.fromEntries(Object.keys(ZERO()).map((k) => [k, (a[k] || 0) + (b?.[k] || 0)]));
@@ -34,7 +35,8 @@ export async function pagePlayer(ctx, id) {
 
   // ---- header ------------------------------------------------------------
   const pr = p.profile || {};
-  const details = [pr.height && ['Height', pr.height], pr.weight && ['Weight', pr.weight], pr.shoots && ['Shoots', pr.shoots === 'L' ? 'Left' : 'Right'], pr.hometown && ['Hometown', pr.hometown]].filter(Boolean);
+  const pos = positionLabel(pr.positions);
+  const details = [pos && ['Position', pos], pr.height && ['Height', pr.height], pr.weight && ['Weight', pr.weight], pr.shoots && ['Shoots', pr.shoots === 'L' ? 'Left' : 'Right'], pr.hometown && ['Hometown', pr.hometown], pr.goalSong && ['Goal song', pr.goalSong.artist ? `${pr.goalSong.song} · ${pr.goalSong.artist}` : pr.goalSong.song]].filter(Boolean);
   const aka = (p.aliases || []).filter((a) => a !== p.displayName);
   let own = false;
   if (currentUser()) own = await me().then((w) => w.player?.id === id).catch(() => false);
@@ -45,7 +47,7 @@ export async function pagePlayer(ctx, id) {
       <div class="pp-sub">${teamId ? `<a href="#/team/${esc(latest.seasonId)}/${esc(teamId)}">${teamLogo(teamId, 'tl-row', latest.seasonId)}${esc(team(teamId))}</a>` : ''}${stint?.jersey ? `<span>#${esc(stint.jersey)}</span>` : ''}<span>${isGoalie ? 'Goalie' : 'Skater'}</span></div>
       ${details.length ? `<dl class="pp-bio">${details.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
       ${aka.length ? `<p class="muted pp-aka">Also listed as ${esc(aka.join(', '))}</p>` : ''}
-      ${own ? `<p class="pp-edit"><a href="#/signin">${details.length ? 'Edit your details' : 'Add your height, weight, shoots and hometown'}</a></p>` : ''}
+      ${own ? `<p class="pp-edit"><a href="#/signin">${details.length ? 'Edit your details' : 'Add your position, shoots, goal song and more'}</a></p>` : ''}
     </div></header>`;
   if (!data.seasons.length) {
     app.innerHTML = `${header}<p class="muted">No stats recorded yet.</p>`;
@@ -140,7 +142,10 @@ export async function pagePlayer(ctx, id) {
   }
   const logHtml = logSeasons.length ? `<h2>Game log</h2><div class="bar"><select id="pp-log" aria-label="Season">${logSeasons.map((s) => `<option value="${esc(s.seasonId)}">${esc(s.name)}</option>`).join('')}</select></div><div id="pp-logt">${logTable()}</div>` : '';
 
-  app.innerHTML = `${header}${tilesHtml}${lastHtml}${seasonHtml}${logHtml}`;
+  const nights = pr.skateNights || [];
+  const nightsHtml = nights.length ? `<h2>Skate nights</h2><div class="card"><table class="pp-tbl"><thead><tr><th class="l">Night</th><th class="l">Where</th><th class="l">Team</th><th class="l">Skill</th></tr></thead><tbody>${nights.map((n) => `<tr><td class="l">${esc(dayName(n.day))}</td><td class="l">${esc(n.location || '–')}</td><td class="l">${esc(n.team || '–')}</td><td class="l">${esc(n.skill || '–')}</td></tr>`).join('')}</tbody></table></div>` : '';
+
+  app.innerHTML = `${header}${tilesHtml}${lastHtml}${seasonHtml}${logHtml}${nightsHtml}`;
 
   document.getElementById('pp-ctl').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-v]');

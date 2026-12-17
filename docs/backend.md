@@ -7,7 +7,7 @@ deployed by `.github/workflows/deploy.yml` through the GitHub OIDC role.
 | --- | --- | --- |
 | DynamoDB table `mnl-website-league` | The data model in [data-model.md](data-model.md), on-demand billing, point-in-time recovery on | Storage is far under the 25 GB free tier. Requests are pennies: a game night with 30 phones polling every 3 seconds is about 100k reads, roughly $0.03. Point-in-time recovery adds a few cents a month. |
 | Lambda `mnl-website-api` behind a Function URL | The whole API (`src/api`), including the stats engine | Free tier is 1M requests and 400,000 GB-seconds a month, forever. A Function URL itself costs nothing. CloudWatch logs are free under 5 GB. |
-| Cognito user pool (Essentials) with a hosted sign-in page | Sign in with Google or an emailed code. No passwords stored by us. | Free for the first 10,000 monthly active users. The default email sender is free but capped at 50 emails a day. |
+| Cognito user pool (Essentials) with a hosted sign-in page | Sign in with Google or an emailed code. No passwords stored by us. | Free for the first 10,000 monthly active users. Emailed codes go through Amazon SES, about $0.10 per 1,000 emails. |
 | S3 state bucket | OpenTofu state (already exists) | Cents |
 
 Expected total: under $1 a month, normally $0.
@@ -87,16 +87,31 @@ and updates the `SEASON#` copy of the game (status, result, winner).
 
 ## Setup by hand
 
-1. **Google sign-in (optional, recommended).** In Google Cloud Console, create
+1. **Emailed sign-in codes (needed for email sign-in).** Cognito can only send
+   one-time-code emails through Amazon SES. In `bootstrap/` run `tofu apply`: it verifies
+   `mnlhl.com` in SES (DKIM records go into Route 53) and lets the deploy role use it.
+   Then request SES production access (new accounts start in a sandbox that only
+   sends to verified addresses):
+
+   ```bash
+   aws sesv2 put-account-details --region us-east-2 --production-access-enabled \
+     --mail-type TRANSACTIONAL --website-url https://beta.mnlhl.com \
+     --use-case-description "One-time sign-in codes for a recreational hockey league website, a few hundred emails a month to players who requested them."
+   ```
+
+   Finally set repository variable `SES_FROM_EMAIL` to `no-reply@mnlhl.com` and re-run the deploy.
+   While in the sandbox, verify a test address with
+   `aws sesv2 create-email-identity --region us-east-2 --email-identity you@example.com`
+   and click the link AWS emails you.
+2. **Google sign-in (optional, recommended).** In Google Cloud Console, create
    an OAuth client (type Web application). After the first deploy, put the
    `google_redirect_uri` output in its Authorized redirect URIs. Then add
    repository variable `GOOGLE_CLIENT_ID`, repository secret
-   `GOOGLE_CLIENT_SECRET`, and re-run the deploy workflow. Without them, only
-   the emailed code works.
-2. **Repository variable `ADMIN_EMAILS`**: your email, only to bootstrap the first admin.
-3. **Link players to emails** with `PATCH /players/{id}`, or write the email
+   `GOOGLE_CLIENT_SECRET`, and re-run the deploy workflow.
+3. **Repository variable `ADMIN_EMAILS`**: your email, only to bootstrap the first admin.
+4. **Link players to emails** with `PATCH /players/{id}`, or write the email
    on the Player record when importing.
-4. **Callback URLs.** Every address the site is served from (`site_origins`, the
+5. **Callback URLs.** Every address the site is served from (`site_origins`, the
    `SITE_DOMAIN` host and the CloudFront address) automatically gets
    `<address>/auth.html` as a sign-in return URL and `<address>/` as a sign-out
    page. For a new home such as `mnlhl.com`, add its origin to `site_origins`

@@ -49,3 +49,9 @@ variable "site_certificate_arn" {
   type        = string
   default     = ""
 }
+
+variable "ses_from_email" {
+  description = "Address sign-in codes are sent from, e.g. no-reply@mnlhl.com. Its domain must be verified in SES (see bootstrap/). Empty leaves the pool on Cognito's own sender, which cannot send one-time-code emails."
+  type        = string
+  default     = ""
+}

@@ -20,6 +20,12 @@ variable "create_github_oidc_provider" {
   default     = true
 }
 
+variable "mail_domain" {
+  description = "Domain the sign-in emails come from. Its DNS must be in Route 53 in this account. Set to \"\" to skip email setup."
+  type        = string
+  default     = "mnlhl.com"
+}
+
 provider "aws" {
   region = var.region
   default_tags { tags = { Project = "mnl-website" } }
@@ -61,6 +67,30 @@ resource "aws_s3_bucket_public_access_block" "state" {
   block_public_policy     = true
   ignore_public_acls      = true
   restrict_public_buckets = true
+}
+
+# Sign-in code emails. Cognito's emailed one-time codes must be sent through Amazon SES.
+# This verifies the domain (DKIM records go into Route 53 automatically). SES also starts every
+# account in a "sandbox": see the README steps for requesting production access.
+data "aws_route53_zone" "mail" {
+  count        = var.mail_domain == "" ? 0 : 1
+  name         = var.mail_domain
+  private_zone = false
+}
+
+resource "aws_sesv2_email_identity" "mail" {
+  count          = var.mail_domain == "" ? 0 : 1
+  email_identity = var.mail_domain
+  dkim_signing_attributes { next_signing_key_length = "RSA_2048_BIT" }
+}
+
+resource "aws_route53_record" "mail_dkim" {
+  count   = var.mail_domain == "" ? 0 : 3
+  zone_id = data.aws_route53_zone.mail[0].zone_id
+  name    = "${aws_sesv2_email_identity.mail[0].dkim_signing_attributes[0].tokens[count.index]}._domainkey.${var.mail_domain}"
+  type    = "CNAME"
+  ttl     = 600
+  records = ["${aws_sesv2_email_identity.mail[0].dkim_signing_attributes[0].tokens[count.index]}.dkim.amazonses.com"]
 }
 
 # Ceiling for any role the deploy creates (e.g. the Lambda's own role).
@@ -113,6 +143,11 @@ resource "aws_iam_policy" "deploy" {
         Action = ["iam:GetRole", "iam:DeleteRole", "iam:UpdateRole", "iam:UpdateAssumeRolePolicy", "iam:TagRole", "iam:UntagRole",
         "iam:GetRolePolicy", "iam:DeleteRolePolicy", "iam:ListRolePolicies", "iam:ListAttachedRolePolicies", "iam:ListInstanceProfilesForRole"],
       Resource = "arn:aws:iam::${local.acct}:role/mnl-website-*" },
+      # Lets the pool send its emails through the verified SES identity (Cognito makes its own service-linked role).
+      { Sid = "SesReadIdentity", Effect = "Allow", Action = ["ses:GetIdentityVerificationAttributes", "ses:GetEmailIdentity", "ses:ListIdentities"], Resource = "*" },
+      { Sid = "CognitoEmailServiceRole", Effect = "Allow", Action = "iam:CreateServiceLinkedRole",
+        Resource = "arn:aws:iam::${local.acct}:role/aws-service-role/email.cognito-idp.amazonaws.com/AWSServiceRoleForAmazonCognitoIdpEmail",
+      Condition = { StringEquals = { "iam:AWSServiceName" = "email.cognito-idp.amazonaws.com" } } },
       { Sid = "ReadBoundary", Effect = "Allow", Action = ["iam:GetPolicy", "iam:GetPolicyVersion"], Resource = aws_iam_policy.boundary.arn },
       { Sid = "PassOwnRolesToLambdaOnly", Effect = "Allow", Action = "iam:PassRole", Resource = "arn:aws:iam::${local.acct}:role/mnl-website-*",
       Condition = { StringEquals = { "iam:PassedToService" = "lambda.amazonaws.com" } } },

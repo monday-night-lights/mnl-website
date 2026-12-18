@@ -260,3 +260,13 @@ td.strong, th.strong { font-weight: 700; }
 .pf .pf-day { display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--ink); }
 .pf .pf-chip { display: inline-block; }
 .pf-night-f input, .pf-night-f select { font-size: 15px; min-width: 0; }
+
+/* Draft board: one table so player and team icons line up all the way down */
+.draft-t { table-layout: fixed; width: 100%; }
+.draft-t td, .draft-t th { overflow-wrap: anywhere; }
+.draft-t td.pk { white-space: nowrap; }
+.draft-t td.ic .pl-av, .draft-t td.ic .tl-row { vertical-align: middle; margin-right: 8px; }
+.draft-t tr.rd td { background: #eef2f6; padding-top: 8px; padding-bottom: 8px; }
+
+.pp-teams { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 10px; font-size: 14px; }
+.pp-teams a { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; }

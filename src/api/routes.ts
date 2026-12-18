@@ -6,6 +6,7 @@ import type {
   PlayerProfile,
   PlayEvent,
   RosterStint,
+  SeasonEntry,
   SeasonTeam,
   SeasonTotal,
   SkateNight,
@@ -35,6 +36,9 @@ import {
   seasonTotals,
 } from './read.js';
 import { cleanPlay } from './validate.js';
+import { seasonSetupRoutes } from './season-setup.js';
+import { draftRoutes } from './draft.js';
+import { tradeRoutes } from './trades.js';
 
 type Params = Record<string, string>;
 type Handler = (event: HttpEvent, params: Params) => Promise<HttpResult>;
@@ -46,7 +50,8 @@ const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : und
 // Public reads
 // ---------------------------------------------------------------------------
 
-const listSeasonsRoute: Handler = async () => respond(200, { seasons: (await listSeasons()).map(strip) }, 60);
+const listSeasonsRoute: Handler = async () =>
+  respond(200, { seasons: (await listSeasons()).filter((s) => !s.unlisted).map(strip) }, 60);
 
 const standingsRoute: Handler = async (_e, { id }) => {
   const season = await getSeason(id!);
@@ -92,7 +97,12 @@ const seasonGamesRoute: Handler = async (_e, { id }) => {
 const seasonRostersRoute: Handler = async (_e, { id }) => {
   await getSeason(id!);
   const data = await cached(`season:${id}:rosters`, READ_CACHE_SECONDS * 1000, async () => {
-    const [stints, players] = await Promise.all([query<RosterStint>(`SEASON#${id}`, { prefix: prefixes.stints }), loadPlayers()]);
+    const [stints, players, entries] = await Promise.all([
+      query<RosterStint>(`SEASON#${id}`, { prefix: prefixes.stints }),
+      loadPlayers(),
+      query<SeasonEntry>(`SEASON#${id}`, { prefix: prefixes.entries }),
+    ]);
+    const salary = new Map(entries.filter((e) => e.salary !== undefined).map((e) => [e.playerId, e.salary]));
     const names = new Map(players.map((p) => [p.id, p.displayName]));
     return stints.map((s) => ({
       teamId: s.teamId,
@@ -100,6 +110,9 @@ const seasonRostersRoute: Handler = async (_e, { id }) => {
       displayName: names.get(s.playerId) ?? s.playerId,
       position: s.position,
       jersey: s.jersey,
+      ...(salary.has(s.playerId) ? { salary: salary.get(s.playerId) } : {}),
+      draftRound: s.draftRound,
+      draftPick: s.draftPick,
       startDate: s.startDate,
       endDate: s.endDate,
     }));
@@ -511,6 +524,9 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['PATCH', '/me/profile', patchMyProfileRoute],
   ['PATCH', '/players/:id', patchPlayerRoute],
   ['GET', '/admin/players', adminPlayersRoute],
+  ...seasonSetupRoutes,
+  ...draftRoutes,
+  ...tradeRoutes,
 ];
 
 export function match(method: string, path: string): { handler: Handler; params: Params } | 'METHOD' | undefined {

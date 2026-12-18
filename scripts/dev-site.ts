@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { loadAliases } from '../src/import/history/aliases.js';
 import { importHistory } from '../src/import/history/index.js';
-import { historyItems } from '../src/import/history/items.js';
+import { draftTradeItems, historyItems } from '../src/import/history/items.js';
 import { useMemoryTable } from '../src/api/db.js';
 import { handler } from '../src/api/handler.js';
 import { useDevVerifier } from '../src/api/auth.js';
@@ -20,6 +20,7 @@ const port = Number(process.env.PORT ?? 5173);
 const dataDir = resolve('data/history');
 const history = importHistory({ dataDir, aliases: loadAliases(join(dataDir, 'aliases.csv')), currentDir: resolve('test/fixtures/fall-2026') });
 const items = historyItems(history);
+items.push(...draftTradeItems(JSON.parse(readFileSync(join(dataDir, 'draft-trades.json'), 'utf8'))));
 
 // A practice game on the newest season, so the scorekeeper page can be tried without touching real data.
 const newest = (x: (typeof history.seasons)[number]) => x.games.reduce((d, g) => (g.date > d ? g.date : d), '');

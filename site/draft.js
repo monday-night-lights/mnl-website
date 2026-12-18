@@ -24,6 +24,14 @@ export async function pageDraft(ctx, id, tradeId) {
   else draw();
 }
 
+function overallLabel(o) {
+  const { data, ctx } = C;
+  const n = data.order.filter((x) => x.order).length || data.teams.length;
+  const pk = data.picks.find((p) => p.pick === o);
+  const round = Math.floor((o - 1) / n) + 1;
+  return `Round ${round}, pick ${((o - 1) % n) + 1} (#${o})${pk ? ` &mdash; ${ctx.esc(pk.displayName)}` : ''}`;
+}
+
 const teamName = (id) => C.data.teams.find((t) => t.id === id)?.name ?? id;
 const team = (id, link = true) => {
   const inner = `${teamLogo(id, 'tl-row', C.season.id)}${C.ctx.esc(teamName(id))}`;
@@ -70,7 +78,7 @@ function draw() {
       <td class="l ic"><a href="#/team/${esc(season.id)}/${esc(p.teamId)}">${teamLogo(p.teamId, 'tl-row', season.id)}${esc(teamName(p.teamId))}</a></td>
       <td class="l">${admin ? editNotes(p) : notes(p)}</td></tr>`).join('')}`).join('');
   const noteHint = hasPick ? '' : '<p class="muted">Only the round each player was drafted in was kept for this season, not the pick order.</p>';
-  const trades = data.trades.length ? `<p class="muted">${data.trades.length} pick trade${data.trades.length === 1 ? '' : 's'} before the draft: ${data.trades.map((t, i) => `<a href="#/draft/${esc(season.id)}/trade/${esc(t.id)}">${esc(teamName(t.teamIds[0]))} / ${esc(teamName(t.teamIds[1]))}</a>`).join(', ')}.</p>` : '';
+  const trades = data.trades.length ? `<h2>Trades:</h2><ul class="trl">${data.trades.map((t) => `<li><a href="#/draft/${esc(season.id)}/trade/${esc(t.id)}">${esc(teamName(t.teamIds[0]))} / ${esc(teamName(t.teamIds[1]))}</a>${t.note ? `: ${esc(t.note)}` : ''}<ul>${t.picks.map((k) => `<li>${overallLabel(k.overall)}: ${esc(teamName(k.fromTeamId))} &rarr; ${esc(teamName(k.toTeamId))}</li>`).join('')}</ul></li>`).join('')}</ul>` : '';
   ctx.app.innerHTML = `${head}${order.length ? `<h2>Pick order</h2><ol class="po">${order.map((t) => `<li><a href="#/team/${esc(season.id)}/${esc(t)}">${teamLogo(t, 'tl-row', season.id)}${esc(teamName(t))}</a></li>`).join('')}</ol>` : ''}${noteHint}${trades}${tools}
     <div class="card" style="overflow-x:auto"><table class="draft-t" style="min-width:640px"><colgroup><col style="width:92px"><col style="width:28%"><col style="width:26%"><col></colgroup>
       <thead><tr><th>Pick</th><th class="l">Player</th><th class="l">Team</th><th class="l">Notes</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -85,12 +93,7 @@ function drawTrade(tradeId) {
     ctx.app.innerHTML = `${back}<h1>Trade not found</h1>`;
     return;
   }
-  const n = data.order.filter((o) => o.order).length || data.teams.length;
-  const lab = (o) => {
-    const pk = data.picks.find((p) => p.pick === o);
-    const round = Math.floor((o - 1) / n) + 1;
-    return `Round ${round}, pick ${((o - 1) % n) + 1} (#${o})${pk ? ` &mdash; ${esc(pk.displayName)}` : ''}`;
-  };
+  const lab = overallLabel;
   ctx.app.innerHTML = `${back}<h1>Pick trade</h1>
     <h2 style="display:flex;gap:8px;align-items:center">${team(t.teamIds[0])} <span class="muted">&harr;</span> ${team(t.teamIds[1])}</h2>
     ${t.date ? `<p class="muted">${esc(t.date)}</p>` : ''}${t.note ? `<p>${esc(t.note)}</p>` : ''}

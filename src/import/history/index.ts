@@ -512,6 +512,8 @@ export interface HistoryOptions {
   aliases?: AliasMap;
   /** Only these season ids (default: all). */
   only?: string[];
+  /** Apply data/history/names.csv (First Last names). Default true; the names migration turns it off to rebuild the "before" picture. */
+  names?: boolean;
 }
 
 export function importHistory(opts: HistoryOptions): HistoryImport {
@@ -530,7 +532,29 @@ export function importHistory(opts: HistoryOptions): HistoryImport {
   }
   const teams = new Map<string, Team>();
   for (const s of seasons) for (const t of s.teams) teams.set(t.id, t);
-  return { seasons, players: [...players.players.values()], teams: [...teams.values()] };
+  const people = [...players.players.values()];
+  const namesFile = join(opts.dataDir, 'names.csv');
+  if (opts.names !== false && existsSync(namesFile)) applyNames(people, parseCsvObjects(readFileSync(namesFile, 'utf8')));
+  return { seasons, players: people, teams: [...teams.values()] };
+}
+
+/**
+ * data/history/names.csv (id, FullName, Nickname): everyone's First Last name is their primary name.
+ * The old display name stays findable as a nickname or an alias. Players not listed keep their name as is.
+ */
+export function applyNames(players: Player[], rows: Array<Record<string, string>>): void {
+  const byId = new Map(players.map((p) => [p.id, p]));
+  for (const r of rows) {
+    const p = byId.get((r.id ?? '').trim());
+    const full = (r.FullName ?? '').trim();
+    if (!p || !full) continue;
+    const old = p.displayName;
+    p.displayName = full;
+    p.fullName = full;
+    const nick = (r.Nickname ?? '').trim();
+    if (nick) p.nickname = nick;
+    if (old !== full && !p.aliases.includes(old)) p.aliases.push(old);
+  }
 }
 
 export { HISTORY_SEASONS };

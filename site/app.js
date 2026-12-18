@@ -236,7 +236,10 @@ async function pageTeam(seasonId, teamId) {
 }
 
 async function pagePlayers() {
-  const { players } = await api('/players');
+  const { players: all } = await api('/players');
+  // A to Z by last name, then first name
+  const last = (p) => p.displayName.trim().split(/\s+/).slice(-1)[0].toLowerCase();
+  const players = [...all].sort((a, b) => last(a).localeCompare(last(b)) || a.displayName.localeCompare(b.displayName));
   app.innerHTML = `<h1>Players</h1>
     <div class="bar"><input type="search" id="find" placeholder="Find a player" aria-label="Find a player" autocomplete="off"><span class="muted">${players.length} players over the years</span></div>
     <div class="card"><table><tbody id="plist"></tbody></table></div>`;
@@ -245,7 +248,7 @@ async function pagePlayers() {
     const s = q.trim().toLowerCase();
     const hit = players.filter((p) => !s || [p.displayName, p.fullName, ...(p.aliases || [])].filter(Boolean).some((n) => n.toLowerCase().includes(s)));
     body.innerHTML = hit.length
-      ? hit.map((p) => `<tr><td class="l"><a href="#/player/${esc(p.id)}">${esc(p.displayName)}</a></td><td class="l muted">${esc((p.aliases || []).filter((a) => a !== p.displayName).slice(0, 3).join(', '))}</td></tr>`).join('')
+      ? hit.map((p) => `<tr><td class="l"><a href="#/player/${esc(p.id)}">${esc(p.displayName)}</a></td><td class="l muted">${esc([p.nickname, ...(p.aliases || [])].filter((a, i, arr) => a && a !== p.displayName && arr.indexOf(a) === i).slice(0, 3).join(', '))}</td></tr>`).join('')
       : '<tr><td class="l muted">Nobody by that name.</td></tr>';
   };
   draw('');

@@ -54,13 +54,14 @@ export async function pagePlayer(ctx, id) {
     }
   }
   const teamsHtml = stops.length > 1 ? `<div class="pp-teams"><span class="muted">Teams</span>${stops.map((x) => `<a href="#/team/${esc(x.seasonId)}/${esc(x.teamId)}" title="${esc(x.from === x.to ? x.from : `${x.from} to ${x.to}`)}">${teamLogo(x.teamId, 'tl-row', x.seasonId)}${esc(team(x.teamId))} <small class="muted">${esc(x.from === x.to ? x.from : `${x.from} – ${x.to}`)}</small></a>`).join('<span class="muted">&rsaquo;</span>')}</div>` : '';
-  const aka = (p.aliases || []).filter((a) => a !== p.displayName);
+  const aka = (p.aliases || []).filter((a) => a !== p.displayName && a !== p.nickname);
   let own = false;
   if (currentUser()) own = await me().then((w) => w.player?.id === id).catch(() => false);
   const header = `<header class="pp-head">
     ${playerAvatar({ playerId: id, name: p.displayName, jersey: stint?.jersey, teamId, seasonId: latest?.seasonId, size: 'lg' }, esc)}
     <div class="pp-id">
       <h1>${esc(p.displayName)}</h1>
+      ${p.nickname ? `<div class="pp-nick">\u201C${esc(p.nickname)}\u201D</div>` : ''}
       <div class="pp-sub">${teamId ? `<a href="#/team/${esc(latest.seasonId)}/${esc(teamId)}">${teamLogo(teamId, 'tl-row', latest.seasonId)}${esc(team(teamId))}</a>` : ''}${stint?.jersey ? `<span>#${esc(stint.jersey)}</span>` : ''}<span>${isGoalie ? 'Goalie' : 'Skater'}</span></div>
       ${details.length ? `<dl class="pp-bio">${details.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
       ${teamsHtml}

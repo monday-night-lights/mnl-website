@@ -291,3 +291,5 @@ td.strong, th.strong { font-weight: 700; }
 .gm-stars li { padding: 4px 0; }
 .gm-pick { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 .gm-pick select { flex: 1; max-width: 280px; }
+
+.pp-nick { color: var(--muted); font-weight: 600; margin-top: 2px; }

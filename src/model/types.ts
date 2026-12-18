@@ -75,7 +75,9 @@ export interface SeasonTeam {
 
 export interface Player {
   id: string; // stable slug, e.g. "keith-jones"
-  displayName: string; // what shows on the site, e.g. "Pistol"
+  displayName: string; // First Last, what shows on the site, e.g. "Pete Niphoratos"
+  /** The name people call them, e.g. "Pistol". Secondary to displayName; shown only where we choose to. */
+  nickname?: string;
   fullName?: string;
   email?: string; // used to link a login to the player record
   /** Commissioner rights for the login linked by email. Granted and revoked by other admins. */

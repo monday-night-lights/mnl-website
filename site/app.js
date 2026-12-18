@@ -361,7 +361,7 @@ function closeMenu() {
   document.querySelector('.top').classList.remove('open');
   const nb = document.getElementById('navbtn');
   nb.setAttribute('aria-expanded', 'false');
-  nb.textContent = 'Menu';
+  nb.setAttribute('aria-label', 'Open menu');
 }
 
 async function route() {

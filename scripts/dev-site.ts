@@ -22,7 +22,7 @@ const port = Number(process.env.PORT ?? 5173);
 const dataDir = resolve('data/history');
 const history = importHistory({ dataDir, aliases: loadAliases(join(dataDir, 'aliases.csv')), currentDir: resolve('test/fixtures/fall-2026') });
 const items = historyItems(history);
-items.push(...teamStyleSeed());
+items.push(...teamStyleSeed().map((s) => ({ ...s })));
 items.push(...draftTradeItems(JSON.parse(readFileSync(join(dataDir, 'draft-trades.json'), 'utf8'))));
 
 // A practice game on the newest season, so the scorekeeper page can be tried without touching real data.

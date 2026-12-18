@@ -3,7 +3,7 @@
  * same keys the API writes. Pure: nothing here talks to AWS.
  */
 import { keys } from '../../model/keys.js';
-import type { SeasonTeam } from '../../model/types.js';
+import type { DraftPickInfo, DraftTrade, SeasonTeam } from '../../model/types.js';
 import type { HistoryImport } from './index.js';
 
 export interface TableItem {
@@ -48,4 +48,17 @@ export function historyItems(history: HistoryImport): TableItem[] {
   const seen = new Map<string, TableItem>();
   for (const i of out) seen.set(`${i.PK}\u0000${i.SK}`, i);
   return [...seen.values()];
+}
+
+/** Pick trades recorded once from the draft sheets (data/history/draft-trades.json), with the "acquired from" mark on each pick. */
+export function draftTradeItems(trades: DraftTrade[]): TableItem[] {
+  const out: TableItem[] = [];
+  for (const t of trades) {
+    out.push(at(keys.draftTrade(t.seasonId, t.id), t));
+    for (const p of t.picks) {
+      const info: DraftPickInfo = { seasonId: t.seasonId, overall: p.overall, fromTeamId: p.fromTeamId, tradeId: t.id };
+      out.push(at(keys.draftPick(t.seasonId, p.overall), info));
+    }
+  }
+  return out;
 }

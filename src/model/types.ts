@@ -49,6 +49,8 @@ export interface Season {
   /** How many teams make the playoffs (6 of 7 in Fall 2026). */
   playoffTeams: number;
   points: PointsRules;
+  /** Hidden from the public site while the commissioner sets up rosters. Cleared to publish. */
+  unlisted?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -129,6 +131,21 @@ export interface RosterStint {
   position: Position;
   startDate: ISODate;
   endDate: ISODate | null;
+}
+
+/**
+ * A player signed up for a season ("in the pool"), before or after the draft.
+ * The team comes from the player's RosterStint; salary only matters for
+ * auction drafts and is left out when unused.
+ */
+export interface SeasonEntry {
+  seasonId: string;
+  playerId: string;
+  position: Position;
+  /** Auction price or similar. Optional. */
+  salary?: number;
+  note?: string;
+  addedAt: ISOTimestamp;
 }
 
 // ---------------------------------------------------------------------------
@@ -289,4 +306,43 @@ export interface SeasonTotal {
   l: number;
   ga: number;
   so: number;
+}
+
+/**
+ * Commissioner notes on a draft pick, keyed by overall pick number: a keeper
+ * spot, a free-text note, or "acquired from" another team through a pick trade.
+ */
+export interface DraftPickInfo {
+  seasonId: string;
+  overall: number;
+  keeper?: boolean;
+  note?: string;
+  /** Team the pick was acquired from, when it changed hands before the draft. */
+  fromTeamId?: string;
+  tradeId?: string;
+}
+
+/** A trade of draft picks between two teams, made before or during the draft. */
+export interface DraftTrade {
+  id: string;
+  seasonId: string;
+  date?: ISODate;
+  teamIds: [string, string];
+  /** `fromTeamId` gives the pick up and `toTeamId` receives it. */
+  picks: Array<{ overall: number; fromTeamId: string; toTeamId: string }>;
+  note?: string;
+}
+
+/**
+ * An in-season trade of players (never picks). Each move closes the player's open
+ * roster stint the day before `date` and opens a new one on the new team.
+ */
+export interface PlayerTrade {
+  id: string;
+  seasonId: string;
+  date: ISODate;
+  teamIds: string[];
+  moves: Array<{ playerId: string; fromTeamId: string; toTeamId: string; jersey?: string; oldStintStart: ISODate }>;
+  note?: string;
+  createdAt: ISOTimestamp;
 }

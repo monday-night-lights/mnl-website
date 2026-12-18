@@ -6,11 +6,14 @@ import { pageStats } from './stats.js';
 import { pagePlayer } from './player.js';
 import { pageGame } from './game.js';
 import { teamLogo, playerAvatar } from './teams.js';
+import { pageDraft } from './draft.js';
+import { pageTrades } from './trades.js';
 import { currentUser } from './auth.js';
 import { me } from './api-auth.js';
 import { leave, pageScoreGame, pageScoreList } from './score.js';
 import { pageSignIn } from './account.js';
 import { pageAdmin } from './admin.js';
+import { pageSeasons } from './seasons.js';
 
 const API = (window.MNL && window.MNL.apiUrl) || '';
 const app = document.getElementById('app');
@@ -252,10 +255,10 @@ async function pagePlayers() {
 async function pageHistory() {
   const seasons = await seasonsData();
   const list = (type) => seasons.filter((s) => s.type === type)
-    .map((s) => `<tr><td class="l"><b>${esc(s.name)}</b></td><td><a href="#/standings/${esc(s.id)}">Standings</a></td><td><a href="#/stats/${esc(s.id)}">Stats</a></td><td><a href="#/schedule/${esc(s.id)}">Schedule</a></td></tr>`);
+    .map((s) => `<tr><td class="l"><b>${esc(s.name)}</b></td><td><a href="#/standings/${esc(s.id)}">Standings</a></td><td><a href="#/stats/${esc(s.id)}">Stats</a></td><td><a href="#/schedule/${esc(s.id)}">Schedule</a></td><td><a href="#/draft/${esc(s.id)}">Draft</a></td><td><a href="#/trades/${esc(s.id)}">Trades</a></td></tr>`);
   app.innerHTML = `<h1>Seasons</h1>
-    <h2>Fall</h2><p class="muted">The serious season. Fall stats roll into all-time totals.</p>${table([{ t: 'Season', l: true }, '', '', ''], list('FALL'))}
-    <h2>Spring</h2><p class="muted">Tracked on its own and not part of all-time stats.</p>${table([{ t: 'Season', l: true }, '', '', ''], list('SPRING'))}`;
+    <h2>Fall</h2><p class="muted">The serious season. Fall stats roll into all-time totals.</p>${table([{ t: 'Season', l: true }, '', '', '', '', ''], list('FALL'))}
+    <h2>Spring</h2><p class="muted">Tracked on its own and not part of all-time stats.</p>${table([{ t: 'Season', l: true }, '', '', '', '', ''], list('SPRING'))}`;
 }
 
 const empty = () => (app.innerHTML = '<h1>Nothing here yet</h1><p class="muted">No seasons have been loaded.</p>');
@@ -308,7 +311,7 @@ async function drawAccount() {
     p ? `<a href="#/player/${esc(p.id)}">My player page</a>` : '',
     '<a href="#/score">Keep score</a>',
     '<a href="#/account">Account and details</a>',
-    who?.isAdmin ? '<a href="#/admin">Manage people</a>' : '',
+    who?.isAdmin ? '<a href="#/admin/seasons">Manage seasons</a><a href="#/admin">Manage people</a>' : '',
   ].filter(Boolean).join('');
   box.innerHTML = `<button type="button" class="acct-btn" aria-expanded="false" aria-haspopup="true">${avatar}<span class="acct-name">${esc(name)}</span><span class="acct-caret" aria-hidden="true">\u25BE</span></button>
     <div class="acct-menu" hidden><div class="acct-who"><b>${esc(name)}</b><small>${esc(user.email)}</small>${who?.isAdmin ? '<small class="acct-tag">Admin</small>' : ''}</div>${items}<button type="button" class="acct-out" data-act="signout">Sign out</button></div>`;
@@ -346,9 +349,11 @@ async function route() {
     else if (page === 'players') await pagePlayers();
     else if (page === 'player') (a ? await pagePlayer({ app, api, esc, n2, shortDate, seasonsData, teamNames }, a) : notFound());
     else if (page === 'history') await pageHistory();
+    else if (page === 'trades') await pageTrades({ app, api, fresh, esc, longDate, pickSeason, seasonPicker, empty }, a);
+    else if (page === 'draft') await pageDraft({ app, api, fresh, esc, pickSeason, seasonPicker, empty }, a, b === 'trade' ? c : null);
     else if (page === 'signin' || page === 'account') pageSignIn();
     else if (page === 'score') (a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());
-    else if (page === 'admin') await pageAdmin();
+    else if (page === 'admin') (a === 'seasons' ? await pageSeasons(b) : await pageAdmin());
     else notFound();
   } catch (e) {
     app.innerHTML = `<div class="err"><b>Could not load this page.</b><br>${esc(e.message)}<br><a href="">Try again</a></div>`;

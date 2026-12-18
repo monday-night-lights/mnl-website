@@ -19,7 +19,8 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { BatchGetCommand, BatchWriteCommand, DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { loadAliases } from '../src/import/history/aliases.js';
 import { importHistory } from '../src/import/history/index.js';
-import { historyItems, type TableItem } from '../src/import/history/items.js';
+import { draftTradeItems, historyItems, type TableItem } from '../src/import/history/items.js';
+import { readFileSync } from 'node:fs';
 
 const flags = new Set<string>();
 const opts = new Map<string, string>();
@@ -48,6 +49,8 @@ const history = importHistory({
   currentDir,
 });
 const items = historyItems(history);
+const tradesPath = resolve(dataDir, 'draft-trades.json');
+if (existsSync(tradesPath)) items.push(...draftTradeItems(JSON.parse(readFileSync(tradesPath, 'utf8'))));
 
 const kind = (i: TableItem): string => {
   const sk = i.SK.split('#')[0]!;

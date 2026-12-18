@@ -52,12 +52,14 @@ export async function pageStats(ctx, id, mode = {}) {
     return pool.sort((a, b) => d.dir * (a.t[d.key] - b.t[d.key]) || b.t.w - a.t.w || a.name.localeCompare(b.name)).slice(0, 10)
       .map((p) => ({ p, big: d.key === 'gaa' ? n2(p.t.gaa) : p.t[d.key], sub: d.key === 'w' ? `${p.t.w}-${p.t.l}` : `${p.t.gs} GS` }));
   };
+  // "9 GP" / "3 GS" at the end of a leaders line opens the game list, like the table.
+  const subHtml = (r) => esc(r.sub).replace(/(\d+) (GP|GS)$/, (m, n, u) => `<button type="button" class="gp-link" data-gp="${esc(r.p.playerId)}" title="Show the games">${n} ${u}</button>`);
   const drawLeaders = () => {
     const d = leaderDefs.find((x) => x.key === leadKey) || leaderDefs[0];
     const rows = leaderRows(d);
     const title = d.kind === 'skater' && perGame && hasGp ? `${d.title} per game` : d.title;
     document.getElementById('lead').innerHTML = `<div class="sx-chips lead-chips" role="group" aria-label="Choose the stat">${leaderDefs.map((x) => `<button type="button" data-lead="${x.key}" class="${x.key === leadKey ? 'on' : ''}">${esc(x.chip)}</button>`).join('')}</div>
-      <div class="card"><h3>${esc(title)}</h3>${rows.length ? `<table><tbody>${rows.map((r, i) => `<tr><td class="rank">${i + 1}</td><td class="l who"><div class="who-in">${avatar(r.p)}<span class="who-t">${link(r.p)}<small class="muted">${esc(teamOf(r.p))}</small></span></div></td><td><b>${r.big}</b></td><td class="muted">${esc(r.sub)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted pad">Nobody yet.</p>'}</div>`;
+      <div class="card"><h3>${esc(title)}</h3>${rows.length ? `<table><tbody>${rows.map((r, i) => `<tr><td class="rank">${i + 1}</td><td class="l who"><div class="who-in">${avatar(r.p)}<span class="who-t">${link(r.p)}<small class="muted">${esc(teamOf(r.p))}</small></span></div></td><td><b>${r.big}</b></td><td class="muted">${subHtml(r)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted pad">Nobody yet.</p>'}</div>`;
     const seg = document.getElementById('rate-seg');
     if (seg) {
       seg.style.visibility = d.kind === 'skater' ? 'visible' : 'hidden';

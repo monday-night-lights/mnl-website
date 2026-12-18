@@ -379,3 +379,16 @@ td.strong, th.strong { font-weight: 700; }
 .hs-star small { color: var(--muted); font-size: 14px; }
 .hs-star .hs-name { display: contents; }
 @media (max-width: 600px) { .hs-star { justify-content: flex-start; } .hs-star b { flex: 1; } }
+
+/* Scoreboard on a phone: teams side by side, everything centered. */
+@media (max-width: 720px) {
+  .gm-board { text-align: center; padding: 16px 12px; }
+  .gm-meta { justify-content: center; text-align: center; gap: 4px 12px; }
+  .gm-teams { grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 10px; align-items: start; }
+  .gm-team, .gm-team:last-child { text-align: center; }
+  .gm-name, .gm-team:last-child .gm-name { flex-direction: column; justify-content: flex-start; gap: 8px; font-size: clamp(20px, 6vw, 26px); }
+  .gm-team .tl-board, .gm-team:last-child .tl-board { order: 0; margin: 0; width: 64px; height: 64px; }
+  .gm-rec { font-size: 13px; }
+  .gm-score { font-size: clamp(56px, 18vw, 80px); margin-top: 6px; }
+  .gm-when { font-size: 14px; }
+}

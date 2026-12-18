@@ -1,5 +1,5 @@
 /**
- * Three stars of the game, from player votes.
+ * Stars of the week, from player votes.
  *
  * Each voter ranks three different players. First choice is worth 3 points,
  * second 2, third 1. Ties break on the most first-place votes, then the most

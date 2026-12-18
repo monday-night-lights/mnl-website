@@ -1,6 +1,6 @@
 /* Scorekeeper, sign-in and admin screens. Phone first. */
 .sk { max-width: 640px; margin: 0 auto; }
-.btn { font: inherit; font-weight: 700; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 10px; padding: 12px 16px; min-height: 48px; cursor: pointer; }
+.btn { font: inherit; font-weight: 700; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 10px; padding: 12px 16px; min-height: 48px; cursor: pointer; }
 .btn:disabled { opacity: .5; cursor: default; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn.dark { background: var(--head); border-color: var(--head); color: #fff; }
@@ -19,7 +19,7 @@
 .two .btn { min-height: 64px; font-size: 18px; }
 .two .btn.pen { min-height: 48px; font-size: 15px; }
 .plays { list-style: none; margin: 0; padding: 0; }
-.plays li { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.plays li { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
 .plays .who { font-weight: 700; }
 .plays .meta { color: var(--muted); font-size: 14px; }
 .plays .acts { margin-top: 6px; display: flex; gap: 8px; }
@@ -28,15 +28,15 @@
 .pill.dup { background: #fff2cc; color: #8a6100; }
 .lineup-team { margin-bottom: 18px; }
 .lineup-team h3 { margin-top: 0; }
-.prow { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px 6px 12px; margin-bottom: 6px; }
+.prow { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px 6px 12px; margin-bottom: 6px; }
 .prow .nm { flex: 1; font-weight: 600; }
 .prow.off .nm { color: var(--muted); font-weight: 500; }
 .sheet-bg { position: fixed; inset: 0; background: rgba(10,20,30,.55); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
-.sheet { background: #fff; width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 14px 14px 20px; }
+.sheet { background: var(--card); width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 14px 14px 20px; }
 .sheet h2 { margin: 0 0 6px; }
 .sheet label { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 14px 0 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { font: inherit; border: 1px solid var(--line); background: #f7fafc; border-radius: 99px; padding: 10px 14px; min-height: 44px; cursor: pointer; color: var(--ink); }
+.chip { font: inherit; border: 1px solid var(--line); background: var(--field); border-radius: 99px; padding: 10px 14px; min-height: 44px; cursor: pointer; color: var(--ink); }
 .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
 .chip.dim { opacity: .35; }
 .sheet input[type=text], .sheet input[type=search], .field { font: inherit; padding: 11px 12px; border: 1px solid var(--line); border-radius: 8px; width: 100%; }
@@ -49,7 +49,7 @@
 .check li::before { content: "○ "; color: var(--muted); }
 .check li.ok::before { content: "✓ "; color: var(--good); }
 .glist .card { margin-bottom: 10px; padding: 12px 14px; display: block; color: var(--ink); text-decoration: none; }
-.glist a.card:hover { background: #f6faff; text-decoration: none; }
+.glist a.card:hover { background: #e3ebf5; text-decoration: none; }
 .acct { margin-left: auto; display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .acct a, .acct button { color: #cfe0f2; background: none; border: 0; font: inherit; cursor: pointer; padding: 4px 8px; }
 .acct a:hover, .acct button:hover { text-decoration: underline; }

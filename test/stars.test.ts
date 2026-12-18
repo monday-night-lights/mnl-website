@@ -116,3 +116,24 @@ describe('three stars API', () => {
     expect((await call('POST', '/games/g1/vote', 'stranger@example.com', { picks: ['ann', 'bob', 'cat'] })).status).toBe(403);
   });
 });
+
+describe('starCandidates', () => {
+  it('groups by team, in draft order, goalies last, subs after the drafted players', async () => {
+    const { starCandidates } = await import('../site/game.js');
+    const lineups = [
+      { playerId: 'g1', displayName: 'Goalie', teamId: 'a', role: 'GOALIE' },
+      { playerId: 's3', displayName: 'Sub', teamId: 'a', role: 'SKATER' },
+      { playerId: 'p2', displayName: 'Second', teamId: 'a', role: 'SKATER' },
+      { playerId: 'p1', displayName: 'First', teamId: 'a', role: 'SKATER' },
+      { playerId: 'h1', displayName: 'Home', teamId: 'h', role: 'SKATER' },
+    ];
+    const rosters = [
+      { teamId: 'a', playerId: 'p1', draftRound: 1, draftPick: 3 },
+      { teamId: 'a', playerId: 'p2', draftRound: 2, draftPick: 10 },
+      { teamId: 'a', playerId: 'g1', draftRound: 'G', draftPick: 1 },
+    ];
+    const r = starCandidates(lineups, [], rosters, ['a', 'h']);
+    expect(r.map((t) => t.teamId)).toEqual(['a', 'h']);
+    expect(r[0]!.players.map((p: { id: string }) => p.id)).toEqual(['p1', 'p2', 's3', 'g1']);
+  });
+});

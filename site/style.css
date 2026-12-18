@@ -271,7 +271,25 @@ td.strong, th.strong { font-weight: 700; }
 .pp-teams { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 10px; font-size: 14px; }
 .pp-teams a { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; }
 
-.gm-stars { list-style: none; margin: 0 0 8px; padding: 0; }
-.gm-stars li { padding: 4px 0; }
-.gm-pick { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
-.gm-pick select { flex: 1; max-width: 280px; }
+.gm-center { text-align: center; }
+.gm-stars { list-style: none; margin: 0 0 12px; padding: 0; text-align: center; }
+.gm-stars li { padding: 8px 0; }
+.gm-stars-icons { font-size: 22px; line-height: 1.2; }
+.gm-stars-name { font-weight: 700; font-size: 18px; }
+.gm-vote { min-width: 220px; font-size: 16px; padding: 10px 18px; }
+.gm-ballot { max-width: 420px; margin: 8px auto 0; text-align: left; }
+.gm-ballot-h { text-align: center; }
+.gm-pick { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 10px; margin: 8px 0; }
+.gm-pick-l { text-align: center; line-height: 1.1; font-size: 13px; }
+.gm-pick-l small { display: block; color: var(--muted); font-size: 11px; }
+.sp { position: relative; }
+.sp-btn { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; background: #fff; border: 1px solid #c9d3df; border-radius: 8px; font: inherit; text-align: left; cursor: pointer; }
+.sp-caret { color: var(--muted); }
+.sp-menu { display: none; position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); max-height: 320px; overflow-y: auto; background: #fff; border: 1px solid #c9d3df; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.sp.open .sp-menu { display: block; }
+.sp-head { position: sticky; top: 0; display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #eef2f7; font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.sp-head .tl-row { margin: 0; }
+.sp-opt { display: block; width: 100%; padding: 8px 14px 8px 20px; background: none; border: 0; text-align: left; font: inherit; cursor: pointer; }
+.sp-opt:hover:not(:disabled), .sp-opt.on { background: #e6eef8; }
+.sp-opt:disabled { opacity: .4; cursor: default; }
+.gm-ballot > p:last-child { text-align: center; }

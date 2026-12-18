@@ -414,7 +414,7 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
 @media (max-width: 420px) { .bar.one-line { gap: 6px; } .bar.one-line select, .flip { padding: 7px 8px; font-size: 14px; } .flip { gap: 5px; } }
 
 @media (max-width: 640px) {
-  .game { grid-template-columns: 1fr 1fr; gap: 4px 8px; padding: 8px 10px; }
+  .game { grid-template-columns: 1fr 1fr; gap: 6px 8px; padding: 14px 10px 12px; }
   .game .t { flex-direction: column; align-items: center; text-align: center; gap: 2px; font-size: 14px; }
   .game .t a { flex-direction: column; gap: 3px; }
   .game .t > span { font-size: 20px; font-weight: 700; min-height: 0; }

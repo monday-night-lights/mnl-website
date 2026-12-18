@@ -5,3 +5,6 @@ out/
 infra/.terraform/
 infra/tfplan
 *.tfstate*
+
+# Private data (emails). Never commit.
+private/

@@ -47,20 +47,6 @@ export async function pagePlayer(ctx, id) {
   const pr = p.profile || {};
   const pos = positionLabel(pr.positions);
   const details = [pos && ['Position', pos], pr.height && ['Height', pr.height], pr.weight && ['Weight', pr.weight], pr.shoots && ['Shoots', pr.shoots === 'L' ? 'Left' : 'Right'], pr.hometown && ['Hometown', pr.hometown], pr.goalSong && ['Goal song', pr.goalSong.artist ? `${pr.goalSong.song} · ${pr.goalSong.artist}` : pr.goalSong.song]].filter(Boolean);
-  // Team history, oldest first, one stop per season and team.
-  const stops = [];
-  for (const s of [...data.seasons].sort((a, b) => seasonOrder(a.seasonId) - seasonOrder(b.seasonId))) {
-    const rows = s.regular.filter((r) => r.teamId && any(r.rostered)).sort(byFirstGame(s.seasonId));
-    for (const r of rows) {
-      stops.push({ teamId: r.teamId, seasonId: s.seasonId, from: s.name, to: s.name });
-    }
-  }
-  // One row per team (in the order he first played for them), with every season he was there.
-  const byTeam = new Map();
-  for (const x of stops) byTeam.set(x.teamId, [...(byTeam.get(x.teamId) ?? []), x]);
-  const teamsHtml = stops.length > 1
-    ? `<section class="pp-tm"><h2>Teams</h2><div class="card"><table class="pp-tm-t"><tbody>${[...byTeam].map(([tid, list]) => `<tr><td class="pp-tm-team"><a href="#/team/${esc(list.at(-1).seasonId)}/${esc(tid)}"><span class="pp-tm-lg">${teamLogo(tid, 'tl-row', list.at(-1).seasonId)}</span><span>${esc(team(tid))}</span></a></td><td class="pp-tm-seasons">${list.map((x) => `<a class="pp-tm-s" href="#/team/${esc(x.seasonId)}/${esc(tid)}">${esc(x.from)}</a>`).join('')}</td></tr>`).join('')}</tbody></table></div></section>`
-    : '';
   const aka = [];
   let own = false;
   let canPhoto = false;
@@ -191,7 +177,7 @@ export async function pagePlayer(ctx, id) {
   const nights = pr.skateNights || [];
   const nightsHtml = nights.length ? `<h2>Skate nights</h2><div class="card"><table class="pp-tbl"><thead><tr><th class="l">Night</th><th class="l">Where</th><th class="l">Team</th><th class="l">Skill</th></tr></thead><tbody>${nights.map((n) => `<tr><td class="l">${esc(dayName(n.day))}</td><td class="l">${esc(n.location || '–')}</td><td class="l">${esc(n.team || '–')}</td><td class="l">${esc(n.skill || '–')}</td></tr>`).join('')}</tbody></table></div>` : '';
 
-  app.innerHTML = `${header}${teamsHtml}${tilesHtml}${lastHtml}${seasonHtml}${logHtml}${nightsHtml}`;
+  app.innerHTML = `${header}${tilesHtml}${lastHtml}${seasonHtml}${logHtml}${nightsHtml}`;
   wireNicknames(app.querySelector('[data-nick]'), id, p, { canAdd, canManage, isAdmin }, () => {
     forget(`/players/${encodeURIComponent(id)}`);
     forget('/players');

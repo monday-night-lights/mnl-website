@@ -311,22 +311,6 @@ td.strong, th.strong { font-weight: 700; }
 .nick-cancel { font: inherit; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 16px; }
 .nick-list { color: var(--ink); }
 .nick-aka-list { font-size: 13px; }
-
-/* Player page: team history */
-.pp-tm { margin: 14px 0 6px; }
-.pp-tm h2 { margin: 0 0 8px; font-size: 18px; }
-.pp-tm-t { width: 100%; border-collapse: collapse; }
-.pp-tm-t td { padding: 9px 14px; border-top: 1px solid var(--line); vertical-align: top; }
-.pp-tm-t tr:first-child td { border-top: 0; }
-.pp-tm-team { white-space: nowrap; width: 1%; }
-.pp-tm-team a { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
-.pp-tm-seasons { display: flex; flex-wrap: wrap; gap: 6px 8px; }
-.pp-tm-s { font-size: 13px; font-weight: 600; background: #1f2c47; color: var(--ink); border-radius: 999px; padding: 2px 10px; }
-.pp-tm-s:hover { background: #2a3a5c; text-decoration: none; }
-@media (max-width: 720px) { .pp-tm-t td { display: block; width: auto; padding: 8px 14px 0; } .pp-tm-team { padding-bottom: 0 !important; } .pp-tm-seasons { padding-bottom: 10px !important; } .pp-tm-t tr:not(:first-child) td:first-child { border-top: 1px solid var(--line); } .pp-tm-t td:last-child { border-top: 0 !important; } }
-.pp-tm-lg { display: inline-block; width: 30px; flex: none; }
-.pp-tm-lg .tl-row { margin-right: 0; vertical-align: middle; }
-
 /* Stars of the week */
 .st-sub { text-align: center; margin: 4px 0 20px; }
 .st-podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0 0 28px; }

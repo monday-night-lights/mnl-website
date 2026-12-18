@@ -420,3 +420,11 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
 .key { list-style: none; margin: 12px 2px 0; padding: 0; color: var(--muted); font-size: 14px; display: grid; gap: 6px; }
 .key li { padding-left: 12px; border-left: 2px solid var(--line); }
 .key b { color: var(--ink); }
+
+/* Click-to-switch buttons: the label is the current view, one tap flips it. */
+.flip { font: inherit; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.flip i { font-style: normal; color: var(--accent); }
+.flip:hover { border-color: #4a5d82; }
+.bar.one-line { flex-wrap: nowrap; gap: 8px; }
+.bar.one-line select { flex: 0 1 auto; min-width: 0; }
+@media (max-width: 420px) { .bar.one-line { gap: 6px; } .bar.one-line select, .flip { padding: 7px 8px; font-size: 14px; } .flip { gap: 5px; } }

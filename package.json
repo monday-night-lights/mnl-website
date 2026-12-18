@@ -15,10 +15,12 @@
     "import:history": "tsx scripts/import-history.ts",
     "apply:names": "tsx scripts/apply-name-answers.ts",
     "build:lambda": "esbuild src/api/handler.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/lambda/index.mjs --external:@aws-sdk/*",
+    "create:logins": "tsx scripts/create-logins.ts",
     "load:history": "tsx scripts/load-history.ts",
     "dev:site": "tsx scripts/dev-site.ts"
   },
   "devDependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "^3.1192.0",
     "@aws-sdk/client-dynamodb": "^3.1191.0",
     "@aws-sdk/lib-dynamodb": "^3.1191.0",
     "@types/node": "^22.10.0",

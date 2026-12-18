@@ -27,7 +27,7 @@ export function pageSignIn() {
   }
   app.innerHTML = `<div class="sk"><h1>Sign in</h1>
     <p>Sign in so the league knows who you are. We email you a six-digit code; there is no password to remember.</p>
-    <p class="muted">Use the email address the commissioner has on file for you. If you are not sure which one that is, ask.</p>
+    <p class="muted">Use the email address the commissioner has on file for you. There is no sign-up: the commissioner creates every login. If your code never arrives, ask which email is on file.</p>
     <p><button class="btn primary wide" data-act="signin" data-return="#/standings">Sign in with your email</button></p>
     ${authEnabled() ? '' : '<div class="note">Sign-in is not set up on this copy of the site.</div>'}</div>`;
 }
@@ -126,7 +126,7 @@ export async function gate(returnTo, purpose = 'continue') {
   } catch (e) {
     if (e.code === 'NOT_LINKED') {
       app.innerHTML = `<div class="sk"><h1>Almost there</h1><div class="note">${esc(e.message)}</div>
-        <p class="muted">Once the commissioner links your email to your player record this page will open for you.</p>
+        <p class="muted">This login is not attached to a player. Ask the commissioner to check the email they have for you.</p>
         <p><button class="btn" data-act="signout">Sign out</button></p></div>`;
     } else if (e.code === 'SIGN_IN') {
       return gate(returnTo, purpose);

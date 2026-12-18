@@ -125,7 +125,7 @@ async function pageStandings(id) {
   const names = Object.fromEntries(data.teams.map((t) => [t.id, t.name]));
   const rows = data.standings;
   const live = rows.some((r) => r.gamesRemaining > 0);
-  const magic = (r) => (r.playoffStatus === 'Clinched' ? '<span class="muted">x</span>' : r.playoffStatus === 'Eliminated' ? '<span class="muted">–</span>' : r.magicNumber == null ? '<span class="muted" title="Needs help from other results">–</span>' : `<b>${r.magicNumber}</b>`);
+  const magic = (r) => (r.playoffStatus === 'Clinched' ? '<span class="muted">x</span>' : r.playoffStatus === 'Eliminated' ? '<span class="muted">–</span>' : r.magicNumber == null ? '<span class="muted">–</span>' : `<b>${r.magicNumber}</b>`);
   const body = rows.map((r, i) => {
     const cut = i === season.playoffTeams && live ? ' class="cut"' : '';
     const status = r.playoffStatus === 'Clinched' ? 'good' : r.playoffStatus === 'Eliminated' ? 'bad' : '';
@@ -138,7 +138,7 @@ async function pageStandings(id) {
     { t: 'Team', l: true }, { t: 'PTS', strong: true, title: 'Points' }, { t: 'GP', title: 'Games played' }, { t: 'W', title: 'Regulation wins' }, { t: 'L', title: 'Regulation losses' },
     { t: 'OTW', title: 'Overtime and shootout wins' }, { t: 'OTL', title: 'Overtime and shootout losses' },
     { t: 'P%', title: 'Points percentage' }, { t: 'GF' }, { t: 'GA' }, { t: 'GD' }, { t: 'Strk', title: 'Streak' },
-    ...(live ? [{ t: 'Magic #', title: 'Points the team still needs to clinch a playoff spot, if every rival wins out. x means clinched.' }, { t: 'Playoffs' }] : []),
+    ...(live ? [{ t: 'Magic #', title: 'Clinch number: any combination of points this team earns and points its rivals fail to earn that adds up to this number clinches a playoff spot. x means clinched.' }, { t: 'Playoffs' }] : []),
   ];
   app.innerHTML = `<h1>Standings</h1>
     <div class="bar">${seasonPicker(seasons, season, 'standings')}<span class="muted">${esc(season.name)}${live ? ` · top ${season.playoffTeams} make the playoffs` : ''}</span></div>
@@ -149,7 +149,7 @@ async function pageStandings(id) {
       <li><b>2 pts</b> for an overtime or shootout win</li>
       <li><b>1 pt</b> for an overtime or shootout loss</li>
       <li><b>Ties</b> are broken by head to head, points per game, regulation wins, goal differential, fewest penalty minutes, then draft position</li>
-      ${live ? '<li><b>Magic #</b> is how many more points a team needs to clinch a playoff spot (x means clinched), counting those tiebreakers</li>' : ''}
+      ${live ? '<li><b>Magic #</b> is the clinch number, like the MLB magic number: points the team earns plus points its rivals fail to earn that still add up to a playoff spot (x means clinched), counting those tiebreakers</li>' : ''}
     </ul>`;
 }
 
@@ -411,7 +411,7 @@ document.addEventListener('click', (e) => {
   if (nb) {
     const open = document.querySelector('.top').classList.toggle('open');
     nb.setAttribute('aria-expanded', String(open));
-    nb.textContent = open ? 'Close' : 'Menu';
+    nb.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
   } else if (e.target.closest('.acct-btn')) {
     const m = document.querySelector('.acct-menu');
     m.hidden = !m.hidden;

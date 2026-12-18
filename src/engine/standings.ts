@@ -209,7 +209,10 @@ function playoffPicture(ordered: StandingsRow[], finals: Game[], remaining: Game
       r.clinchPoints = r.points;
     } else {
       r.playoffStatus = 'In the Hunt';
-      for (let pts = r.points + 1; pts <= r.maxPoints; pts++) {
+      // Like the MLB magic number, this counts points the team earns plus points
+      // rivals fail to earn, so it can exceed what the team can still win itself.
+      const ceiling = Math.max(...ordered.map((o) => o.maxPoints)) + 1;
+      for (let pts = r.points + 1; pts <= ceiling; pts++) {
         if (couldPass(pts) < spots) {
           r.clinchPoints = pts;
           r.magicNumber = pts - r.points;

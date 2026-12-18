@@ -220,7 +220,7 @@ describe('playoff picture with tiebreakers', () => {
     expect(r('b').playoffStatus).toBe('Eliminated'); // best case ties a on 3 points, but a won head to head
     expect(r('a').playoffStatus).toBe('In the Hunt'); // c can still pass with a 6-point best case
     expect(r('c').playoffStatus).toBe('In the Hunt');
-    // a wins out: 6 points, but c can also reach 6 and a meets c again, so no sure clinch yet
-    expect(r('a').magicNumber).toBeNull();
+    // a has 3 and c can reach 6, with the tie unsettled: a needs 7 points between its own wins and c's losses
+    expect(r('a').magicNumber).toBe(4);
   });
 });

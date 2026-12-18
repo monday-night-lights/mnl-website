@@ -38,6 +38,9 @@ const practice: Game = {
   status: 'LIVE',
 };
 items.push({ ...practice, ...keys.game(practice.id) }, { ...practice, ...keys.seasonGame(practice.seasonId, practice.date, practice.id) });
+// Link the pretend sign-in email to one player, so the three stars ballot can be tried here.
+const devPlayerId = items.find((i) => i.PK === 'LEAGUE' && String(i.SK).startsWith('PLAYER#'))?.SK.slice('PLAYER#'.length);
+for (const i of items) if (devPlayerId && (i.SK === `PLAYER#${devPlayerId}` || (i.PK === `PLAYER#${devPlayerId}` && i.SK === 'META'))) (i as Record<string, unknown>).email = 'dev@example.com';
 useMemoryTable(items);
 
 // Sign-in is pretend here: the page hands out a token with an email, and that email is the commissioner.

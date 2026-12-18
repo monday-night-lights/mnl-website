@@ -98,7 +98,7 @@ async function wireBallot(ctx, g, data, rosters, rerender) {
   let who, mine;
   try {
     who = await me();
-    if (!who.player) return;
+    if (!who.player) { box.innerHTML = '<p class="muted">Your email is not linked to a league player yet, so you can\'t vote. Ask the commissioner to link it.</p>'; return; }
     mine = (await call('GET', `/games/${encodeURIComponent(g.id)}/my-vote`)).picks;
   } catch { return; }
   const teamName = (id) => (ctx.teamName ? ctx.teamName(id) : id);

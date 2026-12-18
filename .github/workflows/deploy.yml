@@ -69,7 +69,7 @@ jobs:
           BUCKET=$(tofu output -raw site_bucket)
           DIST=$(tofu output -raw site_distribution_id)
           # config.js is written by OpenTofu with the API address; leave it alone.
-          aws s3 sync ../site "s3://${BUCKET}" --delete --exclude config.js
+          aws s3 sync ../site "s3://${BUCKET}" --delete --exclude config.js --exclude "players/*"
           aws cloudfront create-invalidation --distribution-id "${DIST}" --paths "/*" > /dev/null
       - name: Show outputs
         working-directory: infra

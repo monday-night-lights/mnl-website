@@ -12,6 +12,7 @@ import { importHistory } from '../src/import/history/index.js';
 import { draftTradeItems, historyItems } from '../src/import/history/items.js';
 import { useMemoryTable } from '../src/api/db.js';
 import { handler } from '../src/api/handler.js';
+import { useMemoryPhotos } from '../src/api/photos.js';
 import { useDevVerifier } from '../src/api/auth.js';
 import { keys } from '../src/model/keys.js';
 import type { Game } from '../src/model/types.js';
@@ -39,6 +40,8 @@ const practice: Game = {
 };
 items.push({ ...practice, ...keys.game(practice.id) }, { ...practice, ...keys.seasonGame(practice.seasonId, practice.date, practice.id) });
 useMemoryTable(items);
+const photos = new Map<string, Buffer>();
+useMemoryPhotos(photos);
 
 // Sign-in is pretend here: the page hands out a token with an email, and that email is the commissioner.
 process.env.ADMIN_EMAILS = 'dev@example.com';
@@ -69,10 +72,17 @@ createServer(async (req, res) => {
       rawPath: url.pathname.slice(4),
       queryStringParameters: Object.fromEntries(url.searchParams),
       headers: { authorization: req.headers.authorization },
-      body: ['POST', 'PATCH'].includes(req.method ?? '') ? await readBody(req) : undefined,
+      body: ['POST', 'PATCH', 'PUT'].includes(req.method ?? '') ? await readBody(req) : undefined,
       requestContext: { http: { method: req.method ?? 'GET' } },
     });
     res.writeHead(r.statusCode, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }).end(r.body);
+    return;
+  }
+  const ph = url.pathname.match(/^\/players\/([^/]+)\.jpg$/);
+  if (ph) {
+    const b = photos.get(decodeURIComponent(ph[1]!));
+    if (b) res.writeHead(200, { 'content-type': 'image/jpeg' }).end(b);
+    else res.writeHead(404).end();
     return;
   }
   const file = join(site, url.pathname === '/' ? 'index.html' : url.pathname);

@@ -4,6 +4,7 @@ import { teamLogo, playerAvatar, seasonOrder } from './teams.js';
 import { currentUser } from './auth.js';
 import { me } from './api-auth.js';
 import { positionLabel, dayName } from './profile.js';
+import { wirePhoto } from './photo.js';
 import { wireNicknames } from './nick.js';
 
 const ZERO = () => ({ gp: 0, goals: 0, assists: 0, points: 0, pim: 0, gs: 0, w: 0, l: 0, ga: 0, so: 0 });
@@ -62,6 +63,7 @@ export async function pagePlayer(ctx, id) {
     : '';
   const aka = [];
   let own = false;
+  let canPhoto = false;
   let canAdd = false;
   let canManage = false;
   let isAdmin = false;
@@ -71,9 +73,11 @@ export async function pagePlayer(ctx, id) {
     canAdd = Boolean(w?.player || w?.isAdmin);
     canManage = own || w?.isAdmin === true;
     isAdmin = w?.isAdmin === true;
+    canPhoto = own || w?.isAdmin === true;
   }
   const header = `<header class="pp-head">
-    ${playerAvatar({ playerId: id, name: p.displayName, jersey: stint?.jersey, teamId, seasonId: latest?.seasonId, size: 'lg' }, esc)}
+    <div class="pp-photo">${playerAvatar({ playerId: id, name: p.displayName, jersey: stint?.jersey, teamId, seasonId: latest?.seasonId, size: 'lg' }, esc)}
+      ${canPhoto ? '<button type="button" class="pp-photo-btn" data-photo-pick>Change photo</button><button type="button" class="pp-photo-btn alt" data-photo-remove>Remove</button><input type="file" accept="image/*" hidden data-photo-file>' : ''}</div>
     <div class="pp-id">
       <h1>${esc(p.displayName)}</h1>
       <div class="pp-nick" data-nick></div>
@@ -84,6 +88,7 @@ export async function pagePlayer(ctx, id) {
     </div></header>`;
   if (!data.seasons.length) {
     app.innerHTML = `${header}<p class="muted">No stats recorded yet.</p>`;
+    wirePhoto(app, id);
     wireNicknames(app.querySelector('[data-nick]'), id, p, { canAdd, canManage, isAdmin }, () => {
       forget(`/players/${encodeURIComponent(id)}`);
       forget('/players');
@@ -191,6 +196,7 @@ export async function pagePlayer(ctx, id) {
     forget(`/players/${encodeURIComponent(id)}`);
     forget('/players');
   });
+  wirePhoto(app, id);
 
   document.getElementById('pp-ctl').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-v]');

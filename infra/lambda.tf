@@ -30,6 +30,12 @@ resource "aws_iam_role_policy" "api" {
         Resource = aws_dynamodb_table.main.arn
       },
       {
+        # Player photos: players/<id>.jpg in the site bucket.
+        Effect   = "Allow"
+        Action   = ["s3:PutObject", "s3:DeleteObject"]
+        Resource = "${aws_s3_bucket.site.arn}/players/*"
+      },
+      {
         # Linking a player's email in People creates their login.
         Effect   = "Allow"
         Action   = ["cognito-idp:AdminCreateUser", "cognito-idp:AdminGetUser"]
@@ -66,6 +72,7 @@ resource "aws_lambda_function" "api" {
       USER_POOL_ID        = aws_cognito_user_pool.main.id
       USER_POOL_CLIENT_ID = aws_cognito_user_pool_client.web.id
       ADMIN_EMAILS        = var.admin_emails
+      SITE_BUCKET         = aws_s3_bucket.site.id
     }
   }
 
@@ -85,7 +92,7 @@ resource "aws_lambda_function_url" "api" {
 
   cors {
     allow_origins = local.site_origins
-    allow_methods = ["GET", "POST", "PATCH", "DELETE"]
+    allow_methods = ["GET", "POST", "PUT", "PATCH", "DELETE"]
     allow_headers = ["authorization", "content-type"]
     max_age       = 86400
   }

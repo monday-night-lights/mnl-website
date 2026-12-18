@@ -25,6 +25,7 @@ import { forgetPlayers, loadPlayers, requireAdmin, requireCaller, type Caller } 
 import { batchWrite, getItem, putItem, query, strip } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
 import { newId, slug } from './ids.js';
+import { decodeJpeg, removePhoto, savePhoto } from './photos.js';
 import { ensureLogin } from './logins.js';
 import {
   cached,
@@ -487,6 +488,16 @@ const nicknamesRoute: Handler = async (event, { id }) => {
   return respond(200, { nickname: next.nickname ?? null, akas: next.akas ?? [] });
 };
 
+/** A player changes their own photo; the commissioner can change anyone's. The page sends a small square JPEG. */
+const photoRoute: Handler = async (event, { id }) => {
+  const caller = await requireCaller(event);
+  if (caller.player?.id !== id) requireAdmin(caller);
+  if (!(await getItem<Player>(keys.player(id!)))) throw new HttpError(404, `No player ${id}`);
+  if (event.requestContext.http.method === 'DELETE') await removePhoto(id!);
+  else await savePhoto(id!, decodeJpeg(parseBody(event).image));
+  return respond(200, { ok: true });
+};
+
 /** A signed-in player edits their own public details. Send only the fields to change; null or empty clears one. */
 const patchMyProfileRoute: Handler = async (event) => {
   const caller = await requireCaller(event);
@@ -637,6 +648,8 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['POST', '/games/:id/reopen', reopenRoute],
   ['POST', '/players', addPlayerRoute],
   ['PATCH', '/me/profile', patchMyProfileRoute],
+  ['PUT', '/players/:id/photo', photoRoute],
+  ['DELETE', '/players/:id/photo', photoRoute],
   ['PATCH', '/players/:id/nicknames', nicknamesRoute],
   ['PATCH', '/players/:id', patchPlayerRoute],
   ['GET', '/admin/players', adminPlayersRoute],

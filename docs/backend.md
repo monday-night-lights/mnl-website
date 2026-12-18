@@ -29,6 +29,8 @@ requests that would take sustained abuse.
 4. The commissioner links an email to a player with
    `PATCH /players/<id>` `{ "email": "..." }` (the People page). That also
    creates the Cognito login, silently; the player just signs in with an emailed code.
+   To link many emails at once from a CSV (`playerId,email`, kept under the git-ignored `private/` folder),
+   run `npm run link:emails -- private/emails.csv` (preview) then add `--apply`; it also creates the logins.
    To create logins for everyone who already has an email, run
    `npm run create:logins` (dry run) then `npm run create:logins -- --apply`
    with your AWS credentials. Both are safe to repeat.

@@ -15,6 +15,7 @@
     "import:history": "tsx scripts/import-history.ts",
     "apply:names": "tsx scripts/apply-name-answers.ts",
     "build:lambda": "esbuild src/api/handler.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/lambda/index.mjs --external:@aws-sdk/*",
+    "link:emails": "tsx scripts/link-emails.ts",
     "create:logins": "tsx scripts/create-logins.ts",
     "load:history": "tsx scripts/load-history.ts",
     "dev:site": "tsx scripts/dev-site.ts"

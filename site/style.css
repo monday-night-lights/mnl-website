@@ -352,3 +352,13 @@ td.strong, th.strong { font-weight: 700; }
 @media (max-width: 720px) { .pp-tm-t td { display: block; width: auto; padding: 8px 14px 0; } .pp-tm-team { padding-bottom: 0 !important; } .pp-tm-seasons { padding-bottom: 10px !important; } .pp-tm-t tr:not(:first-child) td:first-child { border-top: 1px solid #edf1f6; } .pp-tm-t td:last-child { border-top: 0 !important; } }
 .pp-tm-lg { display: inline-block; width: 30px; flex: none; }
 .pp-tm-lg .tl-row { margin-right: 0; vertical-align: middle; }
+
+/* Awards: trophy shelf on player pages */
+.aw-shelf { margin: 6px 0 4px; }
+.aw-list { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 8px 0 4px; }
+.aw-chip { display: flex; align-items: center; gap: 9px; padding: 7px 13px 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.aw-chip .aw-ic { font-size: 22px; line-height: 1; }
+.aw-chip b { display: block; font-size: 14px; }
+.aw-chip b i { font-style: normal; color: var(--muted); font-weight: 600; }
+.aw-chip small { display: block; color: var(--muted); font-size: 12px; max-width: 220px; }
+.aw-chip.champion { background: #fff8e1; border-color: #ecd68a; }

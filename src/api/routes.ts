@@ -42,6 +42,7 @@ import { cleanPlay } from './validate.js';
 import { seasonSetupRoutes } from './season-setup.js';
 import { draftRoutes } from './draft.js';
 import { tradeRoutes } from './trades.js';
+import { awardRoutes } from './awards.js';
 
 type Params = Record<string, string>;
 type Handler = (event: HttpEvent, params: Params) => Promise<HttpResult>;
@@ -134,6 +135,10 @@ const playerRoute: Handler = async (_e, { id }) => {
   const items = await query<Record<string, unknown>>(`PLAYER#${id}`);
   const meta = items.find((i) => i.SK === 'META') as (Player & { SK: string }) | undefined;
   if (!meta) throw new HttpError(404, `No player ${id}`);
+  const awards = items
+    .filter((i) => String(i.SK).startsWith(prefixes.awards))
+    .sort((a, b) => (String(a.SK) < String(b.SK) ? 1 : -1)) // newest year first
+    .map((i) => strip(i));
   const lines = items.filter((i) => String(i.SK).startsWith(prefixes.lines)) as unknown as StatLine[];
   const totals = items.filter((i) => String(i.SK).startsWith(prefixes.totals)) as unknown as SeasonTotal[];
   const seasons = await listSeasons();
@@ -167,6 +172,7 @@ const playerRoute: Handler = async (_e, { id }) => {
       player: publicPlayer(strip(meta) as Player),
       career: { FALL: career('FALL'), SPRING: career('SPRING') },
       seasons: perSeason,
+      awards,
       games: lines.sort((a, b) => (a.date < b.date ? 1 : -1)),
     },
     READ_CACHE_SECONDS,
@@ -656,6 +662,7 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ...seasonSetupRoutes,
   ...draftRoutes,
   ...tradeRoutes,
+  ...awardRoutes,
 ];
 
 export function match(method: string, path: string): { handler: Handler; params: Params } | 'METHOD' | undefined {

@@ -288,10 +288,10 @@ td.strong, th.strong { font-weight: 700; }
 .pp-teams a { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; }
 
 /* GP pop-out on the stats page */
-.gp-link { background: none; border: 0; padding: 0; font: inherit; font-weight: inherit; color: var(--link, #1a73c8); cursor: pointer; text-decoration: underline dotted; }
-.gp-pop { position: absolute; z-index: 40; width: min(390px, 94vw); max-height: 60vh; overflow: auto; background: #fff; border: 1px solid #d6dee8; border-radius: 12px; padding: 10px 12px; box-shadow: 0 8px 28px rgba(15, 30, 50, .18); font-size: 14px; }
+.gp-link { background: none; border: 0; padding: 0; font: inherit; font-weight: inherit; color: var(--accent); cursor: pointer; text-decoration: underline dotted; }
+.gp-pop { position: absolute; z-index: 40; width: min(390px, 94vw); max-height: 60vh; overflow: auto; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, .55); font-size: 14px; }
 .gp-pop-h { display: flex; align-items: baseline; gap: 6px; padding-bottom: 6px; }
-.gp-pop-h .gp-x { margin-left: auto; background: none; border: 0; font-size: 20px; line-height: 1; cursor: pointer; color: #6b7a8a; }
+.gp-pop-h .gp-x { margin-left: auto; background: none; border: 0; font-size: 20px; line-height: 1; cursor: pointer; color: var(--muted); }
 .gp-pop table { width: 100%; }
 .gp-pop td { padding: 4px 6px; white-space: nowrap; }
 /* Player photo controls */

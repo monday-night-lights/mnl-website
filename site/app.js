@@ -15,6 +15,8 @@ import { leave, pageScoreGame, pageScoreList } from './score.js';
 import { pageSignIn } from './account.js';
 import { pageAdmin } from './admin.js';
 import { pageSeasons } from './seasons.js';
+import { pageAwards } from './awards.js';
+import { pageAwardsAdmin } from './awards-admin.js';
 import { pageTeamStyles } from './team-admin.js';
 
 const API = (window.MNL && window.MNL.apiUrl) || '';
@@ -342,7 +344,7 @@ async function drawAccount() {
     p ? `<a href="#/player/${esc(p.id)}">My player page</a>` : '',
     '<a href="#/score">Keep score</a>',
     '<a href="#/account">Account and details</a>',
-    who?.isAdmin ? '<a href="#/admin/seasons">Manage seasons</a><a href="#/admin/teams">Manage team logos</a><a href="#/admin">Manage people</a>' : '',
+    who?.isAdmin ? '<a href="#/admin/seasons">Manage seasons</a><a href="#/admin/awards">Manage awards</a><a href="#/admin/teams">Manage team logos</a><a href="#/admin">Manage people</a>' : '',
   ].filter(Boolean).join('');
   box.innerHTML = `<button type="button" class="acct-btn" aria-expanded="false" aria-haspopup="true">${avatar}<span class="acct-name">${esc(name)}</span><span class="acct-caret" aria-hidden="true">\u25BE</span></button>
     <div class="acct-menu" hidden><div class="acct-who"><b>${esc(name)}</b><small>${esc(user.email)}</small>${who?.isAdmin ? '<small class="acct-tag">Admin</small>' : ''}</div>${items}<button type="button" class="acct-out" data-act="signout">Sign out</button></div>`;
@@ -386,7 +388,8 @@ async function route() {
     else if (page === 'draft') await pageDraft({ app, api, fresh, esc, pickSeason, seasonPicker, empty }, a, b === 'trade' ? c : null);
     else if (page === 'signin' || page === 'account') pageSignIn();
     else if (page === 'score') (a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());
-    else if (page === 'admin') (a === 'seasons' ? await pageSeasons(b) : a === 'teams' ? await pageTeamStyles() : await pageAdmin());
+    else if (page === 'awards') await pageAwards({ app, api, esc, shortDate }, a);
+    else if (page === 'admin') (a === 'seasons' ? await pageSeasons(b) : a === 'awards' ? await pageAwardsAdmin() : a === 'teams' ? await pageTeamStyles() : await pageAdmin());
     else notFound();
   } catch (e) {
     app.innerHTML = `<div class="err"><b>Could not load this page.</b><br>${esc(e.message)}<br><a href="">Try again</a></div>`;

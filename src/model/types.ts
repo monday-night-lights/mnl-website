@@ -370,3 +370,26 @@ export interface PlayerTrade {
   note?: string;
   createdAt: ISOTimestamp;
 }
+
+export type AwardKind = 'WEEKLY' | 'ANNUAL' | 'CHAMPION';
+
+/**
+ * An accolade for one player: a weekly star, an award from the annual ceremony,
+ * or a championship (Stanley Keg for Fall, Mini Keg for Spring; one per player on the winning team).
+ * Stored under the player (their page) and in the league list (the awards page).
+ */
+export interface Award {
+  /** Deterministic from kind, name, year, season, date and player, so saving the same award twice changes nothing. */
+  id: string;
+  kind: AwardKind;
+  /** e.g. "Star of the Week", "MVP", "Stanley Keg". */
+  name: string;
+  year: number;
+  seasonId?: string;
+  /** Weekly stars: the game night (YYYY-MM-DD). */
+  date?: ISODate;
+  playerId: string;
+  teamId?: string;
+  note?: string;
+  createdAt: ISOTimestamp;
+}

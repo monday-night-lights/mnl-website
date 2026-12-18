@@ -439,3 +439,13 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
 /* Leaders list: keep the rank tight against the player so a wide screen doesn't spread the columns apart. */
 .card td.rank { width: 1%; padding-right: 4px; }
 .card td.who { width: 55%; }
+
+/* Awards: trophy shelf on player pages */
+.aw-shelf { margin: 6px 0 4px; }
+.aw-list { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 8px 0 4px; }
+.aw-chip { display: flex; align-items: center; gap: 9px; padding: 7px 13px 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.aw-chip .aw-ic { font-size: 22px; line-height: 1; }
+.aw-chip b { display: block; font-size: 14px; }
+.aw-chip b i { font-style: normal; color: var(--muted); font-weight: 600; }
+.aw-chip small { display: block; color: var(--muted); font-size: 12px; max-width: 220px; }
+.aw-chip.champion { background: #3a3319; border-color: #7a6a2a; }

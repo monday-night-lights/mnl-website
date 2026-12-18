@@ -6,6 +6,7 @@ import { me } from './api-auth.js';
 import { positionLabel, dayName } from './profile.js';
 import { wirePhoto } from './photo.js';
 import { wireNicknames } from './nick.js';
+import { awardsShelf } from './awards.js';
 
 const ZERO = () => ({ gp: 0, goals: 0, assists: 0, points: 0, pim: 0, gs: 0, w: 0, l: 0, ga: 0, so: 0 });
 const add = (a, b) => Object.fromEntries(Object.keys(ZERO()).map((k) => [k, (a[k] || 0) + (b?.[k] || 0)]));
@@ -73,7 +74,7 @@ export async function pagePlayer(ctx, id) {
       ${own ? `<p class="pp-edit"><a href="#/signin">${details.length ? 'Edit your details' : 'Add your position, shoots, goal song and more'}</a></p>` : ''}
     </div></header>`;
   if (!data.seasons.length) {
-    app.innerHTML = `${header}<p class="muted">No stats recorded yet.</p>`;
+    app.innerHTML = `${header}${awardsShelf(data.awards, shortDate)}<p class="muted">No stats recorded yet.</p>`;
     wirePhoto(app, id);
     wireNicknames(app.querySelector('[data-nick]'), id, p, { canAdd, canManage, isAdmin }, () => {
       forget(`/players/${encodeURIComponent(id)}`);
@@ -177,7 +178,7 @@ export async function pagePlayer(ctx, id) {
   const nights = pr.skateNights || [];
   const nightsHtml = nights.length ? `<h2>Skate nights</h2><div class="card"><table class="pp-tbl"><thead><tr><th class="l">Night</th><th class="l">Where</th><th class="l">Team</th><th class="l">Skill</th></tr></thead><tbody>${nights.map((n) => `<tr><td class="l">${esc(dayName(n.day))}</td><td class="l">${esc(n.location || '–')}</td><td class="l">${esc(n.team || '–')}</td><td class="l">${esc(n.skill || '–')}</td></tr>`).join('')}</tbody></table></div>` : '';
 
-  app.innerHTML = `${header}${tilesHtml}${lastHtml}${seasonHtml}${logHtml}${nightsHtml}`;
+  app.innerHTML = `${header}${awardsShelf(data.awards, shortDate)}${tilesHtml}${lastHtml}${seasonHtml}${logHtml}${nightsHtml}`;
   wireNicknames(app.querySelector('[data-nick]'), id, p, { canAdd, canManage, isAdmin }, () => {
     forget(`/players/${encodeURIComponent(id)}`);
     forget('/players');

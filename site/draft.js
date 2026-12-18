@@ -71,7 +71,7 @@ function draw() {
       <td class="l">${admin ? editNotes(p) : notes(p)}</td></tr>`).join('')}`).join('');
   const noteHint = hasPick ? '' : '<p class="muted">Only the round each player was drafted in was kept for this season, not the pick order.</p>';
   const trades = data.trades.length ? `<p class="muted">${data.trades.length} pick trade${data.trades.length === 1 ? '' : 's'} before the draft: ${data.trades.map((t, i) => `<a href="#/draft/${esc(season.id)}/trade/${esc(t.id)}">${esc(teamName(t.teamIds[0]))} / ${esc(teamName(t.teamIds[1]))}</a>`).join(', ')}.</p>` : '';
-  ctx.app.innerHTML = `${head}${order.length ? `<p class="muted">Pick order: ${order.map((t, i) => `${i + 1}. ${esc(teamName(t))}`).join(' &middot; ')}</p>` : ''}${noteHint}${trades}${tools}
+  ctx.app.innerHTML = `${head}${order.length ? `<h2>Pick order</h2><ol class="po">${order.map((t) => `<li><a href="#/team/${esc(season.id)}/${esc(t)}">${teamLogo(t, 'tl-row', season.id)}${esc(teamName(t))}</a></li>`).join('')}</ol>` : ''}${noteHint}${trades}${tools}
     <div class="card" style="overflow-x:auto"><table class="draft-t" style="min-width:640px"><colgroup><col style="width:92px"><col style="width:28%"><col style="width:26%"><col></colgroup>
       <thead><tr><th>Pick</th><th class="l">Player</th><th class="l">Team</th><th class="l">Notes</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }

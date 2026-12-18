@@ -422,3 +422,7 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
 }
 .game .mid .brk { display: block; }
 @media (max-width: 640px) { .game .mid .brk { display: inline; } .game .mid .brk::after { content: "\00a0\00b7\00a0"; }  }
+.po { list-style: none; counter-reset: po; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 12px; }
+.po li { counter-increment: po; display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.po li::before { content: counter(po); font-weight: 700; color: var(--muted); min-width: 1.2em; }
+.po a { display: inline-flex; align-items: center; font-weight: 600; }

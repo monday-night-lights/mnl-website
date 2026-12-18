@@ -52,96 +52,6 @@ export function liveLines(lineups, plays) {
 }
 
 
-/**
- * Players who took part, for the three stars ballot, grouped by team (away, then home).
- * Each team lists skaters in draft order (rostered players first, then subs by name)
- * with the goalies at the bottom.
- */
-export function starCandidates(lineups, lines, rosters = [], teamIds = []) {
-  const seen = new Map();
-  for (const l of [...(lineups || []), ...(lines || []).filter((x) => x.gp)]) if (!seen.has(l.playerId)) seen.set(l.playerId, { id: l.playerId, name: l.displayName, teamId: l.teamId, goalie: l.role === 'GOALIE' });
-  const draft = new Map();
-  for (const r of rosters) {
-    const key = `${r.teamId}|${r.playerId}`;
-    const round = r.draftRound === 'G' ? 99 : Number(r.draftRound) || 0;
-    if (round && !draft.has(key)) draft.set(key, [round, r.draftPick || 0]);
-  }
-  const rank = (c) => draft.get(`${c.teamId}|${c.id}`) || [98, 0];
-  const order = (a, b) => (a.goalie - b.goalie) || (rank(a)[0] - rank(b)[0]) || (rank(a)[1] - rank(b)[1]) || a.name.localeCompare(b.name);
-  const all = [...seen.values()];
-  return teamIds.map((teamId) => ({ teamId, players: all.filter((c) => c.teamId === teamId).sort(order) }));
-}
-
-const STARS = ['\u2B50', '\u2B50\u2B50', '\u2B50\u2B50\u2B50'];
-
-/** Three stars card: the result once enough people voted, plus the Vote button. */
-async function starsSection(ctx, g) {
-  const { esc, fresh } = ctx;
-  let stars;
-  try { stars = await fresh(`/games/${encodeURIComponent(g.id)}/stars`); } catch { return ''; }
-  const result = stars.stars
-    ? `<ol class="gm-stars">${stars.stars.map((s, i) => `<li><div class="gm-stars-icons" aria-label="${3 - i} star${i === 2 ? '' : 's'}">${STARS[2 - i]}</div><a class="gm-stars-name" href="#/player/${esc(s.playerId)}">${esc(s.displayName)}</a><div class="muted">${s.points} pts</div></li>`).join('')}</ol>`
-    : `<p class="muted gm-center">${stars.voteCount} of ${stars.minVotes} votes needed before the stars are shown.</p>`;
-  return `<h2>Three stars</h2><div class="card gm-pad" id="gm-stars">${result}<div id="gm-ballot" class="gm-center"></div></div>`;
-}
-
-async function wireBallot(ctx, g, data, rosters, rerender) {
-  const box = document.getElementById('gm-ballot');
-  if (!box) return;
-  const { esc } = ctx;
-  // Loaded here so the pure helpers above can be imported without a browser (tests).
-  const [{ currentUser }, { call, me }, { toast }, { teamLogo }] = await Promise.all([import('./auth.js'), import('./api-auth.js'), import('./account.js'), import('./teams.js')]);
-  if (!currentUser()) {
-    box.innerHTML = `<button class="btn primary gm-vote" data-act="signin" data-return="#/game/${esc(g.id)}">Sign in to vote</button>`;
-    return;
-  }
-  let who, mine;
-  try {
-    who = await me();
-    if (!who.player) { box.innerHTML = '<p class="muted">Your email is not linked to a league player yet, so you can\'t vote. Ask the commissioner to link it.</p>'; return; }
-    mine = (await call('GET', `/games/${encodeURIComponent(g.id)}/my-vote`)).picks;
-  } catch { return; }
-  const teamName = (id) => (ctx.teamName ? ctx.teamName(id) : id);
-  const groups = starCandidates(data.lineups, data.lines, rosters, [g.awayTeamId, g.homeTeamId])
-    .map((t) => ({ ...t, players: t.players.filter((c) => c.id !== who.player.id) })).filter((t) => t.players.length);
-  const byId = new Map(groups.flatMap((t) => t.players.map((c) => [c.id, c])));
-  const picks = (mine || []).map((id) => (byId.has(id) ? id : ''));
-  while (picks.length < 3) picks.push('');
-  let open = -1;
-
-  const label = (c) => `${esc(c.name)}${c.goalie ? ' <span class="tag">G</span>' : ''}`;
-  const picker = (i) => {
-    const c = byId.get(picks[i]);
-    const menu = groups.map((t) => `<div class="sp-head">${teamLogo(t.teamId, 'tl-row', g.seasonId)}<span>${esc(teamName(t.teamId))}</span></div>${t.players.map((p) => {
-      const taken = picks.includes(p.id) && picks[i] !== p.id;
-      return `<button type="button" class="sp-opt${picks[i] === p.id ? ' on' : ''}" data-id="${esc(p.id)}"${taken ? ' disabled' : ''}>${label(p)}</button>`;
-    }).join('')}`).join('');
-    return `<div class="gm-pick"><span class="gm-pick-l">${STARS[2 - i]}<small>${['1st', '2nd', '3rd'][i]} star</small></span>
-      <div class="sp${open === i ? ' open' : ''}"><button type="button" class="sp-btn" data-i="${i}" aria-expanded="${open === i}">${c ? label(c) : '<span class="muted">Choose a player</span>'}<span class="sp-caret">&#9662;</span></button>
-      <div class="sp-menu" role="listbox">${menu}</div></div></div>`;
-  };
-  const draw = () => {
-    box.innerHTML = `<form class="gm-ballot"><p class="gm-ballot-h"><b>${mine ? 'Change your vote' : 'Pick your three stars'}</b></p>
-      ${[0, 1, 2].map(picker).join('')}
-      <p><button class="btn primary gm-vote" type="submit">${mine ? 'Update vote' : 'Submit vote'}</button></p></form>`;
-    box.querySelectorAll('.sp-btn').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const i = Number(b.dataset.i); open = open === i ? -1 : i; draw(); }));
-    box.querySelectorAll('.sp.open .sp-opt').forEach((o) => o.addEventListener('click', (e) => { e.stopPropagation(); picks[open] = o.dataset.id; open = -1; draw(); }));
-    box.querySelector('form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (picks.some((p) => !p)) return toast('Pick all three stars', true);
-      try {
-        await call('POST', `/games/${encodeURIComponent(g.id)}/vote`, { picks });
-        toast('Vote saved');
-        rerender();
-      } catch (err) { toast(err.message, true); }
-    });
-    box.querySelector('.sp.open .sp-opt.on, .sp.open')?.scrollIntoView?.({ block: 'nearest' });
-  };
-  const show = () => { box.innerHTML = `<button class="btn primary gm-vote" type="button">${mine ? 'Change your vote' : 'Vote for the three stars'}</button>`; box.querySelector('button').addEventListener('click', draw); };
-  document.addEventListener('click', () => { if (open !== -1 && document.body.contains(box)) { open = -1; draw(); } });
-  show();
-}
-
 let liveTimer;
 
 // Phone team switcher: which team's column is showing (kept across live refreshes).
@@ -243,15 +153,12 @@ export async function pageGame(ctx, gameId) {
         ${goalies.length ? `<div class="card"><table><thead><tr><th class="l">Goalie</th><th title="Decision">Dec</th><th title="Goals against">GA</th><th title="Empty-net goals against">ENGA</th><th></th></tr></thead><tbody>${gk}</tbody></table></div>` : ''}</div>`;
     }).join('');
 
-    const starsHtml = final ? await starsSection(ctx, g) : '';
     const note = live ? '<p class="gm-live">Live. This page updates by itself every few seconds.</p>' : g.result === 'SO' ? '<p class="muted">Decided in a shootout. The shootout goal is not counted in the box score.</p>'
       : g.result === 'FORFEIT' ? '<p class="muted">This game was a forfeit.</p>' : '';
     app.innerHTML = `${nav}${scoreboard}${note}
-      ${starsHtml}
       ${summary.length ? `<h2>Scoring</h2><div class="card"><table><thead><tr><th class="l">When</th><th class="l">Team</th><th class="l">Goal</th><th>Score</th></tr></thead><tbody>${summary.join('')}</tbody></table></div>` : ''}
       ${sections ? `<h2>Box score</h2><div class="gm-sw">${tabsHtml(g, tn, esc)}<div class="gm-cols">${sections}</div></div><p class="muted">G goals, A assists (including second assists), PTS points, PIM penalty minutes. Goalie GA excludes empty-net goals.</p>` : (live ? '<p class="muted">Lineups have not been entered yet.</p>' : '<p class="muted pad">A detailed box score was not recorded for this game. The final score is above.</p>')}`;
     wireTabs(app);
-    if (final) wireBallot({ ...ctx, teamName: tn }, g, data, rosterData.rosters || [], () => pageGame(ctx, gameId).catch(() => {}));
     return;
   }
 

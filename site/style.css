@@ -292,28 +292,7 @@ td.strong, th.strong { font-weight: 700; }
 .pp-photo-btn.alt { color: var(--muted); font-weight: 500; }
 .pp-photo-btn:hover { text-decoration: underline; }
 
-.gm-center { text-align: center; }
-.gm-stars { list-style: none; margin: 0 0 12px; padding: 0; text-align: center; }
-.gm-stars li { padding: 8px 0; }
-.gm-stars-icons { font-size: 22px; line-height: 1.2; }
-.gm-stars-name { font-weight: 700; font-size: 18px; }
-.gm-vote { min-width: 220px; font-size: 16px; padding: 10px 18px; }
-.gm-ballot { max-width: 420px; margin: 8px auto 0; text-align: left; }
-.gm-ballot-h { text-align: center; }
-.gm-pick { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 10px; margin: 8px 0; }
-.gm-pick-l { text-align: center; line-height: 1.1; font-size: 13px; }
-.gm-pick-l small { display: block; color: var(--muted); font-size: 11px; }
-.sp { position: relative; }
-.sp-btn { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; background: #fff; border: 1px solid #c9d3df; border-radius: 8px; font: inherit; text-align: left; cursor: pointer; }
-.sp-caret { color: var(--muted); }
-.sp-menu { display: none; position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); max-height: 320px; overflow-y: auto; background: #fff; border: 1px solid #c9d3df; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
-.sp.open .sp-menu { display: block; }
-.sp-head { position: sticky; top: 0; display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #eef2f7; font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
-.sp-head .tl-row { margin: 0; }
-.sp-opt { display: block; width: 100%; padding: 8px 14px 8px 20px; background: none; border: 0; text-align: left; font: inherit; cursor: pointer; }
-.sp-opt:hover:not(:disabled), .sp-opt.on { background: #e6eef8; }
-.sp-opt:disabled { opacity: .4; cursor: default; }
-.gm-ballot > p:last-child { text-align: center; }
+
 .gm-stars { list-style: none; margin: 0 0 8px; padding: 0; }
 .gm-stars li { padding: 4px 0; }
 .gm-pick { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
@@ -352,3 +331,40 @@ td.strong, th.strong { font-weight: 700; }
 @media (max-width: 720px) { .pp-tm-t td { display: block; width: auto; padding: 8px 14px 0; } .pp-tm-team { padding-bottom: 0 !important; } .pp-tm-seasons { padding-bottom: 10px !important; } .pp-tm-t tr:not(:first-child) td:first-child { border-top: 1px solid #edf1f6; } .pp-tm-t td:last-child { border-top: 0 !important; } }
 .pp-tm-lg { display: inline-block; width: 30px; flex: none; }
 .pp-tm-lg .tl-row { margin-right: 0; vertical-align: middle; }
+
+/* Stars of the week */
+.st-sub { text-align: center; margin: 4px 0 20px; }
+.st-podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0 0 28px; }
+.st-star { background: #fff; border: 1px solid #dbe3ec; border-radius: 12px; padding: 18px 12px; text-align: center; }
+.st-icons { font-size: 22px; line-height: 1; letter-spacing: 2px; }
+.st-rank { margin: 4px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.st-star .tl { width: 44px; height: 44px; margin: 0 auto 8px; display: block; }
+.st-name { display: block; font-weight: 700; font-size: 18px; }
+.st-pts { margin-top: 2px; }
+.st-wait { text-align: center; margin: 0 0 28px; padding: 22px 14px; background: #fff; border: 1px dashed #c9d3df; border-radius: 12px; }
+.st-vote { max-width: 460px; margin: 0 auto 32px; text-align: center; }
+.st-vote h2 { margin-bottom: 12px; }
+.st-slots { display: grid; gap: 10px; margin: 0 0 16px; text-align: left; }
+.st-slot { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; }
+.st-slot-l { text-align: center; line-height: 1.2; }
+.st-slot-l span { display: block; font-size: 16px; }
+.st-slot-l small { color: var(--muted); font-size: 12px; }
+.st-pick { width: 100%; box-sizing: border-box; min-height: 46px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; background: #fff; border: 1px solid #c9d3df; border-radius: 10px; font: inherit; text-align: left; cursor: pointer; }
+.st-pick.empty { color: var(--muted); }
+.st-pick .caret { color: var(--muted); }
+.st-vote .btn { min-width: 220px; font-size: 16px; padding: 11px 20px; }
+.st-note { margin-top: 10px; }
+.st-modal { position: fixed; inset: 0; z-index: 100; background: rgba(15,23,42,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.st-panel { background: #fff; border-radius: 14px; width: 100%; max-width: 420px; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+.st-panel-h { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid #e3e9f0; font-weight: 700; }
+.st-panel-h button { background: none; border: 0; font-size: 22px; line-height: 1; cursor: pointer; color: var(--muted); }
+.st-list { overflow-y: auto; }
+.st-head { position: sticky; top: 0; display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: #eef2f7; font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.st-head .tl-row { margin: 0; }
+.st-opt { display: flex; align-items: center; justify-content: space-between; width: 100%; box-sizing: border-box; padding: 12px 20px; background: none; border: 0; border-bottom: 1px solid #f0f3f7; text-align: left; font: inherit; cursor: pointer; }
+.st-opt:hover:not(:disabled), .st-opt.on { background: #e6eef8; }
+.st-opt:disabled { opacity: .4; cursor: default; }
+@media (max-width: 600px) {
+  .st-podium { grid-template-columns: 1fr; gap: 10px; }
+  .st-star { padding: 14px 12px; }
+}

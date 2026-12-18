@@ -572,41 +572,68 @@ const adminPlayersRoute: Handler = async (event) => {
 };
 
 // ---------------------------------------------------------------------------
-// Three stars of the game (any signed-in league player votes)
+// Stars of the week: one ballot per game night (any signed-in league player votes)
 // ---------------------------------------------------------------------------
 
-/** Players who took part in a game: its lineup, or the stat lines of games without one. */
-async function gameParticipants(id: string): Promise<Set<string>> {
-  const [lineups, lines] = await Promise.all([
-    query<Lineup>(`GAME#${id}`, { prefix: prefixes.lineups }),
-    query<StatLine>(`GAME#${id}`, { prefix: prefixes.lines }),
-  ]);
-  return new Set([...lineups.map((l) => l.playerId), ...lines.filter((l) => l.gp).map((l) => l.playerId)]);
+/** The finished games on a game night, and everyone who played in them. */
+async function gameNight(seasonId: string, date: string) {
+  await getSeason(seasonId);
+  const games = (await seasonGames(seasonId)).filter((g) => g.date === date && g.status === 'FINAL');
+  if (!games.length) throw new HttpError(404, `No finished games on ${date}`);
+  const names = new Map((await loadPlayers()).map((p) => [p.id, p.displayName]));
+  const players = new Map<string, { playerId: string; displayName: string; teamId: string; role: string }>();
+  for (const g of games) {
+    const [lineups, lines] = await Promise.all([
+      query<Lineup>(`GAME#${g.id}`, { prefix: prefixes.lineups }),
+      query<StatLine>(`GAME#${g.id}`, { prefix: prefixes.lines }),
+    ]);
+    for (const l of [...lineups, ...lines.filter((x) => x.gp)]) {
+      if (!players.has(l.playerId)) {
+        players.set(l.playerId, { playerId: l.playerId, displayName: names.get(l.playerId) ?? l.playerId, teamId: l.teamId, role: (l as Lineup).role ?? 'SKATER' });
+      }
+    }
+  }
+  return { games, players: [...players.values()] };
 }
 
-const starsRoute: Handler = async (_e, { id }) => {
-  await loadGame(id!);
-  const votes = await query<StarVote>(`GAME#${id}`, { prefix: prefixes.votes });
-  const result = threeStars(votes);
+const withNames = async (stars: ReturnType<typeof threeStars>['stars']) => {
   const names = new Map((await loadPlayers()).map((p) => [p.id, p.displayName]));
+  return stars?.map((s) => ({ ...s, displayName: names.get(s.playerId) ?? s.playerId })) ?? null;
+};
+
+/** Every game night with finished games, newest first, with the stars once enough people have voted. */
+const starNightsRoute: Handler = async (_e, { id }) => {
+  await getSeason(id!);
+  const [games, votes] = await Promise.all([seasonGames(id!), query<StarVote & { date: string }>(`SEASON#${id}`, { prefix: prefixes.votes })]);
+  const dates = [...new Set(games.filter((g) => g.status === 'FINAL').map((g) => g.date))].sort().reverse();
+  const nights = [];
+  for (const date of dates) {
+    const result = threeStars(votes.filter((v) => v.date === date));
+    nights.push({ date, voteCount: result.voteCount, minVotes: result.minVotes, stars: await withNames(result.stars) });
+  }
+  return respond(200, { nights });
+};
+
+/** One night: who can be voted for (grouped by the client into teams). */
+const starNightRoute: Handler = async (_e, { id, date }) => {
+  const night = await gameNight(id!, date!);
   return respond(200, {
-    voteCount: result.voteCount,
-    minVotes: result.minVotes,
-    stars: result.stars?.map((s) => ({ ...s, displayName: names.get(s.playerId) ?? s.playerId })) ?? null,
+    date,
+    teamIds: [...new Set(night.games.flatMap((g) => [g.awayTeamId, g.homeTeamId]))],
+    players: night.players,
   });
 };
 
-const myVoteRoute: Handler = async (event, { id }) => {
+const myStarVoteRoute: Handler = async (event, { id, date }) => {
   const c = await requireCaller(event);
-  const vote = c.player ? await getItem<StarVote>(keys.starVote(id!, c.player.id)) : undefined;
-  return respond(200, { canVote: !!c.player, picks: vote?.picks ?? null });
+  const vote = c.player ? await getItem<StarVote>(keys.starVote(id!, date!, c.player.id)) : undefined;
+  return respond(200, { canVote: !!c.player, playerId: c.player?.id ?? null, picks: vote?.picks ?? null });
 };
 
-const castVoteRoute: Handler = async (event, { id }) => {
+const castStarVoteRoute: Handler = async (event, { id, date }) => {
   const c = await requireCaller(event);
   if (!c.player) throw new HttpError(403, 'Link your email to a league player to vote', 'NOT_LINKED');
-  const game = await loadGame(id!);
-  if (game.status !== 'FINAL') throw new HttpError(409, 'Voting opens when the game is final', 'NOT_FINAL');
+  const night = await gameNight(id!, date!);
   const picks = (parseBody(event).picks as unknown[]) ?? [];
   if (!Array.isArray(picks) || picks.length !== 3 || picks.some((p) => typeof p !== 'string')) {
     throw new HttpError(400, 'Pick three players, first star first');
@@ -614,11 +641,10 @@ const castVoteRoute: Handler = async (event, { id }) => {
   const ids = picks as string[];
   if (new Set(ids).size !== 3) throw new HttpError(400, 'Pick three different players');
   if (ids.includes(c.player.id)) throw new HttpError(400, 'You cannot vote for yourself', 'SELF_VOTE');
-  const playedIn = await gameParticipants(id!);
-  const outsider = ids.find((p) => !playedIn.has(p));
-  if (outsider) throw new HttpError(400, 'You can only pick players who played in this game');
-  const vote: StarVote & { gameId: string } = { gameId: id!, voterId: c.player.id, picks: ids, votedAt: new Date().toISOString() };
-  await putItem({ ...vote, ...keys.starVote(id!, c.player.id) });
+  const played = new Set(night.players.map((p) => p.playerId));
+  if (ids.some((p) => !played.has(p))) throw new HttpError(400, 'You can only pick players who played that night');
+  const vote = { seasonId: id!, date: date!, voterId: c.player.id, picks: ids, votedAt: new Date().toISOString() };
+  await putItem({ ...vote, ...keys.starVote(id!, date!, c.player.id) });
   return respond(200, { picks: ids });
 };
 
@@ -636,9 +662,10 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['GET', '/players/:id', playerRoute],
   ['GET', '/games/:id', gameRoute],
   ['GET', '/games/:id/events', eventsRoute],
-  ['GET', '/games/:id/stars', starsRoute],
-  ['GET', '/games/:id/my-vote', myVoteRoute],
-  ['POST', '/games/:id/vote', castVoteRoute],
+  ['GET', '/seasons/:id/stars', starNightsRoute],
+  ['GET', '/seasons/:id/stars/:date', starNightRoute],
+  ['GET', '/seasons/:id/stars/:date/my-vote', myStarVoteRoute],
+  ['POST', '/seasons/:id/stars/:date/vote', castStarVoteRoute],
   ['GET', '/me', meRoute],
   ['POST', '/games/:id/start', startRoute],
   ['POST', '/games/:id/lineup', setLineupRoute],

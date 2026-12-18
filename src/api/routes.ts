@@ -124,9 +124,21 @@ const seasonRostersRoute: Handler = async (_e, { id }) => {
   return respond(200, { rosters: data }, READ_CACHE_SECONDS);
 };
 
+/** Everyone who has been on a team's roster in any season (that is, drafted). Everyone else is a sub. */
+const rosteredPlayerIds = () =>
+  cached('players:rostered', 60_000, async () => {
+    const seasons = await listSeasons();
+    const all = await Promise.all(seasons.map((s) => query<RosterStint>(`SEASON#${s.id}`, { prefix: prefixes.stints })));
+    return new Set(all.flat().map((st) => st.playerId));
+  });
+
 const listPlayersRoute: Handler = async () => {
-  const players = await loadPlayers();
-  return respond(200, { players: players.filter((p) => !p.hidden).map(publicPlayer).sort((a, b) => a.displayName.localeCompare(b.displayName)) }, 60);
+  const [players, rostered] = await Promise.all([loadPlayers(), rosteredPlayerIds()]);
+  return respond(
+    200,
+    { players: players.filter((p) => !p.hidden).map((p) => ({ ...publicPlayer(p), rostered: rostered.has(p.id) })).sort((a, b) => a.displayName.localeCompare(b.displayName)) },
+    60,
+  );
 };
 
 type SeasonLine = { regular: PlayerStats[]; playoffs: PlayerStats[] };

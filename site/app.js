@@ -241,19 +241,32 @@ async function pagePlayers() {
   const { players: all } = await api('/players');
   // A to Z by last name, then first name
   const last = (p) => p.displayName.trim().split(/\s+/).slice(-1)[0].toLowerCase();
-  const players = [...all].sort((a, b) => last(a).localeCompare(last(b)) || a.displayName.localeCompare(b.displayName));
+  const sorted = [...all].sort((a, b) => last(a).localeCompare(last(b)) || a.displayName.localeCompare(b.displayName));
+  let tab = 'players'; // players = drafted by a team in at least one season; subs = everyone else
+  const count = (t) => sorted.filter((p) => (t === 'players') === Boolean(p.rostered)).length;
   app.innerHTML = `<h1>Players</h1>
-    <div class="bar"><input type="search" id="find" placeholder="Find a player" aria-label="Find a player" autocomplete="off"><span class="muted">${players.length} players over the years</span></div>
+    <div class="bar"><input type="search" id="find" placeholder="Find a player" aria-label="Find a player" autocomplete="off">
+      <span class="seg" id="ptabs"><button data-t="players" class="on">Players (${count('players')})</button><button data-t="subs">Subs (${count('subs')})</button></span></div>
+    <p class="muted" id="pnote"></p>
     <div class="card"><table><tbody id="plist"></tbody></table></div>`;
   const body = document.getElementById('plist');
   const draw = (q) => {
     const s = q.trim().toLowerCase();
+    const players = sorted.filter((p) => (tab === 'players') === Boolean(p.rostered));
+    document.getElementById('pnote').textContent = tab === 'players' ? `${players.length} players drafted by a team over the years` : `${players.length} subs who have filled in but never been drafted`;
     const hit = players.filter((p) => !s || [p.displayName, p.fullName, p.nickname, ...(p.akas || []), ...(p.aliases || [])].filter(Boolean).some((n) => n.toLowerCase().includes(s)));
     body.innerHTML = hit.length
       ? hit.map((p) => `<tr><td class="l"><a href="#/player/${esc(p.id)}">${esc(p.displayName)}</a></td><td class="l muted">${p.nickname ? `<b class="nick-list">\u201C${esc(p.nickname)}\u201D</b>` : ''}${(p.akas || []).length ? ` <span class="nick-aka-list">aka ${esc(p.akas.join(', '))}</span>` : ''}</td></tr>`).join('')
       : '<tr><td class="l muted">Nobody by that name.</td></tr>';
   };
   draw('');
+  document.getElementById('ptabs').addEventListener('click', (e) => {
+    const t = e.target.closest('button')?.dataset.t;
+    if (!t) return;
+    tab = t;
+    document.querySelectorAll('#ptabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+    draw(document.getElementById('find').value);
+  });
   document.getElementById('find').addEventListener('input', (e) => draw(e.target.value));
 }
 

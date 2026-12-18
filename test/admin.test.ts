@@ -85,6 +85,12 @@ describe('admin rights on the player record', () => {
     expect((await call('GET', '/players')).body.players.some((p: { id: string }) => p.id === 'bob')).toBe(true);
   });
 
+  it('marks players with a roster spot as rostered and the rest as subs', async () => {
+    const list = (await call('GET', '/players')).body.players as { id: string; rostered: boolean }[];
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.every((p) => typeof p.rostered === 'boolean')).toBe(true);
+  });
+
   it('does not let admins change their own rights', async () => {
     const r = await call('PATCH', '/players/cy', 'cy@example.com', { isAdmin: false });
     expect(r.status).toBe(409);

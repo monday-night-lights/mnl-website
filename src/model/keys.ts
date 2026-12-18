@@ -21,6 +21,7 @@
  *   GAME#<id>        LINEUP#<teamId>#<playerId>                Lineup
  *   GAME#<id>        EVENT#<eventId>                           PlayEvent
  *   GAME#<id>        LINE#<teamId>#<playerId>                  StatLine
+ *   SEASON#<id>      STARS#<date>#<voterPlayerId>              StarVote (stars of the week ballot)
  *   PLAYER#<id>      META                                      Player
  *   PLAYER#<id>      LINE#<date>#<gameId>#<teamId>             StatLine (copy)
  *   PLAYER#<id>      TOTAL#<seasonId>#<teamId>#<R|S>#<G|P>         SeasonTotal (copy)
@@ -74,6 +75,8 @@ export const keys = {
     SK: `LINE#${teamId}#${playerId}`,
   }),
 
+  starVote: (seasonId: string, date: string, voterId: string) => ({ PK: `SEASON#${seasonId}`, SK: `STARS#${date}#${voterId}` }),
+
   player: (playerId: string) => ({ PK: `PLAYER#${playerId}`, SK: 'META' }),
   playerStatLine: (playerId: string, date: string, gameId: string, teamId: string) => ({
     PK: `PLAYER#${playerId}`,
@@ -100,4 +103,5 @@ export const prefixes = {
   lineups: 'LINEUP#',
   events: 'EVENT#',
   lines: 'LINE#',
+  votes: 'STARS#',
 } as const;

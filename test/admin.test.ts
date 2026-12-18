@@ -72,6 +72,25 @@ describe('admin rights on the player record', () => {
     expect((await call('PATCH', '/players/bob', 'cy@example.com', { email: 'b@example.com' })).status).toBe(403);
   });
 
+  it('hides a player from the public list but keeps them in the admin list, and can unhide', async () => {
+    expect((await call('PATCH', '/players/bob', 'ann@example.com', { hidden: true })).status).toBe(403);
+    expect((await call('PATCH', '/players/bob', 'cy@example.com', { hidden: 'yes' })).status).toBe(400);
+    const r = await call('PATCH', '/players/bob', 'cy@example.com', { hidden: true });
+    expect(r.body.player.hidden).toBe(true);
+    expect((await call('GET', '/players')).body.players.some((p: { id: string }) => p.id === 'bob')).toBe(false);
+    expect((await call('GET', '/players/bob')).status).toBe(200);
+    expect((await call('GET', '/admin/players', 'cy@example.com')).body.players.find((p: { id: string }) => p.id === 'bob').hidden).toBe(true);
+    const back = await call('PATCH', '/players/bob', 'cy@example.com', { hidden: false });
+    expect(back.body.player.hidden).toBe(false);
+    expect((await call('GET', '/players')).body.players.some((p: { id: string }) => p.id === 'bob')).toBe(true);
+  });
+
+  it('marks players with a roster spot as rostered and the rest as subs', async () => {
+    const list = (await call('GET', '/players')).body.players as { id: string; rostered: boolean }[];
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.every((p) => typeof p.rostered === 'boolean')).toBe(true);
+  });
+
   it('does not let admins change their own rights', async () => {
     const r = await call('PATCH', '/players/cy', 'cy@example.com', { isAdmin: false });
     expect(r.status).toBe(409);
@@ -125,5 +144,54 @@ describe('player profile', () => {
     expect((await call('PATCH', '/me/profile', 'ann@example.com', { positions: ['QB'] })).status).toBe(400);
     expect((await call('PATCH', '/me/profile', 'ann@example.com', { skateNights: [{ day: 'FUNDAY' }] })).status).toBe(400);
     expect((await call('PATCH', '/me/profile', 'ann@example.com', { skateNights: [{ day: 'MON', skill: 'God' }] })).status).toBe(400);
+  });
+});
+
+describe('player photos', () => {
+  const jpeg = 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]).toString('base64');
+  const store = new Map<string, Buffer>();
+  beforeEach(async () => {
+    store.clear();
+    (await import('../src/api/photos.js')).useMemoryPhotos(store);
+  });
+
+  it('a player can set and remove their own photo', async () => {
+    expect((await call('PUT', '/players/ann/photo', 'ann@example.com', { image: jpeg })).status).toBe(200);
+    expect(store.has('ann')).toBe(true);
+    expect((await call('DELETE', '/players/ann/photo', 'ann@example.com')).status).toBe(200);
+    expect(store.has('ann')).toBe(false);
+  });
+  it('another player cannot, but an admin can', async () => {
+    expect((await call('PUT', '/players/bob/photo', 'ann@example.com', { image: jpeg })).status).toBe(403);
+    expect((await call('PUT', '/players/bob/photo', 'cy@example.com', { image: jpeg })).status).toBe(200);
+    expect(store.has('bob')).toBe(true);
+  });
+  it('only accepts small JPEGs', async () => {
+    expect((await call('PUT', '/players/ann/photo', 'ann@example.com', { image: Buffer.from('not a jpeg at all'.repeat(20)).toString('base64') })).status).toBe(400);
+    const big = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(500_000)]).toString('base64');
+    expect((await call('PUT', '/players/ann/photo', 'ann@example.com', { image: big })).status).toBe(413);
+  });
+});
+
+describe('nicknames', () => {
+  it('anyone linked can add one to anyone as an AKA; only an admin chooses the main one', async () => {
+    expect((await call('PATCH', '/players/bob/nicknames', 'ann@example.com', { add: 'Bobby Tables' })).body.akas).toEqual(['Bobby Tables']);
+    expect((await call('PATCH', '/players/bob/nicknames', 'ann@example.com', { add: 'Bobby Tables' })).body.akas).toEqual(['Bobby Tables']);
+    expect((await call('PATCH', '/players/bob/nicknames', 'ann@example.com', { primary: 'Bobby Tables' })).status).toBe(403);
+    expect((await call('PATCH', '/players/bob/nicknames', 'ann@example.com', { remove: 'Bobby Tables' })).status).toBe(403);
+    expect((await call('PATCH', '/players/bob/nicknames', 'cy@example.com', { primary: 'Bobby Tables' })).body).toEqual({ nickname: 'Bobby Tables', akas: [] });
+  });
+  it('a player adds their own as an AKA and can remove their own AKAs, but cannot set or remove the main one', async () => {
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { add: 'Annie' })).body).toEqual({ nickname: null, akas: ['Annie'] });
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { primary: 'Annie' })).status).toBe(403);
+    expect((await call('PATCH', '/players/ann/nicknames', 'cy@example.com', { primary: 'Annie' })).body).toEqual({ nickname: 'Annie', akas: [] });
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { add: 'A-Train' })).body).toEqual({ nickname: 'Annie', akas: ['A-Train'] });
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { remove: 'Annie' })).status).toBe(403);
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { remove: 'A-Train' })).body).toEqual({ nickname: 'Annie', akas: [] });
+  });
+  it('refuses empty or long nicknames and needs a sign-in', async () => {
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { add: '  ' })).status).toBe(400);
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { add: 'x'.repeat(31) })).status).toBe(400);
+    expect((await call('PATCH', '/players/ann/nicknames', undefined, { add: 'Annie' })).status).toBe(401);
   });
 });

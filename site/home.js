@@ -185,8 +185,12 @@ export async function pageHome(ctx) {
     const lastTitle = gameWeek ? "Last Week's Scores" : last && daysBetween(last.date, todayIso) <= 7 ? "This Week's Scores" : 'Latest Scores';
     slate.innerHTML = (upcoming ? group(upTitle, upcoming) : '')
       + (last ? group(lastTitle, last) : '')
+      + '<div class="hs" id="home-stars"></div>'
       + (!upcoming && !last ? '<p class="dim">Nothing is on the schedule yet.</p>' : '')
       + `<p class="hg-more"><a class="uline" href="#/schedule/${esc(season.id)}">Full schedule</a></p>`;
+
+    // Stars of the week for the night shown under the latest scores.
+    loadHomeStars(ctx, season.id);
 
     // Live games: pull the running score now and every few seconds while the page is open.
     const liveIds = games.filter((g) => g.status === 'LIVE').map((g) => g.id);
@@ -350,4 +354,28 @@ async function loadNews(esc, shortDate) {
   } catch {
     fallback();
   }
+}
+
+const STAR_ICONS = ['\u2B50', '\u2B50\u2B50', '\u2B50\u2B50\u2B50'];
+
+/** Stars of the week (or a nudge to vote) for the latest night with finished games. */
+async function loadHomeStars(ctx, seasonId) {
+  const { api, esc } = ctx;
+  const box = document.getElementById('home-stars');
+  if (!box) return;
+  try {
+    // The latest game night with finished games.
+    const { nights } = await ctx.fresh(`/seasons/${seasonId}/stars`);
+    const night = nights[0];
+    if (!night) return;
+    const date = night.date;
+    const [detail, standings] = await Promise.all([api(`/seasons/${seasonId}/stars/${date}`), api(`/seasons/${seasonId}/standings`)]);
+    const teamOf = Object.fromEntries(detail.players.map((p) => [p.playerId, p.teamId]));
+    const names = Object.fromEntries(standings.teams.map((t) => [t.id, t.name]));
+    const link = `#/stars/${esc(seasonId)}/${esc(date)}`;
+    box.innerHTML = night.stars
+      ? `<div class="hs-head"><h2>Stars of the week</h2><a class="uline" href="${link}">Vote and past weeks</a></div>
+        <div class="hs-row">${night.stars.map((s, i) => `<a class="hs-star" href="#/player/${esc(s.playerId)}"><span class="hs-icons">${STAR_ICONS[i]}</span>${teamOf[s.playerId] ? teamLogo(teamOf[s.playerId], 'tl-card', seasonId) : ''}<b>${esc(s.displayName)}</b><small>${esc(names[teamOf[s.playerId]] || '')}</small></a>`).join('')}</div>`
+      : `<div class="hs-head"><h2>Stars of the week</h2>${night.open ? `<a class="uline" href="${link}">Vote now</a>` : ''}</div><p class="dim">${night.open ? `${night.voteCount} of ${night.minVotes} votes so far. The three stars show once ${night.minVotes} players have voted.` : 'Not enough votes to name stars for this week.'}</p>`;
+  } catch { /* the stars are a bonus; leave the scores alone */ }
 }

@@ -20,10 +20,13 @@ import { applyEvents, possibleDuplicateGoals, score } from '../engine/plays.js';
 import { isSubFor } from '../engine/roster.js';
 import { computeStandings } from '../engine/standings.js';
 import { finalizeGame } from '../engine/statlines.js';
+import { threeStars, type StarVote } from '../engine/stars.js';
 import { forgetPlayers, loadPlayers, requireAdmin, requireCaller, type Caller } from './auth.js';
 import { batchWrite, getItem, putItem, query, strip } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
 import { newId, slug } from './ids.js';
+import { decodeJpeg, removePhoto, savePhoto } from './photos.js';
+import { ensureLogin } from './logins.js';
 import {
   cached,
   forgetCached,
@@ -81,6 +84,7 @@ const seasonPlayersRoute: Handler = async (event, { id }) => {
     for (const t of totals) if (t.gs > 0) goalies.add(t.playerId);
     const byId = new Map(players.map((p) => [p.id, p]));
     const rows = stats
+      .filter((s) => byId.get(s.playerId)?.hidden !== true)
       .map((s) => ({ ...s, displayName: byId.get(s.playerId)?.displayName ?? s.playerId, isGoalie: goalies.has(s.playerId) }))
       .sort((a, b) => skaterOrder(a.rostered, b.rostered));
     return rows;
@@ -120,9 +124,21 @@ const seasonRostersRoute: Handler = async (_e, { id }) => {
   return respond(200, { rosters: data }, READ_CACHE_SECONDS);
 };
 
+/** Everyone who has been on a team's roster in any season (that is, drafted). Everyone else is a sub. */
+const rosteredPlayerIds = () =>
+  cached('players:rostered', 60_000, async () => {
+    const seasons = await listSeasons();
+    const all = await Promise.all(seasons.map((s) => query<RosterStint>(`SEASON#${s.id}`, { prefix: prefixes.stints })));
+    return new Set(all.flat().map((st) => st.playerId));
+  });
+
 const listPlayersRoute: Handler = async () => {
-  const players = await loadPlayers();
-  return respond(200, { players: players.map(publicPlayer).sort((a, b) => a.displayName.localeCompare(b.displayName)) }, 60);
+  const [players, rostered] = await Promise.all([loadPlayers(), rosteredPlayerIds()]);
+  return respond(
+    200,
+    { players: players.filter((p) => !p.hidden).map((p) => ({ ...publicPlayer(p), rostered: rostered.has(p.id) })).sort((a, b) => a.displayName.localeCompare(b.displayName)) },
+    60,
+  );
 };
 
 type SeasonLine = { regular: PlayerStats[]; playoffs: PlayerStats[] };
@@ -404,6 +420,7 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
   if (typeof b.isAdmin === 'boolean' && b.isAdmin !== (cur.isAdmin === true) && caller.player?.id === id) {
     throw new HttpError(409, 'Ask another admin to change your own admin rights', 'OWN_ADMIN');
   }
+  if ('hidden' in b && typeof b.hidden !== 'boolean') throw new HttpError(400, 'hidden must be true or false');
   const next: Player = {
     ...(strip(cur) as Player),
     displayName: text(b.displayName) ?? cur.displayName,
@@ -413,6 +430,8 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
     isAdmin: typeof b.isAdmin === 'boolean' ? b.isAdmin : cur.isAdmin,
   };
   if (!next.isAdmin) delete next.isAdmin;
+  if (typeof b.hidden === 'boolean') next.hidden = b.hidden;
+  if (!next.hidden) delete next.hidden;
   if (next.isAdmin && !next.email) {
     throw new HttpError(422, 'Link an email to this player first; admin rights belong to the sign-in with that email', 'NEEDS_EMAIL');
   }
@@ -423,7 +442,76 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
   await putItem({ ...next, ...keys.playerDirectory(id!) });
   await putItem({ ...next, ...keys.player(id!) });
   forgetPlayers();
-  return respond(200, { player: { ...publicPlayer(next), hasEmail: Boolean(next.email), isAdmin: next.isAdmin === true } });
+  // Linking an email also creates the login, so there is nothing for the player to set up.
+  const login = next.email && next.email !== cur.email ? await ensureLogin(next.email) : undefined;
+  return respond(200, { login, player: { ...publicPlayer(next), hasEmail: Boolean(next.email), isAdmin: next.isAdmin === true, hidden: next.hidden === true } });
+};
+
+/**
+ * Nicknames. Anyone signed in with a player record can add one to anyone (it goes in as an AKA). The player
+ * themselves, or the commissioner, can remove an AKA. Only the commissioner chooses the primary nickname that shows beside the name.
+ * Body: { add?: "Spicy", remove?: "Spicy", primary?: "Spicy" | null }
+ */
+const nicknamesRoute: Handler = async (event, { id }) => {
+  const caller = await requireCaller(event);
+  if (!caller.player && !caller.isAdmin) throw new HttpError(403, 'Only league players can add nicknames', 'NOT_LINKED');
+  const cur = await getItem<Player>(keys.player(id!));
+  if (!cur) throw new HttpError(404, `No player ${id}`);
+  const b = parseBody(event);
+  const own = caller.player?.id === id || caller.isAdmin;
+  const same = (a: string, c: string) => a.trim().toLowerCase() === c.trim().toLowerCase();
+  const clean = (v: unknown, what: string): string => {
+    if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, `${what} must be some text`);
+    const t = v.trim().replace(/\s+/g, ' ');
+    if (t.length > 30) throw new HttpError(400, `${what} is too long (30 characters at most)`);
+    return t;
+  };
+  let nickname = cur.nickname;
+  let akas = [...(cur.akas ?? [])];
+  if ('add' in b) {
+    const t = clean(b.add, 'The nickname');
+    const known = [cur.displayName, cur.fullName ?? '', nickname ?? '', ...akas];
+    if (!known.some((k) => k && same(k, t))) {
+      if (akas.length >= 8) throw new HttpError(409, 'That player already has plenty of nicknames', 'TOO_MANY');
+      akas.push(t);
+    }
+  }
+  if ('remove' in b) {
+    const t = clean(b.remove, 'The nickname');
+    if (!own || (nickname && same(nickname, t) && !caller.isAdmin)) throw new HttpError(403, 'Only the commissioner can remove the main nickname; a player can remove their own AKAs', 'ADMIN_ONLY');
+    akas = akas.filter((a) => !same(a, t));
+    if (nickname && same(nickname, t)) nickname = undefined;
+  }
+  if ('primary' in b) {
+    if (!caller.isAdmin) throw new HttpError(403, 'Only the commissioner can choose the main nickname', 'ADMIN_ONLY');
+    const old = nickname;
+    if (b.primary === null) nickname = undefined;
+    else {
+      const t = clean(b.primary, 'The nickname');
+      nickname = t;
+      akas = akas.filter((a) => !same(a, t));
+    }
+    if (old && (!nickname || !same(old, nickname)) && !akas.some((a) => same(a, old))) akas.push(old);
+  }
+  const next: Player = { ...(strip(cur) as Player) };
+  if (nickname) next.nickname = nickname;
+  else delete next.nickname;
+  if (akas.length) next.akas = akas;
+  else delete next.akas;
+  await putItem({ ...next, ...keys.playerDirectory(id!) });
+  await putItem({ ...next, ...keys.player(id!) });
+  forgetPlayers();
+  return respond(200, { nickname: next.nickname ?? null, akas: next.akas ?? [] });
+};
+
+/** A player changes their own photo; the commissioner can change anyone's. The page sends a small square JPEG. */
+const photoRoute: Handler = async (event, { id }) => {
+  const caller = await requireCaller(event);
+  if (caller.player?.id !== id) requireAdmin(caller);
+  if (!(await getItem<Player>(keys.player(id!)))) throw new HttpError(404, `No player ${id}`);
+  if (event.requestContext.http.method === 'DELETE') await removePhoto(id!);
+  else await savePhoto(id!, decodeJpeg(parseBody(event).image));
+  return respond(200, { ok: true });
 };
 
 /** A signed-in player edits their own public details. Send only the fields to change; null or empty clears one. */
@@ -494,9 +582,95 @@ const adminPlayersRoute: Handler = async (event) => {
   const players = await loadPlayers(0);
   return respond(200, {
     players: players
-      .map((p) => ({ ...publicPlayer(p), hasEmail: Boolean(p.email), isAdmin: p.isAdmin === true }))
+      .map((p) => ({ ...publicPlayer(p), hasEmail: Boolean(p.email), isAdmin: p.isAdmin === true, hidden: p.hidden === true }))
       .sort((a, b) => a.displayName.localeCompare(b.displayName)),
   });
+};
+
+// ---------------------------------------------------------------------------
+// Stars of the week: one ballot per game night (any signed-in league player votes)
+// ---------------------------------------------------------------------------
+
+/**
+ * Voting for a game night closes for good once any game on a later night has started,
+ * so each week's stars are locked in permanently.
+ */
+const votingOpen = (games: Game[], date: string) => !games.some((g) => g.date > date && g.status !== 'SCHEDULED');
+
+/** The finished games on a game night, and everyone who played in them. */
+async function gameNight(seasonId: string, date: string) {
+  await getSeason(seasonId);
+  const all = await seasonGames(seasonId);
+  const games = all.filter((g) => g.date === date && g.status === 'FINAL');
+  if (!games.length) throw new HttpError(404, `No finished games on ${date}`);
+  const names = new Map((await loadPlayers()).map((p) => [p.id, p.displayName]));
+  const players = new Map<string, { playerId: string; displayName: string; teamId: string; role: string }>();
+  for (const g of games) {
+    const [lineups, lines] = await Promise.all([
+      query<Lineup>(`GAME#${g.id}`, { prefix: prefixes.lineups }),
+      query<StatLine>(`GAME#${g.id}`, { prefix: prefixes.lines }),
+    ]);
+    for (const l of [...lineups, ...lines.filter((x) => x.gp)]) {
+      if (!players.has(l.playerId)) {
+        players.set(l.playerId, { playerId: l.playerId, displayName: names.get(l.playerId) ?? l.playerId, teamId: l.teamId, role: (l as Lineup).role ?? 'SKATER' });
+      }
+    }
+  }
+  return { games, players: [...players.values()], open: votingOpen(all, date) };
+}
+
+const withNames = async (stars: ReturnType<typeof threeStars>['stars']) => {
+  const names = new Map((await loadPlayers()).map((p) => [p.id, p.displayName]));
+  return stars?.map((s) => ({ ...s, displayName: names.get(s.playerId) ?? s.playerId })) ?? null;
+};
+
+/** Every game night with finished games, newest first, with the stars once enough people have voted. */
+const starNightsRoute: Handler = async (_e, { id }) => {
+  await getSeason(id!);
+  const [games, votes] = await Promise.all([seasonGames(id!), query<StarVote & { date: string }>(`SEASON#${id}`, { prefix: prefixes.votes })]);
+  const dates = [...new Set(games.filter((g) => g.status === 'FINAL').map((g) => g.date))].sort().reverse();
+  const nights = [];
+  for (const date of dates) {
+    const result = threeStars(votes.filter((v) => v.date === date));
+    nights.push({ date, open: votingOpen(games, date), voteCount: result.voteCount, minVotes: result.minVotes, stars: await withNames(result.stars) });
+  }
+  return respond(200, { nights });
+};
+
+/** One night: who can be voted for (grouped by the client into teams). */
+const starNightRoute: Handler = async (_e, { id, date }) => {
+  const night = await gameNight(id!, date!);
+  return respond(200, {
+    date,
+    open: night.open,
+    teamIds: [...new Set(night.games.flatMap((g) => [g.awayTeamId, g.homeTeamId]))],
+    players: night.players,
+  });
+};
+
+const myStarVoteRoute: Handler = async (event, { id, date }) => {
+  const c = await requireCaller(event);
+  const vote = c.player ? await getItem<StarVote>(keys.starVote(id!, date!, c.player.id)) : undefined;
+  return respond(200, { canVote: !!c.player, playerId: c.player?.id ?? null, picks: vote?.picks ?? null });
+};
+
+const castStarVoteRoute: Handler = async (event, { id, date }) => {
+  const c = await requireCaller(event);
+  if (!c.player) throw new HttpError(403, 'Link your email to a league player to vote', 'NOT_LINKED');
+  const night = await gameNight(id!, date!);
+  if (!night.open) throw new HttpError(409, 'Voting for that week is closed', 'VOTING_CLOSED');
+  const picks = (parseBody(event).picks as unknown[]) ?? [];
+  if (!Array.isArray(picks) || picks.length !== 3 || picks.some((p) => typeof p !== 'string')) {
+    throw new HttpError(400, 'Pick three players, first star first');
+  }
+  const ids = picks as string[];
+  if (new Set(ids).size !== 3) throw new HttpError(400, 'Pick three different players');
+  if (ids.includes(c.player.id)) throw new HttpError(400, 'You cannot vote for yourself', 'SELF_VOTE');
+  const played = new Set(night.players.map((p) => p.playerId));
+  if (ids.some((p) => !played.has(p))) throw new HttpError(400, 'You can only pick players who played that night');
+  const vote = { seasonId: id!, date: date!, voterId: c.player.id, picks: ids, votedAt: new Date().toISOString() };
+  await putItem({ ...vote, ...keys.starVote(id!, date!, c.player.id) });
+  return respond(200, { picks: ids });
 };
 
 // ---------------------------------------------------------------------------
@@ -513,6 +687,10 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['GET', '/players/:id', playerRoute],
   ['GET', '/games/:id', gameRoute],
   ['GET', '/games/:id/events', eventsRoute],
+  ['GET', '/seasons/:id/stars', starNightsRoute],
+  ['GET', '/seasons/:id/stars/:date', starNightRoute],
+  ['GET', '/seasons/:id/stars/:date/my-vote', myStarVoteRoute],
+  ['POST', '/seasons/:id/stars/:date/vote', castStarVoteRoute],
   ['GET', '/me', meRoute],
   ['POST', '/games/:id/start', startRoute],
   ['POST', '/games/:id/lineup', setLineupRoute],
@@ -522,6 +700,9 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['POST', '/games/:id/reopen', reopenRoute],
   ['POST', '/players', addPlayerRoute],
   ['PATCH', '/me/profile', patchMyProfileRoute],
+  ['PUT', '/players/:id/photo', photoRoute],
+  ['DELETE', '/players/:id/photo', photoRoute],
+  ['PATCH', '/players/:id/nicknames', nicknamesRoute],
   ['PATCH', '/players/:id', patchPlayerRoute],
   ['GET', '/admin/players', adminPlayersRoute],
   ...seasonSetupRoutes,

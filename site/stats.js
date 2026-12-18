@@ -12,7 +12,7 @@ export async function pageStats(ctx, id, mode = {}) {
   const gameType = mode.playoffs ? 'PLAYOFF' : 'REGULAR';
   const which = mode.subs ? 'sub' : 'rostered';
   const [data, names, rosterData] = await Promise.all([api(`/seasons/${season.id}/players?gameType=${gameType}`), teamNames(season.id), api(`/seasons/${season.id}/rosters`).catch(() => ({ rosters: [] }))]);
-  // Jersey numbers for the placeholder avatar. A photo at img/players/<playerId>.jpg replaces it when one exists.
+  // Jersey numbers for the placeholder avatar. A photo at players/<playerId>.jpg replaces it when one exists.
   const jerseyOf = {};
   for (const r of rosterData.rosters || []) if (r.jersey) jerseyOf[r.playerId] = r.jersey;
   // A player's own team this season (latest roster stint), not the teams they subbed for.
@@ -131,9 +131,9 @@ export async function pageStats(ctx, id, mode = {}) {
   const q = (extra) => `#/stats/${esc(season.id)}${extra}`;
   const poPart = mode.playoffs ? '/playoffs' : '';
   app.innerHTML = `<h1>Stats</h1>
-    <div class="bar">${seasonPicker(seasons, season, 'stats')}
-      <span class="seg"><button data-go="${q('')}" class="${!mode.playoffs ? 'on' : ''}">Regular season</button><button data-go="${q('/playoffs')}" class="${mode.playoffs ? 'on' : ''}">Playoffs</button></span>
-      <span class="seg"><button data-go="${q(poPart)}" class="${!mode.subs ? 'on' : ''}">Rostered players</button><button data-go="${q(poPart + '/subs')}" class="${mode.subs ? 'on' : ''}">Subs</button></span></div>
+    <div class="bar one-line">${seasonPicker(seasons, season, 'stats')}
+      <button type="button" class="flip" data-go="${q(`${mode.playoffs ? '' : '/playoffs'}${mode.subs ? '/subs' : ''}`)}" title="Switch to ${mode.playoffs ? 'regular season' : 'playoffs'}">${mode.playoffs ? 'Playoffs' : 'Regular season'}<i aria-hidden="true">&#8646;</i></button>
+      <button type="button" class="flip" data-go="${q(`${poPart}${mode.subs ? '' : '/subs'}`)}" title="Switch to ${mode.subs ? 'rostered players' : 'subs'}">${mode.subs ? 'Subs' : 'Rostered'}<i aria-hidden="true">&#8646;</i></button></div>
     ${seasonNote(season)}
     ${!hasGp && skaters.length ? '<p class="note">This season\'s old sheet did not record games played, so per-game numbers are not available.</p>' : ''}
     ${mode.subs ? '<p class="muted">Stats earned as a sub are kept separate from a player\'s regular stats.</p>' : ''}

@@ -75,11 +75,17 @@ export interface SeasonTeam {
 
 export interface Player {
   id: string; // stable slug, e.g. "keith-jones"
-  displayName: string; // what shows on the site, e.g. "Pistol"
+  displayName: string; // First Last, what shows on the site, e.g. "Pete Niphoratos"
+  /** The nickname people know them by, e.g. "Pistol". Secondary to displayName; this one shows up beside the name. */
+  nickname?: string;
+  /** Other nicknames (vanities). Shown on the players page as "aka", and searchable. */
+  akas?: string[];
   fullName?: string;
   email?: string; // used to link a login to the player record
   /** Commissioner rights for the login linked by email. Granted and revoked by other admins. */
   isAdmin?: boolean;
+  /** Hidden from the players list and season leaders. Stats and box scores keep them. */
+  hidden?: boolean;
   /** Other spellings seen in old sheets, e.g. ["Pistol Pete"]. */
   aliases: string[];
   /** Optional details the player fills in themselves; shown on their public page. */

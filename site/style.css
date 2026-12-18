@@ -413,3 +413,5 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
   .bx-who .pl-av { width: 26px; height: 26px; }
 }
 .jn { white-space: nowrap; }
+.bx-who > span:last-child { white-space: nowrap; }
+@media (max-width: 720px) { .gm-col table.bx td.l, .gm-col table.bx th.l { white-space: nowrap; padding-left: 8px; } .gm-col table.bx td, .gm-col table.bx th { padding-left: 4px; padding-right: 4px; } }

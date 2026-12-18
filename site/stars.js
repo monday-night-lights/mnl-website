@@ -82,7 +82,7 @@ async function wireVote(ctx, season, date, detail, rosters, teamName, rerender) 
   for (const r of rosters) if (r.jersey) jerseyOf[`${r.teamId}|${r.playerId}`] = r.jersey;
   const label = (c) => {
     const jersey = jerseyOf[`${c.teamId}|${c.id}`];
-    return `<span class="st-who">${playerAvatar({ playerId: c.id, name: c.name, jersey, teamId: c.teamId, seasonId: season.id, size: 'sm' }, esc)}<span>${esc(c.name)}${jersey ? ` <span class="jn">- #${esc(jersey)}</span>` : ''}${c.goalie ? ' <span class="tag">G</span>' : ''}</span></span>`;
+    return `<span class="st-who">${playerAvatar({ playerId: c.id, name: c.name, jersey, teamId: c.teamId, seasonId: season.id, size: 'sm' }, esc)}<span>${esc(c.name)}${jersey ? ` <span class="jn">#${esc(jersey)}</span>` : ''}${c.goalie ? ' <span class="tag">G</span>' : ''}</span></span>`;
   };
 
   const draw = () => {

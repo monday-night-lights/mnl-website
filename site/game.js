@@ -160,7 +160,7 @@ export async function pageGame(ctx, gameId) {
     const sub = (l) => (l.isSub ? ' <span class="tag">Sub</span>' : '');
     const who = (id, name) => (id ? `<a href="#/player/${esc(id)}">${esc(name)}</a>` : '');
     // Player badge (or photo) to the left, jersey number muted after the name.
-    const whoRow = (l) => `<span class="bx-who">${badge(l.teamId, l.playerId, l.displayName)}<span>${who(l.playerId, l.displayName)}${jerseyOf[`${l.teamId}|${l.playerId}`] ? ` <span class="jn">- #${esc(jerseyOf[`${l.teamId}|${l.playerId}`])}</span>` : ''}${sub(l)}</span></span>`;
+    const whoRow = (l) => `<span class="bx-who">${badge(l.teamId, l.playerId, l.displayName)}<span>${who(l.playerId, l.displayName)}${jerseyOf[`${l.teamId}|${l.playerId}`] ? ` <span class="jn">#${esc(jerseyOf[`${l.teamId}|${l.playerId}`])}</span>` : ''}${sub(l)}</span></span>`;
     const nameOf = Object.fromEntries([...(data.lineups || []), ...lines].map((l) => [l.playerId, l.displayName]));
 
     // Scoring summary from the play log, when this game has one.

@@ -395,4 +395,6 @@ td.strong, th.strong { font-weight: 700; }
   .gm-rec { font-size: 12px; }
   .gm-score { margin-top: auto; padding-top: 8px; font-size: 56px; }
   .gm-when { text-align: center; font-size: 14px; }
+  .gm-rink { display: block; }
+  .gm-dot { display: none; }
 }

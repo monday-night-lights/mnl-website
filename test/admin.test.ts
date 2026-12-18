@@ -72,6 +72,19 @@ describe('admin rights on the player record', () => {
     expect((await call('PATCH', '/players/bob', 'cy@example.com', { email: 'b@example.com' })).status).toBe(403);
   });
 
+  it('hides a player from the public list but keeps them in the admin list, and can unhide', async () => {
+    expect((await call('PATCH', '/players/bob', 'ann@example.com', { hidden: true })).status).toBe(403);
+    expect((await call('PATCH', '/players/bob', 'cy@example.com', { hidden: 'yes' })).status).toBe(400);
+    const r = await call('PATCH', '/players/bob', 'cy@example.com', { hidden: true });
+    expect(r.body.player.hidden).toBe(true);
+    expect((await call('GET', '/players')).body.players.some((p: { id: string }) => p.id === 'bob')).toBe(false);
+    expect((await call('GET', '/players/bob')).status).toBe(200);
+    expect((await call('GET', '/admin/players', 'cy@example.com')).body.players.find((p: { id: string }) => p.id === 'bob').hidden).toBe(true);
+    const back = await call('PATCH', '/players/bob', 'cy@example.com', { hidden: false });
+    expect(back.body.player.hidden).toBe(false);
+    expect((await call('GET', '/players')).body.players.some((p: { id: string }) => p.id === 'bob')).toBe(true);
+  });
+
   it('does not let admins change their own rights', async () => {
     const r = await call('PATCH', '/players/cy', 'cy@example.com', { isAdmin: false });
     expect(r.status).toBe(409);

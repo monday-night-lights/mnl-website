@@ -84,6 +84,8 @@ export interface Player {
   email?: string; // used to link a login to the player record
   /** Commissioner rights for the login linked by email. Granted and revoked by other admins. */
   isAdmin?: boolean;
+  /** Hidden from the players list and season leaders. Stats and box scores keep them. */
+  hidden?: boolean;
   /** Other spellings seen in old sheets, e.g. ["Pistol Pete"]. */
   aliases: string[];
   /** Optional details the player fills in themselves; shown on their public page. */

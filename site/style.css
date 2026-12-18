@@ -392,3 +392,5 @@ td.strong, th.strong { font-weight: 700; }
   .gm-score { font-size: clamp(56px, 18vw, 80px); margin-top: 6px; }
   .gm-when { font-size: 14px; }
 }
+
+.st-who { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }

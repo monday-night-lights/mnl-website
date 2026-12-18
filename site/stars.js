@@ -1,5 +1,5 @@
 // Stars of the week: one ballot per game night. Plain JavaScript, no build step.
-import { teamLogo } from './teams.js';
+import { teamLogo, playerAvatar } from './teams.js';
 
 const ICONS = ['\u2B50', '\u2B50\u2B50', '\u2B50\u2B50\u2B50'];
 const RANK = ['1st star', '2nd star', '3rd star'];
@@ -77,7 +77,13 @@ async function wireVote(ctx, season, date, detail, rosters, teamName, rerender) 
     .map((t) => ({ ...t, players: t.players.filter((c) => c.id !== who.player.id) })).filter((t) => t.players.length);
   const byId = new Map(groups.flatMap((t) => t.players.map((c) => [c.id, c])));
   const picks = [0, 1, 2].map((i) => (mine && byId.has(mine[i]) ? mine[i] : ''));
-  const label = (c) => `<span>${esc(c.name)}${c.goalie ? ' <span class="tag">G</span>' : ''}</span>`;
+  // Jersey numbers from the roster: "Andy Femminineo - #25", with the player's badge or photo to the left.
+  const jerseyOf = {};
+  for (const r of rosters) if (r.jersey) jerseyOf[`${r.teamId}|${r.playerId}`] = r.jersey;
+  const label = (c) => {
+    const jersey = jerseyOf[`${c.teamId}|${c.id}`];
+    return `<span class="st-who">${playerAvatar({ playerId: c.id, name: c.name, jersey, teamId: c.teamId, seasonId: season.id, size: 'sm' }, esc)}<span>${esc(c.name)}${jersey ? ` - #${esc(jersey)}` : ''}${c.goalie ? ' <span class="tag">G</span>' : ''}</span></span>`;
+  };
 
   const draw = () => {
     box.innerHTML = `<h2>${mine ? 'Change your vote' : 'Cast your vote'}</h2>

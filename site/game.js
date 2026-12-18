@@ -99,7 +99,9 @@ export async function pageGame(ctx, gameId) {
   const sel = `#/schedule/${esc(g.seasonId)}${g.type === 'PLAYOFF' ? '/playoffs' : ''}`;
   const teamLink = (id) => `<a href="#/team/${esc(g.seasonId)}/${esc(id)}">${esc(tn(id))}</a>`;
 
-  const when = [longDate(g.date), g.time ? clock(g.time) : '', g.rink ? `${g.rink} rink` : ''].filter(Boolean).join(' · ');
+  // Date and time on one line, the rink on the next so it never wraps mid-phrase on a phone.
+  const when = [longDate(g.date), g.time ? clock(g.time) : ''].filter(Boolean).join(' · ');
+  const where = g.rink ? `${g.rink} rink` : '';
   const label = `${g.type === 'PLAYOFF' ? 'Playoffs' : 'Regular season'}${g.week ? ` · ${g.week}` : ''}`;
 
   const hs = final ? (g.homeScore ?? data.score.home) : data.score.home;
@@ -115,7 +117,7 @@ export async function pageGame(ctx, gameId) {
   const scoreboard = `<section class="gm-board">
     <div class="gm-meta"><span class="gm-status${live ? ' live' : ''}">${esc(status)}</span><span>${esc(label)}</span></div>
     <div class="gm-teams">${head(g.awayTeamId, as, final && g.winnerTeamId === g.awayTeamId)}<div class="gm-at">${final || live ? '' : 'at'}</div>${head(g.homeTeamId, hs, final && g.winnerTeamId === g.homeTeamId)}</div>
-    <div class="gm-when">${esc(when)}</div></section>`;
+    <div class="gm-when">${esc(when)}${where ? `<div>${esc(where)}</div>` : ''}</div></section>`;
 
   const nav = `<p class="gm-back"><a href="${sel}">&larr; Schedule &amp; results</a></p>`;
 

@@ -368,3 +368,19 @@ td.strong, th.strong { font-weight: 700; }
   .st-podium { grid-template-columns: 1fr; gap: 10px; }
   .st-star { padding: 14px 12px; }
 }
+
+/* Stars of the week on the home page */
+.hs { margin: 20px 0 8px; }
+.hs-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+.hs-head h2 { margin: 0; }
+.hs-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.hs-star { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px; background: #fff; border: 1px solid #dbe3ec; border-radius: 12px; text-align: center; color: inherit; text-decoration: none; }
+.hs-star:hover { border-color: #9fb3c8; }
+.hs-icons { font-size: 18px; line-height: 1; }
+.hs-star .tl { margin: 4px 0 0; }
+.hs-star small { color: var(--muted); }
+@media (max-width: 600px) { .hs-row { grid-template-columns: 1fr; } .hs-star { flex-direction: row; justify-content: flex-start; gap: 12px; text-align: left; } .hs-icons { min-width: 64px; } }
+.hs-star b { color: #131d32; font-size: 17px; }
+.hs-star small { color: #5b6b80; font-size: 14px; }
+.hs-star .hs-name { display: contents; }
+@media (max-width: 600px) { .hs-star { justify-content: flex-start; } .hs-star b { flex: 1; } }

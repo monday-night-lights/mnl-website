@@ -15,12 +15,14 @@ import { handler } from '../src/api/handler.js';
 import { useMemoryPhotos } from '../src/api/photos.js';
 import { useDevVerifier } from '../src/api/auth.js';
 import { keys } from '../src/model/keys.js';
+import { teamStyleSeed } from '../src/import/team-styles-seed.js';
 import type { Game } from '../src/model/types.js';
 
 const port = Number(process.env.PORT ?? 5173);
 const dataDir = resolve('data/history');
 const history = importHistory({ dataDir, aliases: loadAliases(join(dataDir, 'aliases.csv')), currentDir: resolve('test/fixtures/fall-2026') });
 const items = historyItems(history);
+items.push(...teamStyleSeed().map((s) => ({ ...s })));
 items.push(...draftTradeItems(JSON.parse(readFileSync(join(dataDir, 'draft-trades.json'), 'utf8'))));
 
 // A practice game on the newest season, so the scorekeeper page can be tried without touching real data.

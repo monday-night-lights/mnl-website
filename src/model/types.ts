@@ -64,6 +64,24 @@ export interface Team {
   logoUrl?: string;
 }
 
+/**
+ * A team's look, per team and (optionally) per season. Stored at LEAGUE / TSTYLE#<teamId>#<id>.
+ * kind 'colors' holds primary and alternate colors; the others hold a logo image (site-relative path).
+ * `from` and `to` are season ids like "2024-fall"; leave both out for all time, `to` out for "still current".
+ */
+export type TeamStyleKind = 'primary' | 'jersey' | 'alternate' | 'other' | 'colors';
+export interface TeamStyle {
+  id: string;
+  teamId: string;
+  kind: TeamStyleKind;
+  from?: string;
+  to?: string;
+  label?: string;
+  logo?: string;
+  primary?: string;
+  alternate?: string;
+}
+
 /** A team taking part in a given season. */
 export interface SeasonTeam {
   seasonId: string;

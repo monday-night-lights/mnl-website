@@ -6,6 +6,7 @@
  *   PK               SK                                        Item
  *   ---------------  ----------------------------------------  ------------------
  *   LEAGUE           TEAM#<teamId>                             Team
+ *   LEAGUE           TSTYLE#<teamId>#<styleId>                 TeamStyle (logos and colors per season)
  *   LEAGUE           PLAYER#<playerId>                         Player (directory)
  *   LEAGUE           SEASON#<seasonId>                         Season (list)
  *   SEASON#<id>      META                                      Season
@@ -42,6 +43,7 @@ const subFlag = (isSub: boolean) => (isSub ? 'S' : 'R');
 
 export const keys = {
   team: (teamId: string) => ({ PK: LEAGUE_PK, SK: `TEAM#${teamId}` }),
+  teamStyle: (teamId: string, id: string) => ({ PK: LEAGUE_PK, SK: `TSTYLE#${teamId}#${id}` }),
   playerDirectory: (playerId: string) => ({ PK: LEAGUE_PK, SK: `PLAYER#${playerId}` }),
   seasonList: (seasonId: string) => ({ PK: LEAGUE_PK, SK: `SEASON#${seasonId}` }),
 
@@ -91,6 +93,7 @@ export const keys = {
 /** SK prefixes for begins_with queries. */
 export const prefixes = {
   teams: 'TEAM#',
+  teamStyles: 'TSTYLE#',
   players: 'PLAYER#',
   seasons: 'SEASON#',
   stints: 'STINT#',

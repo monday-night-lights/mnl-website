@@ -18,6 +18,7 @@
     "link:emails": "tsx scripts/link-emails.ts",
     "create:logins": "tsx scripts/create-logins.ts",
     "load:history": "tsx scripts/load-history.ts",
+    "load:team-styles": "tsx scripts/load-team-styles.ts",
     "dev:site": "tsx scripts/dev-site.ts"
   },
   "devDependencies": {

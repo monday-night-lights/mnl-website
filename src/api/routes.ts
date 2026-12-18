@@ -20,11 +20,13 @@ import { applyEvents, possibleDuplicateGoals, score } from '../engine/plays.js';
 import { isSubFor } from '../engine/roster.js';
 import { computeStandings } from '../engine/standings.js';
 import { finalizeGame } from '../engine/statlines.js';
+import { threeStars, type StarVote } from '../engine/stars.js';
 import { forgetPlayers, loadPlayers, requireAdmin, requireCaller, type Caller } from './auth.js';
 import { batchWrite, getItem, putItem, query, strip } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
 import { newId, slug } from './ids.js';
 import { decodeJpeg, removePhoto, savePhoto } from './photos.js';
+import { ensureLogin } from './logins.js';
 import {
   cached,
   forgetCached,
@@ -424,7 +426,66 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
   await putItem({ ...next, ...keys.playerDirectory(id!) });
   await putItem({ ...next, ...keys.player(id!) });
   forgetPlayers();
-  return respond(200, { player: { ...publicPlayer(next), hasEmail: Boolean(next.email), isAdmin: next.isAdmin === true } });
+  // Linking an email also creates the login, so there is nothing for the player to set up.
+  const login = next.email && next.email !== cur.email ? await ensureLogin(next.email) : undefined;
+  return respond(200, { login, player: { ...publicPlayer(next), hasEmail: Boolean(next.email), isAdmin: next.isAdmin === true } });
+};
+
+/**
+ * Nicknames. Anyone signed in with a player record can add one to anyone (it goes in as an AKA). The player
+ * themselves, or the commissioner, can remove an AKA. Only the commissioner chooses the primary nickname that shows beside the name.
+ * Body: { add?: "Spicy", remove?: "Spicy", primary?: "Spicy" | null }
+ */
+const nicknamesRoute: Handler = async (event, { id }) => {
+  const caller = await requireCaller(event);
+  if (!caller.player && !caller.isAdmin) throw new HttpError(403, 'Only league players can add nicknames', 'NOT_LINKED');
+  const cur = await getItem<Player>(keys.player(id!));
+  if (!cur) throw new HttpError(404, `No player ${id}`);
+  const b = parseBody(event);
+  const own = caller.player?.id === id || caller.isAdmin;
+  const same = (a: string, c: string) => a.trim().toLowerCase() === c.trim().toLowerCase();
+  const clean = (v: unknown, what: string): string => {
+    if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, `${what} must be some text`);
+    const t = v.trim().replace(/\s+/g, ' ');
+    if (t.length > 30) throw new HttpError(400, `${what} is too long (30 characters at most)`);
+    return t;
+  };
+  let nickname = cur.nickname;
+  let akas = [...(cur.akas ?? [])];
+  if ('add' in b) {
+    const t = clean(b.add, 'The nickname');
+    const known = [cur.displayName, cur.fullName ?? '', nickname ?? '', ...akas];
+    if (!known.some((k) => k && same(k, t))) {
+      if (akas.length >= 8) throw new HttpError(409, 'That player already has plenty of nicknames', 'TOO_MANY');
+      akas.push(t);
+    }
+  }
+  if ('remove' in b) {
+    const t = clean(b.remove, 'The nickname');
+    if (!own || (nickname && same(nickname, t) && !caller.isAdmin)) throw new HttpError(403, 'Only the commissioner can remove the main nickname; a player can remove their own AKAs', 'ADMIN_ONLY');
+    akas = akas.filter((a) => !same(a, t));
+    if (nickname && same(nickname, t)) nickname = undefined;
+  }
+  if ('primary' in b) {
+    if (!caller.isAdmin) throw new HttpError(403, 'Only the commissioner can choose the main nickname', 'ADMIN_ONLY');
+    const old = nickname;
+    if (b.primary === null) nickname = undefined;
+    else {
+      const t = clean(b.primary, 'The nickname');
+      nickname = t;
+      akas = akas.filter((a) => !same(a, t));
+    }
+    if (old && (!nickname || !same(old, nickname)) && !akas.some((a) => same(a, old))) akas.push(old);
+  }
+  const next: Player = { ...(strip(cur) as Player) };
+  if (nickname) next.nickname = nickname;
+  else delete next.nickname;
+  if (akas.length) next.akas = akas;
+  else delete next.akas;
+  await putItem({ ...next, ...keys.playerDirectory(id!) });
+  await putItem({ ...next, ...keys.player(id!) });
+  forgetPlayers();
+  return respond(200, { nickname: next.nickname ?? null, akas: next.akas ?? [] });
 };
 
 /** A player changes their own photo; the commissioner can change anyone's. The page sends a small square JPEG. */
@@ -511,6 +572,57 @@ const adminPlayersRoute: Handler = async (event) => {
 };
 
 // ---------------------------------------------------------------------------
+// Three stars of the game (any signed-in league player votes)
+// ---------------------------------------------------------------------------
+
+/** Players who took part in a game: its lineup, or the stat lines of games without one. */
+async function gameParticipants(id: string): Promise<Set<string>> {
+  const [lineups, lines] = await Promise.all([
+    query<Lineup>(`GAME#${id}`, { prefix: prefixes.lineups }),
+    query<StatLine>(`GAME#${id}`, { prefix: prefixes.lines }),
+  ]);
+  return new Set([...lineups.map((l) => l.playerId), ...lines.filter((l) => l.gp).map((l) => l.playerId)]);
+}
+
+const starsRoute: Handler = async (_e, { id }) => {
+  await loadGame(id!);
+  const votes = await query<StarVote>(`GAME#${id}`, { prefix: prefixes.votes });
+  const result = threeStars(votes);
+  const names = new Map((await loadPlayers()).map((p) => [p.id, p.displayName]));
+  return respond(200, {
+    voteCount: result.voteCount,
+    minVotes: result.minVotes,
+    stars: result.stars?.map((s) => ({ ...s, displayName: names.get(s.playerId) ?? s.playerId })) ?? null,
+  });
+};
+
+const myVoteRoute: Handler = async (event, { id }) => {
+  const c = await requireCaller(event);
+  const vote = c.player ? await getItem<StarVote>(keys.starVote(id!, c.player.id)) : undefined;
+  return respond(200, { canVote: !!c.player, picks: vote?.picks ?? null });
+};
+
+const castVoteRoute: Handler = async (event, { id }) => {
+  const c = await requireCaller(event);
+  if (!c.player) throw new HttpError(403, 'Link your email to a league player to vote', 'NOT_LINKED');
+  const game = await loadGame(id!);
+  if (game.status !== 'FINAL') throw new HttpError(409, 'Voting opens when the game is final', 'NOT_FINAL');
+  const picks = (parseBody(event).picks as unknown[]) ?? [];
+  if (!Array.isArray(picks) || picks.length !== 3 || picks.some((p) => typeof p !== 'string')) {
+    throw new HttpError(400, 'Pick three players, first star first');
+  }
+  const ids = picks as string[];
+  if (new Set(ids).size !== 3) throw new HttpError(400, 'Pick three different players');
+  if (ids.includes(c.player.id)) throw new HttpError(400, 'You cannot vote for yourself', 'SELF_VOTE');
+  const playedIn = await gameParticipants(id!);
+  const outsider = ids.find((p) => !playedIn.has(p));
+  if (outsider) throw new HttpError(400, 'You can only pick players who played in this game');
+  const vote: StarVote & { gameId: string } = { gameId: id!, voterId: c.player.id, picks: ids, votedAt: new Date().toISOString() };
+  await putItem({ ...vote, ...keys.starVote(id!, c.player.id) });
+  return respond(200, { picks: ids });
+};
+
+// ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
 
@@ -524,6 +636,9 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['GET', '/players/:id', playerRoute],
   ['GET', '/games/:id', gameRoute],
   ['GET', '/games/:id/events', eventsRoute],
+  ['GET', '/games/:id/stars', starsRoute],
+  ['GET', '/games/:id/my-vote', myVoteRoute],
+  ['POST', '/games/:id/vote', castVoteRoute],
   ['GET', '/me', meRoute],
   ['POST', '/games/:id/start', startRoute],
   ['POST', '/games/:id/lineup', setLineupRoute],
@@ -535,6 +650,7 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['PATCH', '/me/profile', patchMyProfileRoute],
   ['PUT', '/players/:id/photo', photoRoute],
   ['DELETE', '/players/:id/photo', photoRoute],
+  ['PATCH', '/players/:id/nicknames', nicknamesRoute],
   ['PATCH', '/players/:id', patchPlayerRoute],
   ['GET', '/admin/players', adminPlayersRoute],
   ...seasonSetupRoutes,

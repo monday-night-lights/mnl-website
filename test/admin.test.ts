@@ -153,3 +153,26 @@ describe('player photos', () => {
     expect((await call('PUT', '/players/ann/photo', 'ann@example.com', { image: big })).status).toBe(413);
   });
 });
+
+describe('nicknames', () => {
+  it('anyone linked can add one to anyone as an AKA; only an admin chooses the main one', async () => {
+    expect((await call('PATCH', '/players/bob/nicknames', 'ann@example.com', { add: 'Bobby Tables' })).body.akas).toEqual(['Bobby Tables']);
+    expect((await call('PATCH', '/players/bob/nicknames', 'ann@example.com', { add: 'Bobby Tables' })).body.akas).toEqual(['Bobby Tables']);
+    expect((await call('PATCH', '/players/bob/nicknames', 'ann@example.com', { primary: 'Bobby Tables' })).status).toBe(403);
+    expect((await call('PATCH', '/players/bob/nicknames', 'ann@example.com', { remove: 'Bobby Tables' })).status).toBe(403);
+    expect((await call('PATCH', '/players/bob/nicknames', 'cy@example.com', { primary: 'Bobby Tables' })).body).toEqual({ nickname: 'Bobby Tables', akas: [] });
+  });
+  it('a player adds their own as an AKA and can remove their own AKAs, but cannot set or remove the main one', async () => {
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { add: 'Annie' })).body).toEqual({ nickname: null, akas: ['Annie'] });
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { primary: 'Annie' })).status).toBe(403);
+    expect((await call('PATCH', '/players/ann/nicknames', 'cy@example.com', { primary: 'Annie' })).body).toEqual({ nickname: 'Annie', akas: [] });
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { add: 'A-Train' })).body).toEqual({ nickname: 'Annie', akas: ['A-Train'] });
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { remove: 'Annie' })).status).toBe(403);
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { remove: 'A-Train' })).body).toEqual({ nickname: 'Annie', akas: [] });
+  });
+  it('refuses empty or long nicknames and needs a sign-in', async () => {
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { add: '  ' })).status).toBe(400);
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { add: 'x'.repeat(31) })).status).toBe(400);
+    expect((await call('PATCH', '/players/ann/nicknames', undefined, { add: 'Annie' })).status).toBe(401);
+  });
+});

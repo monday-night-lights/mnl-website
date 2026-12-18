@@ -51,6 +51,61 @@ export function liveLines(lineups, plays) {
   return [...lines.values()];
 }
 
+
+/** Players who took part, for the three stars ballot. */
+export function starCandidates(lineups, lines) {
+  const seen = new Map();
+  for (const l of [...(lineups || []), ...(lines || []).filter((x) => x.gp)]) if (!seen.has(l.playerId)) seen.set(l.playerId, { id: l.playerId, name: l.displayName, teamId: l.teamId });
+  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Three stars card: the result once enough people voted, plus the ballot for signed-in league players. */
+async function starsSection(ctx, g, data, tn) {
+  const { esc, fresh } = ctx;
+  const gameId = g.id;
+  let stars;
+  try { stars = await fresh(`/games/${encodeURIComponent(gameId)}/stars`); } catch { return ''; }
+  const medal = ['1st star', '2nd star', '3rd star'];
+  const result = stars.stars
+    ? `<ol class="gm-stars">${stars.stars.map((s, i) => `<li><span class="tag">${medal[i]}</span> <a href="#/player/${esc(s.playerId)}">${esc(s.displayName)}</a> <span class="muted">${s.points} pts</span></li>`).join('')}</ol>`
+    : `<p class="muted">${stars.voteCount} of ${stars.minVotes} votes needed before the stars are shown.</p>`;
+  return `<h2>Three stars</h2><div class="card gm-pad" id="gm-stars">${result}<div id="gm-ballot"></div></div>`;
+}
+
+async function wireBallot(ctx, g, data, rerender) {
+  const box = document.getElementById('gm-ballot');
+  if (!box) return;
+  const { esc } = ctx;
+  // Loaded here so the pure helpers above can be imported without a browser (tests).
+  const [{ currentUser }, { call, me }, { toast }] = await Promise.all([import('./auth.js'), import('./api-auth.js'), import('./account.js')]);
+  if (!currentUser()) {
+    box.innerHTML = `<p class="muted">League players: <button class="btn" data-act="signin" data-return="#/game/${esc(g.id)}">Sign in</button> to vote for your three stars.</p>`;
+    return;
+  }
+  let who, mine;
+  try {
+    who = await me();
+    if (!who.player) return;
+    mine = (await call('GET', `/games/${encodeURIComponent(g.id)}/my-vote`)).picks;
+  } catch { return; }
+  const cands = starCandidates(data.lineups, data.lines).filter((c) => c.id !== who.player.id);
+  const opts = (sel) => `<option value="">Choose a player</option>${cands.map((c) => `<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}`;
+  const row = (i, label) => `<label class="gm-pick">${label} <select data-i="${i}">${opts(mine && mine[i])}</select></label>`;
+  box.innerHTML = `<form class="gm-ballot"><p><b>${mine ? 'Your vote (change it any time)' : 'Cast your vote'}</b>: pick three different players.</p>
+    ${row(0, '1st star')}${row(1, '2nd star')}${row(2, '3rd star')}
+    <p><button class="btn primary" type="submit">${mine ? 'Update vote' : 'Vote'}</button></p></form>`;
+  box.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const picks = [...box.querySelectorAll('select')].map((x) => x.value);
+    if (picks.some((p) => !p) || new Set(picks).size !== 3) return toast('Pick three different players', true);
+    try {
+      await call('POST', `/games/${encodeURIComponent(g.id)}/vote`, { picks });
+      toast('Vote saved');
+      rerender();
+    } catch (err) { toast(err.message, true); }
+  });
+}
+
 let liveTimer;
 
 // Phone team switcher: which team's column is showing (kept across live refreshes).
@@ -152,12 +207,15 @@ export async function pageGame(ctx, gameId) {
         ${goalies.length ? `<div class="card"><table><thead><tr><th class="l">Goalie</th><th title="Decision">Dec</th><th title="Goals against">GA</th><th title="Empty-net goals against">ENGA</th><th></th></tr></thead><tbody>${gk}</tbody></table></div>` : ''}</div>`;
     }).join('');
 
+    const starsHtml = final ? await starsSection(ctx, g, data, tn) : '';
     const note = live ? '<p class="gm-live">Live. This page updates by itself every few seconds.</p>' : g.result === 'SO' ? '<p class="muted">Decided in a shootout. The shootout goal is not counted in the box score.</p>'
       : g.result === 'FORFEIT' ? '<p class="muted">This game was a forfeit.</p>' : '';
     app.innerHTML = `${nav}${scoreboard}${note}
+      ${starsHtml}
       ${summary.length ? `<h2>Scoring</h2><div class="card"><table><thead><tr><th class="l">When</th><th class="l">Team</th><th class="l">Goal</th><th>Score</th></tr></thead><tbody>${summary.join('')}</tbody></table></div>` : ''}
       ${sections ? `<h2>Box score</h2><div class="gm-sw">${tabsHtml(g, tn, esc)}<div class="gm-cols">${sections}</div></div><p class="muted">G goals, A assists (including second assists), PTS points, PIM penalty minutes. Goalie GA excludes empty-net goals.</p>` : (live ? '<p class="muted">Lineups have not been entered yet.</p>' : '<p class="muted pad">A detailed box score was not recorded for this game. The final score is above.</p>')}`;
     wireTabs(app);
+    if (final) wireBallot(ctx, g, data, () => pageGame(ctx, gameId).catch(() => {}));
     return;
   }
 

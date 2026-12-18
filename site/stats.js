@@ -3,7 +3,7 @@
 
 const RATE_KEYS = [['goals', 'gpg'], ['assists', 'apg'], ['points', 'ppg'], ['pim', 'pimpg']];
 
-import { playerAvatar } from './teams.js';
+import { playerAvatar, teamLogo } from './teams.js';
 
 export async function pageStats(ctx, id, mode = {}) {
   const { app, api, esc, n2, pickSeason, seasonPicker, seasonNote, teamNames, byPlayer, empty } = ctx;
@@ -15,7 +15,10 @@ export async function pageStats(ctx, id, mode = {}) {
   // Jersey numbers for the placeholder avatar. A photo at img/players/<playerId>.jpg replaces it when one exists.
   const jerseyOf = {};
   for (const r of rosterData.rosters || []) if (r.jersey) jerseyOf[r.playerId] = r.jersey;
-  const avatar = (p, size = '') => playerAvatar({ playerId: p.playerId, name: p.name, jersey: jerseyOf[p.playerId], teamId: [...p.teams][0], seasonId: season.id, size }, esc);
+  // A player's own team this season (latest roster stint), not the teams they subbed for.
+  const homeTeam = {};
+  for (const r of [...(rosterData.rosters || [])].sort((a, b) => ((a.endDate || '9') < (b.endDate || '9') ? -1 : 1))) homeTeam[r.playerId] = r.teamId;
+  const avatar = (p, size = '') => playerAvatar({ playerId: p.playerId, name: p.name, jersey: jerseyOf[p.playerId], teamId: homeTeam[p.playerId] || (which === 'sub' ? undefined : [...p.teams][0]), seasonId: season.id, size }, esc);
   const all = byPlayer(data.players, which);
   const skaters = all.filter((p) => !p.isGoalie);
   const goalies = all.filter((p) => p.isGoalie && p.t.gs > 0);
@@ -23,7 +26,7 @@ export async function pageStats(ctx, id, mode = {}) {
   const hasGp = skaters.some((p) => p.t.gp > 0);
   const minGp = Math.max(1, Math.floor(Math.max(0, ...skaters.map((p) => p.t.gp)) / 3));
   const minGs = Math.max(1, Math.floor(Math.max(0, ...goalies.map((p) => p.t.gs)) / 3));
-  const teamOf = (p) => [...p.teams].map((t) => names[t] || t).join(' / ') || (which === 'sub' ? 'Sub' : '');
+  const teamOf = (p) => (which === 'sub' ? (homeTeam[p.playerId] ? names[homeTeam[p.playerId]] || homeTeam[p.playerId] : 'Sub') : [...p.teams].map((t) => names[t] || t).join(' / '));
   const link = (p) => `<a href="#/player/${esc(p.playerId)}">${esc(p.name)}</a>`;
   const num = (x) => (Number.isFinite(x) ? x : -Infinity);
 
@@ -67,7 +70,7 @@ export async function pageStats(ctx, id, mode = {}) {
   // ---- full tables --------------------------------------------------------
   // Each column: k (key), t (header), title, v (sortable value), f (display). First entries are fixed.
   const skCols = [
-    { k: 'gp', t: 'GP', v: (p) => p.t.gp, f: (p) => p.t.gp || '–', always: true },
+    { k: 'gp', t: 'GP', v: (p) => p.t.gp, f: (p) => (p.t.gp ? `<button type="button" class="gp-link" data-gp="${esc(p.playerId)}" title="Show the games">${p.t.gp}</button>` : '–'), always: true },
     { k: 'goals', t: 'G', v: (p) => p.t.goals, f: (p) => p.t.goals },
     { k: 'gpg', t: 'G/GP', title: 'Goals per game played', v: (p) => p.t.gpg, f: (p) => (p.t.gp ? n2(p.t.gpg) : '–') },
     { k: 'assists', t: 'A', v: (p) => p.t.assists, f: (p) => p.t.assists },
@@ -78,7 +81,7 @@ export async function pageStats(ctx, id, mode = {}) {
     { k: 'pimpg', t: 'PIM/GP', title: 'Penalty minutes per game played', v: (p) => p.t.pimpg, f: (p) => (p.t.gp ? n2(p.t.pimpg) : '–') },
   ];
   const gCols = [
-    { k: 'gs', t: 'GS', title: 'Games started', v: (p) => p.t.gs, f: (p) => p.t.gs, always: true },
+    { k: 'gs', t: 'GS', title: 'Games started', v: (p) => p.t.gs, f: (p) => (p.t.gs ? `<button type="button" class="gp-link" data-gp="${esc(p.playerId)}" title="Show the games">${p.t.gs}</button>` : p.t.gs), always: true },
     { k: 'w', t: 'W', v: (p) => p.t.w, f: (p) => p.t.w },
     { k: 'l', t: 'L', v: (p) => p.t.l, f: (p) => p.t.l },
     { k: 'ga', t: 'GA', v: (p) => p.t.ga, f: (p) => p.t.ga },
@@ -163,4 +166,37 @@ export async function pageStats(ctx, id, mode = {}) {
   if (hasGp && skaters.some((p) => p.t.gp < minGp)) {
     document.getElementById('sk-tbl').insertAdjacentHTML('afterend', `<p class="muted legend">Sorting by a per-game stat lists players with at least ${minGp} GP first.</p>`);
   }
+
+  // ---- click GP: little pop-out with every game and the team the player played for ----
+  const closePop = () => document.querySelector('.gp-pop')?.remove();
+  const dateOf = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const onClick = async (e) => {
+    const b = e.target.closest('button[data-gp]');
+    if (!b) {
+      if (e.target.closest('.gp-x') || !e.target.closest('.gp-pop')) closePop();
+      return;
+    }
+    closePop();
+    const id = b.dataset.gp;
+    const row = all.find((x) => x.playerId === id);
+    const pop = document.createElement('div');
+    pop.className = 'gp-pop';
+    pop.innerHTML = '<p class="muted">Loading&hellip;</p>';
+    const r = b.getBoundingClientRect();
+    pop.style.top = `${window.scrollY + r.bottom + 6}px`;
+    pop.style.left = `${Math.max(8, Math.min(window.scrollX + r.left - 20, window.scrollX + document.documentElement.clientWidth - 400))}px`;
+    document.body.append(pop);
+    try {
+      const d = await api(`/players/${encodeURIComponent(id)}`);
+      const games = d.games.filter((g) => g.seasonId === season.id && g.gameType === gameType && g.isSub === (which === 'sub')).sort((a, c) => (a.date < c.date ? -1 : 1));
+      pop.innerHTML = `<div class="gp-pop-h"><b>${esc(row?.name || d.player.displayName)}</b> <span class="muted">${which === 'sub' ? 'sub games' : 'games'}, ${esc(season.name)}</span><button type="button" class="gp-x" aria-label="Close">&times;</button></div>
+        ${games.length ? `<table><tbody>${games.map((g) => `<tr><td class="l"><a href="#/game/${esc(g.gameId)}">${esc(dateOf(g.date))}</a></td><td class="l">vs ${esc(names[g.opponentId] || g.opponentId)}</td><td class="l">${which === 'sub' ? 'for ' : ''}${teamLogo(g.teamId, 'tl-row', season.id)}${esc(names[g.teamId] || g.teamId)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No games recorded.</p>'}`;
+    } catch {
+      pop.innerHTML = '<p class="muted">Could not load the games.</p>';
+    }
+  };
+  document.addEventListener('click', onClick);
+  const onKey = (e) => { if (e.key === 'Escape') closePop(); };
+  document.addEventListener('keydown', onKey);
+  window.addEventListener('hashchange', () => { closePop(); document.removeEventListener('click', onClick); document.removeEventListener('keydown', onKey); }, { once: true });
 }

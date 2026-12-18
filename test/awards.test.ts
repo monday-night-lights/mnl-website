@@ -63,7 +63,7 @@ beforeEach(() => {
   table.set(k(LEAGUE_PK, 'SEASON#2027-spring'), { ...spring, ...keys.seasonList('2027-spring') });
   table.set(k('SEASON#2027-spring', 'META'), { ...spring, ...keys.season('2027-spring') });
   for (const [sid, pid, team] of [['2026-fall', 'ann', 'kings'], ['2026-fall', 'bob', 'kings'], ['2026-fall', 'cy', 'bears']] as const) {
-    const s: RosterStint = { id: `${sid}-${pid}`, seasonId: sid, playerId: pid, teamId: team, position: 'FORWARD', startDate: '2026-09-01', endDate: null } as RosterStint;
+    const s: RosterStint = { id: `${sid}-${pid}`, seasonId: sid, playerId: pid, teamId: team, position: 'FORWARD', startDate: '2026-09-01', endDate: null } as unknown as RosterStint;
     table.set(k(`SEASON#${sid}`, `STINT#${pid}#2026-09-01#${team}`), { ...s, ...keys.stint(sid, pid, '2026-09-01', team) });
   }
 });

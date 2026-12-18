@@ -45,6 +45,10 @@ function api(path) {
 const forget = (path) => cache.delete(path);
 const fresh = (path) => fetch(API + path, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
 
+const ordinal = (n) => {
+  const v = n % 100;
+  return `${n}${[, 'st', 'nd', 'rd'][(v - 20) % 10] || [, 'st', 'nd', 'rd'][v] || 'th'}`;
+};
 const n1 = (x) => (Number.isFinite(x) ? x.toFixed(1) : '–');
 const n2 = (x) => (Number.isFinite(x) ? x.toFixed(2) : '–');
 const signed = (x) => (x > 0 ? `+${x}` : String(x));
@@ -238,7 +242,7 @@ async function pageTeam(seasonId, teamId) {
 
   app.innerHTML = `<h1 class="team-h">${teamLogo(teamId, 'tl-head', season.id, 'jersey')}${esc(names[teamId])}</h1>
     <div class="bar">${seasonPicker(seasons, season, `team-${teamId}`)}<a href="#/standings/${esc(season.id)}">All standings</a></div>
-    ${row ? `<div class="stats"><div class="stat"><b>${pos + 1}</b><span>Place</span></div><div class="stat"><b>${row.points}</b><span>Points</span></div><div class="stat"><b>${row.w + row.otw}-${row.l + row.otl}</b><span>Record</span></div><div class="stat"><b>${row.gf}-${row.ga}</b><span>Goals for-against</span></div><div class="stat"><b>${streak(row.streak)}</b><span>Streak</span></div></div>` : ''}
+    ${row ? `<div class="stats"><div class="stat"><b>${ordinal(pos + 1)}</b><span>Place</span></div><div class="stat"><b>${row.points}</b><span>Points</span></div><div class="stat"><b>${row.w + row.otw}-${row.l + row.otl}</b><span>Record</span></div><div class="stat"><b>${row.gf}-${row.ga}</b><span>Goals for-against</span></div><div class="stat"><b>${streak(row.streak)}</b><span>Streak</span></div></div>` : ''}
     <h2>Skaters</h2>${table(skHead, sk('rostered'))}
     ${gk('rostered').length ? `<h2>Goalies</h2>${table(gkHead, gk('rostered'))}` : ''}
     ${sk('sub').length || gk('sub').length ? `<h2>Subs who played for ${esc(names[teamId])}</h2><p class="muted">Kept apart from the roster's stats.</p>${sk('sub').length ? table(skHead, sk('sub')) : ''}${gk('sub').length ? table(gkHead, gk('sub')) : ''}` : ''}

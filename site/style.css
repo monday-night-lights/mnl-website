@@ -270,3 +270,8 @@ td.strong, th.strong { font-weight: 700; }
 
 .pp-teams { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 10px; font-size: 14px; }
 .pp-teams a { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; }
+
+.gm-stars { list-style: none; margin: 0 0 8px; padding: 0; }
+.gm-stars li { padding: 4px 0; }
+.gm-pick { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.gm-pick select { flex: 1; max-width: 280px; }

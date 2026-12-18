@@ -54,7 +54,9 @@ describe('matchup notes', () => {
 });
 
 // @ts-expect-error plain JavaScript module served to the browser
-import { extraLogos, logoFile, seasonOrder } from '../site/teams.js';
+import { extraLogos, logoFile, seasonOrder, SEASON_COLORS, TEAM_COLORS, setTeamStyles, teamColors, logoSrc, primaryFile } from '../site/teams.js';
+import { existsSync } from 'node:fs';
+import { teamStyleSeed } from '../src/import/team-styles-seed.js';
 
 describe('team logos', () => {
   const extras = {
@@ -81,5 +83,32 @@ describe('team logos', () => {
     expect(logoFile('whalers', '2025-fall', 'alternate', extras)).toBe('w-alt-2024.png');
     expect(logoFile('whalers', '2026-fall', 'alternate', extras)).toBe('whalers.png');
     expect(extraLogos('whalers', '2025-fall', undefined, extras).map((l: { file: string }) => l.file).sort()).toEqual(['w-alt-2024.png', 'w-jersey-2024.png']);
+  });
+});
+
+
+describe('team styles from the database', () => {
+  it('turns entries into seasonal logos, seasonal colors and all-time overrides', () => {
+    setTeamStyles([
+      { id: 'a', teamId: 'whalers', kind: 'jersey', from: '2024-fall', logo: 'team-logos/a-x.png' },
+      { id: 'b', teamId: 'whalers', kind: 'colors', from: '2026-fall', to: '2026-fall', primary: '#111111', alternate: '#222222' },
+      { id: 'c', teamId: 'tigers', kind: 'colors', primary: '#abcdef' },
+      { id: 'd', teamId: 'tigers', kind: 'primary', logo: 'team-logos/t-x.png' },
+    ]);
+    expect(logoFile('whalers', '2025-fall', 'jersey')).toBe('team-logos/a-x.png');
+    expect(logoSrc('team-logos/a-x.png')).toBe('team-logos/a-x.png');
+    expect(logoSrc('whalers.png')).toBe('img/teams/whalers.png');
+    expect(teamColors('whalers', '2026-fall').primary).toBe('#111111');
+    expect(teamColors('whalers', '2025-fall').primary).toBe(TEAM_COLORS.whalers.primary);
+    expect(teamColors('tigers').primary).toBe('#abcdef');
+    expect(primaryFile('tigers')).toBe('team-logos/t-x.png');
+    setTeamStyles([]);
+    expect(SEASON_COLORS.whalers).toBeUndefined();
+    expect(primaryFile('tigers')).toBe('tigers.png');
+  });
+  it('the seed only points at logo files that exist', () => {
+    const seed = teamStyleSeed();
+    expect(seed.length).toBeGreaterThan(20);
+    for (const s of seed.filter((x) => x.logo)) expect(existsSync(`site/img/teams/${s.logo}`), s.logo).toBe(true);
   });
 });

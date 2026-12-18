@@ -37,3 +37,35 @@ export async function removePhoto(playerId: string): Promise<void> {
   const { sdk, bucket, client } = await s3();
   await client.send(new sdk.DeleteObjectCommand({ Bucket: bucket, Key: `players/${playerId}.jpg` }));
 }
+
+// ---------------------------------------------------------------------------
+// Team logos: team-logos/<styleId>-<version>.png in the site bucket. Each upload gets a new name, so the
+// CDN never serves a stale one and the old file is simply deleted.
+// ---------------------------------------------------------------------------
+
+export const MAX_LOGO_BYTES = 600_000;
+const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47];
+
+/** Accept base64 (or a data URL) of a PNG and return its bytes. */
+export function decodePng(image: unknown): Buffer {
+  if (typeof image !== 'string' || !image) throw new HttpError(400, 'Send the logo as base64 in "image"');
+  const buf = Buffer.from(image.replace(/^data:image\/png;base64,/, ''), 'base64');
+  if (buf.length < 60 || PNG_MAGIC.some((b, i) => buf[i] !== b)) throw new HttpError(400, 'The logo must be a PNG');
+  if (buf.length > MAX_LOGO_BYTES) throw new HttpError(413, 'That logo is too big. Try a smaller one.');
+  return buf;
+}
+
+export const isUploadedLogo = (path: unknown): path is string => typeof path === 'string' && /^team-logos\/[\w.-]+\.png$/.test(path);
+
+export async function saveTeamLogo(path: string, bytes: Buffer): Promise<void> {
+  if (mem) return void mem.set(path, bytes);
+  const { sdk, bucket, client } = await s3();
+  await client.send(new sdk.PutObjectCommand({ Bucket: bucket, Key: path, Body: bytes, ContentType: 'image/png', CacheControl: 'public, max-age=31536000, immutable' }));
+}
+
+export async function removeTeamLogo(path: string): Promise<void> {
+  if (!isUploadedLogo(path)) return;
+  if (mem) return void mem.delete(path);
+  const { sdk, bucket, client } = await s3();
+  await client.send(new sdk.DeleteObjectCommand({ Bucket: bucket, Key: path }));
+}

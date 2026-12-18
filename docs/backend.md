@@ -68,6 +68,10 @@ cached for 15 seconds; writes need sign-in. Player emails are never returned.
 | `POST /games/{id}/reopen` | yes | Undo Final to fix a mistake |
 | `POST /players` | yes | Add a player with no roster spot (outside sub): `{displayName, fullName?}` |
 | `PATCH /players/{id}` | commissioner | Link an email, fix names and aliases, grant or revoke `isAdmin` |
+| `GET /team-styles` | no | Every team logo and color entry (per team, optionally per season) plus the team list |
+| `POST /teams/{teamId}/styles` | commissioner | Add a logo (`{kind, image (PNG data URL), label?, from?, to?}`) or colors (`{kind:"colors", primary, alternate, from?, to?}`) |
+| `PATCH /teams/{teamId}/styles/{id}` | commissioner | Change one; a new `image` replaces the old file |
+| `DELETE /teams/{teamId}/styles/{id}` | commissioner | Remove one and its uploaded file |
 | `GET /admin/players` | commissioner | Every player with `hasEmail` and `isAdmin` (emails stay private) |
 
 A play is `{type:"GOAL", teamId, scorerId, assistId?, assist2Id?, emptyNet?, period?, time?}`
@@ -80,6 +84,11 @@ person handing off to another, never overwrite each other. A phone can send
 its own `playId` on ADD so a retried tap cannot add the same goal twice.
 
 Errors come back as `{error, code?}` with status 400, 401, 403, 404, 409 or 422.
+
+Team logos and colors: entries are items at `LEAGUE / TSTYLE#<team>#<id>`. Uploaded logos are
+PNGs in the site bucket under `team-logos/` (each upload gets a new file name, and the deploy
+leaves that folder alone). The site loads them at start (`loadTeamStyles` in `site/teams.js`).
+`npm run load:team-styles -- --apply` loads the first set once.
 
 ## Schema changes
 

@@ -45,14 +45,12 @@ export async function pagePlayer(ctx, id) {
   const pr = p.profile || {};
   const pos = positionLabel(pr.positions);
   const details = [pos && ['Position', pos], pr.height && ['Height', pr.height], pr.weight && ['Weight', pr.weight], pr.shoots && ['Shoots', pr.shoots === 'L' ? 'Left' : 'Right'], pr.hometown && ['Hometown', pr.hometown], pr.goalSong && ['Goal song', pr.goalSong.artist ? `${pr.goalSong.song} · ${pr.goalSong.artist}` : pr.goalSong.song]].filter(Boolean);
-  // Team history, oldest first. A run of seasons with the same team is one stop.
+  // Team history, oldest first, one stop per season and team.
   const stops = [];
   for (const s of [...data.seasons].sort((a, b) => seasonOrder(a.seasonId) - seasonOrder(b.seasonId))) {
     const rows = s.regular.filter((r) => r.teamId && any(r.rostered)).sort(byFirstGame(s.seasonId));
     for (const r of rows) {
-      const last = stops[stops.length - 1];
-      if (last && last.teamId === r.teamId) last.to = s.name;
-      else stops.push({ teamId: r.teamId, seasonId: s.seasonId, from: s.name, to: s.name });
+      stops.push({ teamId: r.teamId, seasonId: s.seasonId, from: s.name, to: s.name });
     }
   }
   const teamsHtml = stops.length > 1 ? `<div class="pp-teams"><span class="muted">Teams</span>${stops.map((x) => `<a href="#/team/${esc(x.seasonId)}/${esc(x.teamId)}" title="${esc(x.from === x.to ? x.from : `${x.from} to ${x.to}`)}">${teamLogo(x.teamId, 'tl-row', x.seasonId)}${esc(team(x.teamId))} <small class="muted">${esc(x.from === x.to ? x.from : `${x.from} – ${x.to}`)}</small></a>`).join('<span class="muted">&rsaquo;</span>')}</div>` : '';

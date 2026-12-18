@@ -136,7 +136,13 @@ async function pageStandings(id) {
     <div class="bar">${seasonPicker(seasons, season, 'standings')}<span class="muted">${esc(season.name)}${live ? ` · top ${season.playoffTeams} make the playoffs` : ''}</span></div>
     ${seasonNote(season)}
     ${table(head, body)}
-    <p class="muted">3 points for a regulation win, 2 for an overtime or shootout win, 1 for an overtime or shootout loss. Ties are broken by head to head, points per game, regulation wins, goal differential, fewest penalty minutes, then draft position.${live ? ' Magic # is how many more points a team needs to clinch a playoff spot (x means clinched), counting those tiebreakers.' : ''}</p>`;
+    <ul class="key">
+      <li><b>3 pts</b> for a regulation win</li>
+      <li><b>2 pts</b> for an overtime or shootout win</li>
+      <li><b>1 pt</b> for an overtime or shootout loss</li>
+      <li><b>Ties</b> are broken by head to head, points per game, regulation wins, goal differential, fewest penalty minutes, then draft position</li>
+      ${live ? '<li><b>Magic #</b> is how many more points a team needs to clinch a playoff spot (x means clinched), counting those tiebreakers</li>' : ''}
+    </ul>`;
 }
 
 // Combine a player's per-team rows into one row per player.

@@ -415,3 +415,8 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
 .jn { white-space: nowrap; }
 .bx-who > span:last-child { white-space: nowrap; }
 @media (max-width: 720px) { .gm-col table.bx td.l, .gm-col table.bx th.l { white-space: nowrap; padding-left: 8px; } .gm-col table.bx td, .gm-col table.bx th { padding-left: 4px; padding-right: 4px; } }
+
+/* Legend: one rule per line */
+.key { list-style: none; margin: 12px 2px 0; padding: 0; color: var(--muted); font-size: 14px; display: grid; gap: 6px; }
+.key li { padding-left: 12px; border-left: 2px solid var(--line); }
+.key b { color: var(--ink); }

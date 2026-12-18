@@ -31,7 +31,7 @@ const COLORS_ALL_TIME: Record<string, [string, string]> = {
 
 /**
  * Logo sets by season range. Each design is the jersey logo (or the alternate) for the seasons it was worn.
- * The 2022 "Diques" are the Nordiques and the "Maroons" are the Scouts.
+ * The 2022 "Diques" are the Nordiques. The 2022 Maroons were a defunct team, so their logos are not loaded.
  */
 const SETS: Array<{ from: string; to?: string; label: string; logos: Array<[team: string, file: string, kind: 'jersey' | 'alternate']> }> = [
   {
@@ -42,8 +42,6 @@ const SETS: Array<{ from: string; to?: string; label: string; logos: Array<[team
       ['americans', 'americans-2022.png', 'jersey'],
       ['nordiques', 'nordiques-2022.png', 'jersey'],
       ['nordiques', 'nordiques-2022-alt.png', 'alternate'],
-      ['scouts', 'scouts-2022.png', 'jersey'],
-      ['scouts', 'scouts-2022-alt.png', 'alternate'],
       ['golden-seals', 'golden-seals-2022.png', 'jersey'],
       ['golden-seals', 'golden-seals-2022-alt.png', 'alternate'],
       ['north-stars', 'north-stars-2022.png', 'jersey'],

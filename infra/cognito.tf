@@ -10,6 +10,12 @@ resource "aws_cognito_user_pool" "main" {
   auto_verified_attributes = ["email"]
   mfa_configuration        = "OFF"
 
+  # No sign-up: the commissioner creates every login (linking a player's email in People does it,
+  # or `npm run create:logins` for everyone at once).
+  admin_create_user_config {
+    allow_admin_create_user_only = true
+  }
+
   # Choice-based sign-in: emailed code first. Cognito requires PASSWORD to be listed too;
   # the sign-in page just doesn't offer it.
   sign_in_policy {
@@ -48,9 +54,32 @@ resource "aws_cognito_identity_provider" "google" {
   }
 
   attribute_mapping = {
-    email    = "email"
-    name     = "name"
+    email          = "email"
+    email_verified = "email_verified"
+    name           = "name"
     username = "sub"
+  }
+}
+
+# Microsoft, for personal accounts (Outlook, Hotmail, Live). Free; no developer fee.
+# The issuer is Microsoft's consumer tenant, so work and school accounts cannot sign in.
+resource "aws_cognito_identity_provider" "microsoft" {
+  count         = var.microsoft_client_id == "" ? 0 : 1
+  user_pool_id  = aws_cognito_user_pool.main.id
+  provider_name = "Microsoft"
+  provider_type = "OIDC"
+
+  provider_details = {
+    client_id                 = var.microsoft_client_id
+    client_secret             = var.microsoft_client_secret
+    authorize_scopes          = "openid email profile"
+    attributes_request_method = "GET"
+    oidc_issuer               = "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0"
+  }
+
+  attribute_mapping = {
+    email = "email"
+    name  = "name"
   }
 }
 
@@ -64,7 +93,7 @@ resource "aws_cognito_user_pool_client" "web" {
   allowed_oauth_scopes                 = ["openid", "email", "profile"]
   callback_urls                        = local.callback_urls
   logout_urls                          = local.logout_urls
-  supported_identity_providers         = concat(["COGNITO"], var.google_client_id == "" ? [] : ["Google"])
+  supported_identity_providers         = concat(["COGNITO"], var.google_client_id == "" ? [] : ["Google"], var.microsoft_client_id == "" ? [] : ["Microsoft"])
   explicit_auth_flows                  = ["ALLOW_USER_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
   prevent_user_existence_errors        = "ENABLED"
 
@@ -77,7 +106,7 @@ resource "aws_cognito_user_pool_client" "web" {
     refresh_token = "days"
   }
 
-  depends_on = [aws_cognito_identity_provider.google]
+  depends_on = [aws_cognito_identity_provider.google, aws_cognito_identity_provider.microsoft]
 }
 
 # Cognito-hosted sign-in page at https://<domain>.auth.<region>.amazoncognito.com

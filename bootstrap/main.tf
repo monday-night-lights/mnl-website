@@ -103,6 +103,8 @@ resource "aws_iam_policy" "boundary" {
       Resource = ["arn:aws:dynamodb:${local.r}:${local.acct}:table/mnl-website-*", "arn:aws:dynamodb:${local.r}:${local.acct}:table/mnl-website-*/*"] },
       { Sid = "OwnLogs", Effect = "Allow", Action = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
       Resource = ["arn:aws:logs:${local.r}:${local.acct}:log-group:/aws/lambda/mnl-website-*", "arn:aws:logs:${local.r}:${local.acct}:log-group:/aws/lambda/mnl-website-*:*"] },
+      { Sid = "OwnSitePhotos", Effect = "Allow", Action = ["s3:PutObject", "s3:DeleteObject"],
+      Resource = "arn:aws:s3:::mnl-website-site-*/players/*" },
       { Sid      = "OwnUserPoolAdmin", Effect = "Allow",
         Action   = ["cognito-idp:Admin*", "cognito-idp:ListUsers", "cognito-idp:ListUsersInGroup", "cognito-idp:ListGroups"],
         Resource = "arn:aws:cognito-idp:${local.r}:${local.acct}:userpool/*",

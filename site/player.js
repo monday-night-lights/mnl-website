@@ -4,6 +4,8 @@ import { teamLogo, playerAvatar, seasonOrder } from './teams.js';
 import { currentUser } from './auth.js';
 import { me } from './api-auth.js';
 import { positionLabel, dayName } from './profile.js';
+import { wirePhoto } from './photo.js';
+import { wireNicknames } from './nick.js';
 
 const ZERO = () => ({ gp: 0, goals: 0, assists: 0, points: 0, pim: 0, gs: 0, w: 0, l: 0, ga: 0, so: 0 });
 const add = (a, b) => Object.fromEntries(Object.keys(ZERO()).map((k) => [k, (a[k] || 0) + (b?.[k] || 0)]));
@@ -12,7 +14,7 @@ const goalieish = (t) => t.gs > 0 && t.gs * 2 >= t.gp;
 const any = (t) => t && (t.gp || t.goals || t.assists || t.pim || t.gs || t.w || t.l || t.so);
 
 export async function pagePlayer(ctx, id) {
-  const { app, api, esc, n2, shortDate, seasonsData, teamNames } = ctx;
+  const { app, api, esc, n2, shortDate, seasonsData, teamNames, forget = () => {} } = ctx;
   const [data, seasonList] = await Promise.all([api(`/players/${encodeURIComponent(id)}`), seasonsData()]);
   const p = data.player;
   data.seasons.sort((a, b) => seasonOrder(b.seasonId) - seasonOrder(a.seasonId)); // newest first; Fall follows Spring of the same year
@@ -53,22 +55,44 @@ export async function pagePlayer(ctx, id) {
       stops.push({ teamId: r.teamId, seasonId: s.seasonId, from: s.name, to: s.name });
     }
   }
-  const teamsHtml = stops.length > 1 ? `<div class="pp-teams"><span class="muted">Teams</span>${stops.map((x) => `<a href="#/team/${esc(x.seasonId)}/${esc(x.teamId)}" title="${esc(x.from === x.to ? x.from : `${x.from} to ${x.to}`)}">${teamLogo(x.teamId, 'tl-row', x.seasonId)}${esc(team(x.teamId))} <small class="muted">${esc(x.from === x.to ? x.from : `${x.from} – ${x.to}`)}</small></a>`).join('<span class="muted">&rsaquo;</span>')}</div>` : '';
-  const aka = (p.aliases || []).filter((a) => a !== p.displayName);
+  // One row per team (in the order he first played for them), with every season he was there.
+  const byTeam = new Map();
+  for (const x of stops) byTeam.set(x.teamId, [...(byTeam.get(x.teamId) ?? []), x]);
+  const teamsHtml = stops.length > 1
+    ? `<section class="pp-tm"><h2>Teams</h2><div class="card"><table class="pp-tm-t"><tbody>${[...byTeam].map(([tid, list]) => `<tr><td class="pp-tm-team"><a href="#/team/${esc(list.at(-1).seasonId)}/${esc(tid)}"><span class="pp-tm-lg">${teamLogo(tid, 'tl-row', list.at(-1).seasonId)}</span><span>${esc(team(tid))}</span></a></td><td class="pp-tm-seasons">${list.map((x) => `<a class="pp-tm-s" href="#/team/${esc(x.seasonId)}/${esc(tid)}">${esc(x.from)}</a>`).join('')}</td></tr>`).join('')}</tbody></table></div></section>`
+    : '';
+  const aka = [];
   let own = false;
-  if (currentUser()) own = await me().then((w) => w.player?.id === id).catch(() => false);
+  let canPhoto = false;
+  let canAdd = false;
+  let canManage = false;
+  let isAdmin = false;
+  if (currentUser()) {
+    const w = await me().catch(() => null);
+    own = w?.player?.id === id;
+    canAdd = Boolean(w?.player || w?.isAdmin);
+    canManage = own || w?.isAdmin === true;
+    isAdmin = w?.isAdmin === true;
+    canPhoto = own || w?.isAdmin === true;
+  }
   const header = `<header class="pp-head">
-    ${playerAvatar({ playerId: id, name: p.displayName, jersey: stint?.jersey, teamId, seasonId: latest?.seasonId, size: 'lg' }, esc)}
+    <div class="pp-photo">${playerAvatar({ playerId: id, name: p.displayName, jersey: stint?.jersey, teamId, seasonId: latest?.seasonId, size: 'lg' }, esc)}
+      ${canPhoto ? '<button type="button" class="pp-photo-btn" data-photo-pick>Change photo</button><button type="button" class="pp-photo-btn alt" data-photo-remove>Remove</button><input type="file" accept="image/*" hidden data-photo-file>' : ''}</div>
     <div class="pp-id">
       <h1>${esc(p.displayName)}</h1>
+      <div class="pp-nick" data-nick></div>
       <div class="pp-sub">${teamId ? `<a href="#/team/${esc(latest.seasonId)}/${esc(teamId)}">${teamLogo(teamId, 'tl-row', latest.seasonId)}${esc(team(teamId))}</a>` : ''}${stint?.jersey ? `<span>#${esc(stint.jersey)}</span>` : ''}<span>${isGoalie ? 'Goalie' : 'Skater'}</span></div>
       ${details.length ? `<dl class="pp-bio">${details.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
-      ${teamsHtml}
       ${aka.length ? `<p class="muted pp-aka">Also listed as ${esc(aka.join(', '))}</p>` : ''}
       ${own ? `<p class="pp-edit"><a href="#/signin">${details.length ? 'Edit your details' : 'Add your position, shoots, goal song and more'}</a></p>` : ''}
     </div></header>`;
   if (!data.seasons.length) {
     app.innerHTML = `${header}<p class="muted">No stats recorded yet.</p>`;
+    wirePhoto(app, id);
+    wireNicknames(app.querySelector('[data-nick]'), id, p, { canAdd, canManage, isAdmin }, () => {
+      forget(`/players/${encodeURIComponent(id)}`);
+      forget('/players');
+    });
     return;
   }
 
@@ -167,7 +191,12 @@ export async function pagePlayer(ctx, id) {
   const nights = pr.skateNights || [];
   const nightsHtml = nights.length ? `<h2>Skate nights</h2><div class="card"><table class="pp-tbl"><thead><tr><th class="l">Night</th><th class="l">Where</th><th class="l">Team</th><th class="l">Skill</th></tr></thead><tbody>${nights.map((n) => `<tr><td class="l">${esc(dayName(n.day))}</td><td class="l">${esc(n.location || '–')}</td><td class="l">${esc(n.team || '–')}</td><td class="l">${esc(n.skill || '–')}</td></tr>`).join('')}</tbody></table></div>` : '';
 
-  app.innerHTML = `${header}${tilesHtml}${lastHtml}${seasonHtml}${logHtml}${nightsHtml}`;
+  app.innerHTML = `${header}${teamsHtml}${tilesHtml}${lastHtml}${seasonHtml}${logHtml}${nightsHtml}`;
+  wireNicknames(app.querySelector('[data-nick]'), id, p, { canAdd, canManage, isAdmin }, () => {
+    forget(`/players/${encodeURIComponent(id)}`);
+    forget('/players');
+  });
+  wirePhoto(app, id);
 
   document.getElementById('pp-ctl').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-v]');

@@ -12,7 +12,7 @@ export async function pageStats(ctx, id, mode = {}) {
   const gameType = mode.playoffs ? 'PLAYOFF' : 'REGULAR';
   const which = mode.subs ? 'sub' : 'rostered';
   const [data, names, rosterData] = await Promise.all([api(`/seasons/${season.id}/players?gameType=${gameType}`), teamNames(season.id), api(`/seasons/${season.id}/rosters`).catch(() => ({ rosters: [] }))]);
-  // Jersey numbers for the placeholder avatar. A photo at img/players/<playerId>.jpg replaces it when one exists.
+  // Jersey numbers for the placeholder avatar. A photo at players/<playerId>.jpg replaces it when one exists.
   const jerseyOf = {};
   for (const r of rosterData.rosters || []) if (r.jersey) jerseyOf[r.playerId] = r.jersey;
   const avatar = (p, size = '') => playerAvatar({ playerId: p.playerId, name: p.name, jersey: jerseyOf[p.playerId], teamId: [...p.teams][0], seasonId: season.id, size }, esc);

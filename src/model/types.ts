@@ -76,8 +76,10 @@ export interface SeasonTeam {
 export interface Player {
   id: string; // stable slug, e.g. "keith-jones"
   displayName: string; // First Last, what shows on the site, e.g. "Pete Niphoratos"
-  /** The name people call them, e.g. "Pistol". Secondary to displayName; shown only where we choose to. */
+  /** The nickname people know them by, e.g. "Pistol". Secondary to displayName; this one shows up beside the name. */
   nickname?: string;
+  /** Other nicknames (vanities). Shown on the players page as "aka", and searchable. */
+  akas?: string[];
   fullName?: string;
   email?: string; // used to link a login to the player record
   /** Commissioner rights for the login linked by email. Granted and revoked by other admins. */

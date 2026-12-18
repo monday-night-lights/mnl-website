@@ -552,9 +552,66 @@ export function applyNames(players: Player[], rows: Array<Record<string, string>
     p.displayName = full;
     p.fullName = full;
     const nick = (r.Nickname ?? '').trim();
-    if (nick) p.nickname = nick;
+    // "RAllen", "JoeE", "TomP" are just handles for the name, not nicknames
+    if (nick && !isHandle(nick, full)) p.nickname = nick;
     if (old !== full && !p.aliases.includes(old)) p.aliases.push(old);
+    const akas = akasFrom(full, p.nickname ?? '', p.aliases);
+    if (akas.length) p.akas = akas;
   }
+}
+
+/** First-name-plus-initial style handles: allanz, rallen, joee, jflo. */
+export function isHandle(nick: string, fullName: string): boolean {
+  const a = squash(nick);
+  const t = fullName.split(/\s+/).map(squash).filter(Boolean);
+  if (t.length < 2) return false;
+  const first = t[0]!;
+  const last = t[t.length - 1]!;
+  if (a === first + last) return true;
+  for (let k = 1; k < a.length; k++) {
+    const x = a.slice(0, k);
+    const y = a.slice(k);
+    if (first.startsWith(x) && last.startsWith(y)) return true;
+    if (first.startsWith(y) && last.startsWith(x)) return true;
+  }
+  return false;
+}
+
+const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/**
+ * Old spellings that are really other nicknames (Spicy, Panty Dropper) rather than a respelling of the
+ * name (Dragovic, Cam, Jon Gomaere). Those stay in aliases for searching but are not shown as AKAs.
+ */
+export function akasFrom(fullName: string, nickname: string, aliases: string[]): string[] {
+  const fullSq = squash(fullName);
+  const tokens = fullName.split(/\s+/).map(squash).filter(Boolean);
+  const close = (a: string, b: string) => {
+    if (!a || !b) return false;
+    if (a === b || a.includes(b) || b.includes(a)) return true;
+    // one or two letters off (Gomaere / Goemaere)
+    if (Math.abs(a.length - b.length) > 2 || Math.min(a.length, b.length) < 4) return false;
+    let i = 0;
+    while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    let j = 0;
+    while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+    return Math.max(a.length, b.length) - i - j <= 2;
+  };
+  const out: string[] = [];
+  for (const a of aliases) {
+    const sq = squash(a);
+    if (!sq || sq === squash(nickname)) continue;
+    if (close(sq, fullSq) || tokens.some((t) => t.length >= 3 && close(sq, t) && sq.length >= t.length - 1) ) continue;
+    if (tokens.some((t) => sq === t)) continue;
+    if (out.some((o) => squash(o) === sq || squash(o).startsWith(sq) || sq.startsWith(squash(o)))) {
+      // keep the longer spelling of near-duplicates (Panty / Panty Dropper)
+      const i = out.findIndex((o) => squash(o).startsWith(sq) || sq.startsWith(squash(o)));
+      if (i >= 0 && squash(out[i]!).length < sq.length) out[i] = a;
+      continue;
+    }
+    out.push(a);
+  }
+  return out;
 }
 
 export { HISTORY_SEASONS };

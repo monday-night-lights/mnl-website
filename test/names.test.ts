@@ -24,3 +24,17 @@ describe('First Last names', () => {
     expect(lower.filter((n, i) => lower.indexOf(n) !== i)).toEqual([]);
   });
 });
+
+describe('nicknames and AKAs', () => {
+  it('drops handles like RAllen and keeps real nicknames', async () => {
+    const { isHandle, akasFrom } = await import('../src/import/history/index.js');
+    for (const [n, f] of [['RAllen', 'Ryan Allen'], ['AllanZ', 'Allan Zamierowski'], ['JoeE', 'Joe Ellis'], ['TomP', 'Tom Phillips'], ['JFlo', 'John Floreno']] as const) expect(isHandle(n, f), n).toBe(true);
+    for (const [n, f] of [['Drago', 'Andy Dragovic'], ['Cipps', 'David Cipparone'], ['Whoop', 'Todd Otto'], ['Busta', 'Brian Bustamante']] as const) expect(isHandle(n, f), n).toBe(false);
+  });
+  it('treats respellings as search aliases but other nicknames as AKAs', async () => {
+    const { akasFrom } = await import('../src/import/history/index.js');
+    expect(akasFrom('Andrew Hetes', '', ['Drew', 'Spicy', 'Hetes'])).toEqual(['Spicy']);
+    expect(akasFrom('Jeremy Drager', '', ['Panty Dropper', 'Pantydropper', 'Panty', 'Drager'])).toEqual(['Panty Dropper']);
+    expect(akasFrom('Andy Dragovic', 'Drago', ['Dragovic', 'Andy Dragovic', 'Drago'])).toEqual([]);
+  });
+});

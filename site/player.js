@@ -4,6 +4,7 @@ import { teamLogo, playerAvatar, seasonOrder } from './teams.js';
 import { currentUser } from './auth.js';
 import { me } from './api-auth.js';
 import { positionLabel, dayName } from './profile.js';
+import { wireNicknames } from './nick.js';
 
 const ZERO = () => ({ gp: 0, goals: 0, assists: 0, points: 0, pim: 0, gs: 0, w: 0, l: 0, ga: 0, so: 0 });
 const add = (a, b) => Object.fromEntries(Object.keys(ZERO()).map((k) => [k, (a[k] || 0) + (b?.[k] || 0)]));
@@ -12,7 +13,7 @@ const goalieish = (t) => t.gs > 0 && t.gs * 2 >= t.gp;
 const any = (t) => t && (t.gp || t.goals || t.assists || t.pim || t.gs || t.w || t.l || t.so);
 
 export async function pagePlayer(ctx, id) {
-  const { app, api, esc, n2, shortDate, seasonsData, teamNames } = ctx;
+  const { app, api, esc, n2, shortDate, seasonsData, teamNames, forget = () => {} } = ctx;
   const [data, seasonList] = await Promise.all([api(`/players/${encodeURIComponent(id)}`), seasonsData()]);
   const p = data.player;
   data.seasons.sort((a, b) => seasonOrder(b.seasonId) - seasonOrder(a.seasonId)); // newest first; Fall follows Spring of the same year
@@ -54,14 +55,21 @@ export async function pagePlayer(ctx, id) {
     }
   }
   const teamsHtml = stops.length > 1 ? `<div class="pp-teams"><span class="muted">Teams</span>${stops.map((x) => `<a href="#/team/${esc(x.seasonId)}/${esc(x.teamId)}" title="${esc(x.from === x.to ? x.from : `${x.from} to ${x.to}`)}">${teamLogo(x.teamId, 'tl-row', x.seasonId)}${esc(team(x.teamId))} <small class="muted">${esc(x.from === x.to ? x.from : `${x.from} – ${x.to}`)}</small></a>`).join('<span class="muted">&rsaquo;</span>')}</div>` : '';
-  const aka = (p.aliases || []).filter((a) => a !== p.displayName && a !== p.nickname);
+  const aka = [];
   let own = false;
-  if (currentUser()) own = await me().then((w) => w.player?.id === id).catch(() => false);
+  let canAdd = false;
+  let canManage = false;
+  if (currentUser()) {
+    const w = await me().catch(() => null);
+    own = w?.player?.id === id;
+    canAdd = Boolean(w?.player || w?.isAdmin);
+    canManage = own || w?.isAdmin === true;
+  }
   const header = `<header class="pp-head">
     ${playerAvatar({ playerId: id, name: p.displayName, jersey: stint?.jersey, teamId, seasonId: latest?.seasonId, size: 'lg' }, esc)}
     <div class="pp-id">
       <h1>${esc(p.displayName)}</h1>
-      ${p.nickname ? `<div class="pp-nick">\u201C${esc(p.nickname)}\u201D</div>` : ''}
+      <div class="pp-nick" data-nick></div>
       <div class="pp-sub">${teamId ? `<a href="#/team/${esc(latest.seasonId)}/${esc(teamId)}">${teamLogo(teamId, 'tl-row', latest.seasonId)}${esc(team(teamId))}</a>` : ''}${stint?.jersey ? `<span>#${esc(stint.jersey)}</span>` : ''}<span>${isGoalie ? 'Goalie' : 'Skater'}</span></div>
       ${details.length ? `<dl class="pp-bio">${details.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
       ${teamsHtml}
@@ -70,6 +78,10 @@ export async function pagePlayer(ctx, id) {
     </div></header>`;
   if (!data.seasons.length) {
     app.innerHTML = `${header}<p class="muted">No stats recorded yet.</p>`;
+    wireNicknames(app.querySelector('[data-nick]'), id, p, { canAdd, canManage }, () => {
+      forget(`/players/${encodeURIComponent(id)}`);
+      forget('/players');
+    });
     return;
   }
 
@@ -169,6 +181,10 @@ export async function pagePlayer(ctx, id) {
   const nightsHtml = nights.length ? `<h2>Skate nights</h2><div class="card"><table class="pp-tbl"><thead><tr><th class="l">Night</th><th class="l">Where</th><th class="l">Team</th><th class="l">Skill</th></tr></thead><tbody>${nights.map((n) => `<tr><td class="l">${esc(dayName(n.day))}</td><td class="l">${esc(n.location || '–')}</td><td class="l">${esc(n.team || '–')}</td><td class="l">${esc(n.skill || '–')}</td></tr>`).join('')}</tbody></table></div>` : '';
 
   app.innerHTML = `${header}${tilesHtml}${lastHtml}${seasonHtml}${logHtml}${nightsHtml}`;
+  wireNicknames(app.querySelector('[data-nick]'), id, p, { canAdd, canManage }, () => {
+    forget(`/players/${encodeURIComponent(id)}`);
+    forget('/players');
+  });
 
   document.getElementById('pp-ctl').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-v]');

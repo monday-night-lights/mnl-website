@@ -9,7 +9,7 @@
  * with), compares it with the new one, writes what changed, then deletes only the old history
  * items that no longer exist (the merged-away duplicates). Nothing else is touched.
  *
- * Emails, admin rights and profile details already saved on a player are kept; when a merged-away
+ * Emails, admin rights, profile details and nicknames already saved on a player are kept; when a merged-away
  * duplicate had them, they move to the player it was merged into (if that one has none).
  * Items the importer does not own (live games, draft notes, trades) are never changed, but any that
  * point at a merged-away player are listed so you can look at them.
@@ -85,7 +85,7 @@ const playerKeys = (id: string) => [
 ];
 const touched = new Set<string>([...changed.filter((i) => i.SK === 'META' && i.PK.startsWith('PLAYER#')).map((i) => (i as unknown as Player).id), ...winnerOf.keys(), ...winnerOf.values()]);
 const live = await getMany([...touched].flatMap(playerKeys));
-const LIVE_FIELDS = ['email', 'isAdmin', 'profile'] as const;
+const LIVE_FIELDS = ['email', 'isAdmin', 'profile', 'nickname', 'akas'] as const;
 const carry = new Map<string, Record<string, unknown>>(); // winner id -> live fields to keep
 for (const id of touched) {
   const it = live.get(key(playerKeys(id)[0]!));
@@ -96,7 +96,8 @@ for (const id of touched) {
   const target = winnerOf.get(id) ?? id;
   const cur = carry.get(target) ?? {};
   for (const [k, v] of Object.entries(f)) {
-    if (cur[k] === undefined) cur[k] = v;
+    if (k === 'akas') cur[k] = [...new Set([...((cur[k] as string[] | undefined) ?? []), ...(v as string[])])];
+    else if (cur[k] === undefined) cur[k] = v;
     else if (winnerOf.has(id)) console.log(`  NOTE ${id} (merged into ${target}) also had ${k}; kept the one on ${target}`);
   }
   carry.set(target, cur);
@@ -104,7 +105,11 @@ for (const id of touched) {
 }
 const toWrite = changed.map((i) => {
   const id = (i as unknown as Player).id;
-  return i.SK.startsWith('PLAYER#') || (i.PK.startsWith('PLAYER#') && i.SK === 'META') ? { ...i, ...(carry.get(id) ?? {}) } : i;
+  if (!(i.SK.startsWith('PLAYER#') || (i.PK.startsWith('PLAYER#') && i.SK === 'META'))) return i;
+  const kept = carry.get(id) ?? {};
+  const akas = [...new Set([...(((i as unknown as Player).akas) ?? []), ...((kept.akas as string[] | undefined) ?? [])])];
+  // nicknames people added or chose on the site win over the import's
+  return { ...i, ...kept, ...(akas.length ? { akas } : {}) };
 });
 
 // anything else in the table that points at a merged-away player

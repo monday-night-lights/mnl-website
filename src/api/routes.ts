@@ -430,6 +430,66 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
   return respond(200, { login, player: { ...publicPlayer(next), hasEmail: Boolean(next.email), isAdmin: next.isAdmin === true } });
 };
 
+/**
+ * Nicknames. Anyone signed in with a player record can add one to anyone (it goes in as an AKA). The player
+ * themselves, or the commissioner, can also remove nicknames and choose the primary one that shows beside the name.
+ * Body: { add?: "Spicy", remove?: "Spicy", primary?: "Spicy" | null }
+ */
+const nicknamesRoute: Handler = async (event, { id }) => {
+  const caller = await requireCaller(event);
+  if (!caller.player && !caller.isAdmin) throw new HttpError(403, 'Only league players can add nicknames', 'NOT_LINKED');
+  const cur = await getItem<Player>(keys.player(id!));
+  if (!cur) throw new HttpError(404, `No player ${id}`);
+  const b = parseBody(event);
+  const own = caller.player?.id === id || caller.isAdmin;
+  const same = (a: string, c: string) => a.trim().toLowerCase() === c.trim().toLowerCase();
+  const clean = (v: unknown, what: string): string => {
+    if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, `${what} must be some text`);
+    const t = v.trim().replace(/\s+/g, ' ');
+    if (t.length > 30) throw new HttpError(400, `${what} is too long (30 characters at most)`);
+    return t;
+  };
+  let nickname = cur.nickname;
+  let akas = [...(cur.akas ?? [])];
+  if ('add' in b) {
+    const t = clean(b.add, 'The nickname');
+    const known = [cur.displayName, cur.fullName ?? '', nickname ?? '', ...akas];
+    if (!known.some((k) => k && same(k, t))) {
+      if (!nickname && caller.player?.id === id) nickname = t;
+      else {
+        if (akas.length >= 8) throw new HttpError(409, 'That player already has plenty of nicknames', 'TOO_MANY');
+        akas.push(t);
+      }
+    }
+  }
+  if ('remove' in b) {
+    if (!own) throw new HttpError(403, 'Only that player or the commissioner can remove a nickname', 'ADMIN_ONLY');
+    const t = clean(b.remove, 'The nickname');
+    akas = akas.filter((a) => !same(a, t));
+    if (nickname && same(nickname, t)) nickname = undefined;
+  }
+  if ('primary' in b) {
+    if (!own) throw new HttpError(403, 'Only that player or the commissioner can choose the main nickname', 'ADMIN_ONLY');
+    const old = nickname;
+    if (b.primary === null) nickname = undefined;
+    else {
+      const t = clean(b.primary, 'The nickname');
+      nickname = t;
+      akas = akas.filter((a) => !same(a, t));
+    }
+    if (old && (!nickname || !same(old, nickname)) && !akas.some((a) => same(a, old))) akas.push(old);
+  }
+  const next: Player = { ...(strip(cur) as Player) };
+  if (nickname) next.nickname = nickname;
+  else delete next.nickname;
+  if (akas.length) next.akas = akas;
+  else delete next.akas;
+  await putItem({ ...next, ...keys.playerDirectory(id!) });
+  await putItem({ ...next, ...keys.player(id!) });
+  forgetPlayers();
+  return respond(200, { nickname: next.nickname ?? null, akas: next.akas ?? [] });
+};
+
 /** A signed-in player edits their own public details. Send only the fields to change; null or empty clears one. */
 const patchMyProfileRoute: Handler = async (event) => {
   const caller = await requireCaller(event);
@@ -580,6 +640,7 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['POST', '/games/:id/reopen', reopenRoute],
   ['POST', '/players', addPlayerRoute],
   ['PATCH', '/me/profile', patchMyProfileRoute],
+  ['PATCH', '/players/:id/nicknames', nicknamesRoute],
   ['PATCH', '/players/:id', patchPlayerRoute],
   ['GET', '/admin/players', adminPlayersRoute],
   ...seasonSetupRoutes,

@@ -39,6 +39,7 @@ function api(path) {
 }
 
 // Uncached read, for pages that refresh themselves (live games).
+const forget = (path) => cache.delete(path);
 const fresh = (path) => fetch(API + path, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
 
 const n1 = (x) => (Number.isFinite(x) ? x.toFixed(1) : '–');
@@ -246,9 +247,9 @@ async function pagePlayers() {
   const body = document.getElementById('plist');
   const draw = (q) => {
     const s = q.trim().toLowerCase();
-    const hit = players.filter((p) => !s || [p.displayName, p.fullName, ...(p.aliases || [])].filter(Boolean).some((n) => n.toLowerCase().includes(s)));
+    const hit = players.filter((p) => !s || [p.displayName, p.fullName, p.nickname, ...(p.akas || []), ...(p.aliases || [])].filter(Boolean).some((n) => n.toLowerCase().includes(s)));
     body.innerHTML = hit.length
-      ? hit.map((p) => `<tr><td class="l"><a href="#/player/${esc(p.id)}">${esc(p.displayName)}</a></td><td class="l muted">${esc([p.nickname, ...(p.aliases || [])].filter((a, i, arr) => a && a !== p.displayName && arr.indexOf(a) === i).slice(0, 3).join(', '))}</td></tr>`).join('')
+      ? hit.map((p) => `<tr><td class="l"><a href="#/player/${esc(p.id)}">${esc(p.displayName)}</a></td><td class="l muted">${p.nickname ? `<b class="nick-list">\u201C${esc(p.nickname)}\u201D</b>` : ''}${(p.akas || []).length ? ` <span class="nick-aka-list">aka ${esc(p.akas.join(', '))}</span>` : ''}</td></tr>`).join('')
       : '<tr><td class="l muted">Nobody by that name.</td></tr>';
   };
   draw('');
@@ -350,7 +351,7 @@ async function route() {
     else if (page === 'schedule') await pageSchedule(a, { playoffs: b === 'playoffs' || c === 'playoffs', team: b === 'team' ? c : d });
     else if (page === 'team') (a && b ? await pageTeam(a, b) : notFound());
     else if (page === 'players') await pagePlayers();
-    else if (page === 'player') (a ? await pagePlayer({ app, api, esc, n2, shortDate, seasonsData, teamNames }, a) : notFound());
+    else if (page === 'player') (a ? await pagePlayer({ app, api, esc, n2, shortDate, seasonsData, teamNames, forget }, a) : notFound());
     else if (page === 'history') await pageHistory();
     else if (page === 'trades') await pageTrades({ app, api, fresh, esc, longDate, pickSeason, seasonPicker, empty }, a);
     else if (page === 'draft') await pageDraft({ app, api, fresh, esc, pickSeason, seasonPicker, empty }, a, b === 'trade' ? c : null);

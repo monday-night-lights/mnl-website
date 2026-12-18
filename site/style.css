@@ -293,3 +293,20 @@ td.strong, th.strong { font-weight: 700; }
 .gm-pick select { flex: 1; max-width: 280px; }
 
 .pp-nick { color: var(--muted); font-weight: 600; margin-top: 2px; }
+
+/* Nicknames */
+.pp-nick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 24px; }
+.pp-nick:empty { display: none; }
+.nick-main { font-weight: 700; color: var(--ink); }
+.nick-aka { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; }
+.nick-chip { display: inline-flex; align-items: center; gap: 2px; background: #eef2f7; border-radius: 999px; padding: 1px 4px 1px 10px; font-weight: 600; color: var(--ink); }
+.nick-x, .nick-star { font: inherit; font-size: 14px; line-height: 1; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 4px; border-radius: 4px; }
+.nick-x:hover, .nick-star:hover { color: var(--accent); background: #dfe8f3; }
+.nick-add { font: inherit; font-size: 13px; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; }
+.nick-add:hover { text-decoration: underline; }
+.nick-form { display: inline-flex; gap: 6px; align-items: center; }
+.nick-form input { font: inherit; font-size: 14px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; width: 150px; }
+.nick-go { font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: var(--accent); border: 0; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+.nick-cancel { font: inherit; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 16px; }
+.nick-list { color: var(--ink); }
+.nick-aka-list { font-size: 13px; }

@@ -3,6 +3,8 @@
  * served from memory. Nothing touches AWS and nothing is saved.
  *
  *   npm run dev:site            then open http://localhost:5173
+ *   npm run dev:watch           same, and restarts when server code changes. Page files in site/ are read
+ *                               fresh on every request, so just refresh the browser after an edit.
  */
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
@@ -95,5 +97,5 @@ createServer(async (req, res) => {
     res.writeHead(404).end('Not found');
     return;
   }
-  res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+  res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(readFileSync(file));
 }).listen(port, () => console.log(`Site on http://localhost:${port} (league history from memory, nothing saved)`));

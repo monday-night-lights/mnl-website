@@ -51,7 +51,7 @@ td.strong, th.strong { font-weight: 700; }
 .cut td { border-top: 2px solid var(--head); }
 .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 .grid .card h3 { margin: 0; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 15px; }
-.rank { color: var(--muted); width: 28px; }
+.rank { color: var(--muted); display: inline-block; min-width: 20px; margin-right: 14px; }
 .day { margin: 22px 0 6px; font-weight: 700; }
 .game { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .game:last-child { border-bottom: 0; }

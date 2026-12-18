@@ -13,6 +13,7 @@
  *   SEASON#<id>      ENTRY#<playerId>                          SeasonEntry (signed up for the season)
  *   SEASON#<id>      DPICK#<overall>                           DraftPickInfo (keeper, note, acquired from)
  *   SEASON#<id>      DTRADE#<tradeId>                          DraftTrade
+ *   SEASON#<id>      PTRADE#<date>#<tradeId>                   PlayerTrade (in-season player trade)
  *   SEASON#<id>      STINT#<playerId>#<startDate>#<teamId>     RosterStint
  *   SEASON#<id>      GAME#<date>#<gameId>                      Game (schedule copy)
  *   SEASON#<id>      TOTAL#<playerId>#<teamId>#<R|S>#<G|P>         SeasonTotal (old seasons)
@@ -52,6 +53,7 @@ export const keys = {
   entry: (seasonId: string, playerId: string) => ({ PK: `SEASON#${seasonId}`, SK: `ENTRY#${playerId}` }),
   draftPick: (seasonId: string, overall: number) => ({ PK: `SEASON#${seasonId}`, SK: `DPICK#${String(overall).padStart(3, '0')}` }),
   draftTrade: (seasonId: string, tradeId: string) => ({ PK: `SEASON#${seasonId}`, SK: `DTRADE#${tradeId}` }),
+  playerTrade: (seasonId: string, date: string, tradeId: string) => ({ PK: `SEASON#${seasonId}`, SK: `PTRADE#${date}#${tradeId}` }),
   seasonGame: (seasonId: string, date: string, gameId: string) => ({
     PK: `SEASON#${seasonId}`,
     SK: `GAME#${date}#${gameId}`,
@@ -91,6 +93,7 @@ export const prefixes = {
   stints: 'STINT#',
   entries: 'ENTRY#',
   draftPicks: 'DPICK#',
+  playerTrades: 'PTRADE#',
   draftTrades: 'DTRADE#',
   games: 'GAME#',
   totals: 'TOTAL#',

@@ -38,6 +38,7 @@ import {
 import { cleanPlay } from './validate.js';
 import { seasonSetupRoutes } from './season-setup.js';
 import { draftRoutes } from './draft.js';
+import { tradeRoutes } from './trades.js';
 
 type Params = Record<string, string>;
 type Handler = (event: HttpEvent, params: Params) => Promise<HttpResult>;
@@ -525,6 +526,7 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['GET', '/admin/players', adminPlayersRoute],
   ...seasonSetupRoutes,
   ...draftRoutes,
+  ...tradeRoutes,
 ];
 
 export function match(method: string, path: string): { handler: Handler; params: Params } | 'METHOD' | undefined {

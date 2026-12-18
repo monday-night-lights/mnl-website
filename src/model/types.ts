@@ -332,3 +332,17 @@ export interface DraftTrade {
   picks: Array<{ overall: number; fromTeamId: string; toTeamId: string }>;
   note?: string;
 }
+
+/**
+ * An in-season trade of players (never picks). Each move closes the player's open
+ * roster stint the day before `date` and opens a new one on the new team.
+ */
+export interface PlayerTrade {
+  id: string;
+  seasonId: string;
+  date: ISODate;
+  teamIds: string[];
+  moves: Array<{ playerId: string; fromTeamId: string; toTeamId: string; jersey?: string; oldStintStart: ISODate }>;
+  note?: string;
+  createdAt: ISOTimestamp;
+}

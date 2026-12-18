@@ -70,3 +70,18 @@ Everyone sees the result in the Notes column: a Keeper tag, the note, and
 - API: `GET /seasons/:id/draft`, `PATCH /seasons/:id/draft/picks/:overall`,
   `POST /seasons/:id/draft/trades`, `DELETE .../trades/:id`,
   (writes are admin only).
+
+## In-season player trades
+
+Admin: the **Trades** section at the bottom of `#/admin/seasons/<id>`. Pick two
+teams, tick the players moving, set the effective date, record. Players only,
+never picks. Public list: `#/trades/<season>` (link on the Seasons page).
+
+Each trade ends the player's roster stint the day before the date and starts a
+new one on the new team, so games before the date count for the old team and
+later games for the new one (and the player is a sub, not rostered, for the old
+team afterwards). Undo is allowed until a traded player has played for the new
+team, or if they were traded again.
+
+API: `GET /seasons/:id/player-trades` (public), `POST` (admin, `{ date, note?, moves: [{ playerId, toTeamId, jersey? }] }`),
+`DELETE /seasons/:id/player-trades/:tradeId` (admin, undo).

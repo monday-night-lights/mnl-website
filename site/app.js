@@ -7,6 +7,7 @@ import { pagePlayer } from './player.js';
 import { pageGame } from './game.js';
 import { teamLogo } from './teams.js';
 import { pageDraft } from './draft.js';
+import { pageTrades } from './trades.js';
 import { currentUser } from './auth.js';
 import { me } from './api-auth.js';
 import { leave, pageScoreGame, pageScoreList } from './score.js';
@@ -254,10 +255,10 @@ async function pagePlayers() {
 async function pageHistory() {
   const seasons = await seasonsData();
   const list = (type) => seasons.filter((s) => s.type === type)
-    .map((s) => `<tr><td class="l"><b>${esc(s.name)}</b></td><td><a href="#/standings/${esc(s.id)}">Standings</a></td><td><a href="#/stats/${esc(s.id)}">Stats</a></td><td><a href="#/schedule/${esc(s.id)}">Schedule</a></td><td><a href="#/draft/${esc(s.id)}">Draft</a></td></tr>`);
+    .map((s) => `<tr><td class="l"><b>${esc(s.name)}</b></td><td><a href="#/standings/${esc(s.id)}">Standings</a></td><td><a href="#/stats/${esc(s.id)}">Stats</a></td><td><a href="#/schedule/${esc(s.id)}">Schedule</a></td><td><a href="#/draft/${esc(s.id)}">Draft</a></td><td><a href="#/trades/${esc(s.id)}">Trades</a></td></tr>`);
   app.innerHTML = `<h1>Seasons</h1>
-    <h2>Fall</h2><p class="muted">The serious season. Fall stats roll into all-time totals.</p>${table([{ t: 'Season', l: true }, '', '', '', ''], list('FALL'))}
-    <h2>Spring</h2><p class="muted">Tracked on its own and not part of all-time stats.</p>${table([{ t: 'Season', l: true }, '', '', '', ''], list('SPRING'))}`;
+    <h2>Fall</h2><p class="muted">The serious season. Fall stats roll into all-time totals.</p>${table([{ t: 'Season', l: true }, '', '', '', '', ''], list('FALL'))}
+    <h2>Spring</h2><p class="muted">Tracked on its own and not part of all-time stats.</p>${table([{ t: 'Season', l: true }, '', '', '', '', ''], list('SPRING'))}`;
 }
 
 const empty = () => (app.innerHTML = '<h1>Nothing here yet</h1><p class="muted">No seasons have been loaded.</p>');
@@ -315,6 +316,7 @@ async function route() {
     else if (page === 'players') await pagePlayers();
     else if (page === 'player') (a ? await pagePlayer({ app, api, esc, n2, shortDate, seasonsData, teamNames }, a) : notFound());
     else if (page === 'history') await pageHistory();
+    else if (page === 'trades') await pageTrades({ app, api, fresh, esc, longDate, pickSeason, seasonPicker, empty }, a);
     else if (page === 'draft') await pageDraft({ app, api, fresh, esc, pickSeason, seasonPicker, empty }, a, b === 'trade' ? c : null);
     else if (page === 'signin') pageSignIn();
     else if (page === 'score') (a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());

@@ -45,11 +45,14 @@ async function drawList() {
 // ---------------------------------------------------------------------------
 
 async function load() {
-  const [setup, dir, all] = await Promise.all([
+  const [setup, dir, all, tr] = await Promise.all([
     call('GET', `/seasons/${encodeURIComponent(S.id)}/setup`),
     fetch((window.MNL && window.MNL.apiUrl) + '/players').then((r) => r.json()),
     call('GET', '/admin/seasons'),
+    call('GET', `/seasons/${encodeURIComponent(S.id)}/player-trades`, undefined, { signedIn: false }),
   ]);
+  S.trades = tr.trades;
+  S.tradeSel = new Set();
   S.setup = setup;
   S.directory = dir.players;
   S.seasons = all.seasons;
@@ -113,7 +116,28 @@ function draw() {
         <td><input class="field" data-ss-f="jersey" value="${esc(e.jersey ?? '')}" style="width:48px" ${e.teamId ? '' : 'disabled'}></td>
         <td><input class="field" data-ss-f="salary" value="${esc(e.salary ?? '')}" style="width:64px" inputmode="decimal" placeholder="&ndash;"></td>
         <td class="table-actions"><button class="btn small danger" data-ss="remove" data-pid="${esc(e.playerId)}">Remove</button></td></tr>`).join('')
-        || '<tr><td class="muted" colspan="8">No players yet. Import last season or add people above.</td></tr>'}</tbody></table></div>`);
+        || '<tr><td class="muted" colspan="8">No players yet. Import last season or add people above.</td></tr>'}</tbody></table></div>
+    ${tradeSection()}`);
+}
+
+// In-season player trades: players only, effective from a date.
+function tradeSection() {
+  const { seasonTeams, entries } = S.setup;
+  if (seasonTeams.length < 2) return '';
+  S.ta = S.ta && seasonTeams.some((t) => t.teamId === S.ta) ? S.ta : seasonTeams[0].teamId;
+  S.tb = S.tb && S.tb !== S.ta && seasonTeams.some((t) => t.teamId === S.tb) ? S.tb : seasonTeams.find((t) => t.teamId !== S.ta).teamId;
+  const opts = (cur) => seasonTeams.map((t) => `<option value="${esc(t.teamId)}" ${t.teamId === cur ? 'selected' : ''}>${esc(teamName(t.teamId))}</option>`).join('');
+  const roster = (team) => entries.filter((e) => e.teamId === team).map((e) => `<label style="display:block"><input type="checkbox" data-ss-tp="${esc(e.playerId)}" data-team="${esc(team)}" ${S.tradeSel.has(e.playerId) ? 'checked' : ''}> ${esc(e.displayName)}</label>`).join('') || '<span class="muted">No players on this team.</span>';
+  const names = Object.fromEntries(S.setup.entries.map((e) => [e.playerId, e.displayName]));
+  return `<h2>Trades</h2>
+    <p class="muted">Trade players between teams during the season. Stats before the date stay with the old team. Picks are not part of in-season trades.</p>
+    <div class="card" style="padding:12px 14px"><div class="bar" style="gap:24px;align-items:flex-start">
+      <div><select class="field" data-ss-ta style="width:auto">${opts(S.ta)}</select><div style="margin-top:6px">${roster(S.ta)}</div></div>
+      <div><select class="field" data-ss-tb style="width:auto">${opts(S.tb)}</select><div style="margin-top:6px">${roster(S.tb)}</div></div></div>
+      <div class="bar"><label class="muted">Effective <input class="field" type="date" data-ss-tdate value="${new Date().toISOString().slice(0, 10)}" style="width:auto"></label>
+        <input class="field" data-ss-tnote placeholder="Note (optional)" style="width:200px"><button class="btn primary small" data-ss="trade">Record trade</button></div></div>
+    ${S.trades.length ? `<div class="card"><table><tbody>${S.trades.map((t) => `<tr><td class="l"><b>${esc(t.date)}</b> ${t.moves.map((m) => `${esc(m.displayName)} <span class="muted">${esc(teamName(m.fromTeamId))} &rarr; ${esc(teamName(m.toTeamId))}</span>`).join(', ')}${t.note ? ` <span class="muted">&mdash; ${esc(t.note)}</span>` : ''}</td>
+      <td class="table-actions"><button class="btn small danger" data-ss="undotrade" data-id="${esc(t.id)}">Undo</button></td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
 
 async function act(fn, done) {
@@ -194,6 +218,23 @@ document.addEventListener('click', (e) => {
       await call('DELETE', `/seasons/${sid()}/entries/${encodeURIComponent(b.dataset.pid)}`);
       await load();
     }, 'Removed');
+  } else if (a === 'trade') {
+    const moves = [...S.tradeSel].map((pid) => {
+      const e = S.setup.entries.find((x) => x.playerId === pid);
+      return { playerId: pid, toTeamId: e.teamId === S.ta ? S.tb : S.ta };
+    });
+    if (!moves.length) return toast('Tick the players who are being traded', true);
+    const date = q('[data-ss-tdate]').value;
+    act(async () => {
+      await call('POST', `/seasons/${sid()}/player-trades`, { date, note: q('[data-ss-tnote]').value, moves });
+      await load();
+    }, 'Trade recorded');
+  } else if (a === 'undotrade') {
+    if (!confirm('Undo this trade? The players go back to their old teams.')) return;
+    act(async () => {
+      await call('DELETE', `/seasons/${sid()}/player-trades/${encodeURIComponent(b.dataset.id)}`);
+      await load();
+    }, 'Trade undone');
   } else if (a === 'filter') {
     S.filter = b.dataset.f;
     draw();
@@ -214,6 +255,18 @@ document.addEventListener('change', (e) => {
   if (el.matches('[data-ss-addteam]') && el.value) {
     S.teamDraft.push(el.value);
     draw();
+    return;
+  }
+  if (el.matches('[data-ss-ta]') || el.matches('[data-ss-tb]')) {
+    if (el.matches('[data-ss-ta]')) S.ta = el.value;
+    else S.tb = el.value;
+    S.tradeSel = new Set();
+    draw();
+    return;
+  }
+  if (el.matches('[data-ss-tp]')) {
+    if (el.checked) S.tradeSel.add(el.dataset.ssTp);
+    else S.tradeSel.delete(el.dataset.ssTp);
     return;
   }
   const f = el.dataset.ssF;

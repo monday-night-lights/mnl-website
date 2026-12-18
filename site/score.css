@@ -14,7 +14,7 @@
 .board .sub { text-align: center; font-size: 13px; opacity: .8; margin-top: 4px; }
 .tabs { display: flex; gap: 6px; margin: 8px 0 12px; }
 .tabs .btn { flex: 1; padding: 10px 4px; }
-.tabs .btn.on { background: var(--head); color: #fff; border-color: var(--head); }
+.tabs .btn.on { background: #2a5fb0; color: #fff; border-color: #2a5fb0; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
 .two .btn { min-height: 64px; font-size: 18px; }
 .two .btn.pen { min-height: 48px; font-size: 15px; }
@@ -23,9 +23,9 @@
 .plays .who { font-weight: 700; }
 .plays .meta { color: var(--muted); font-size: 14px; }
 .plays .acts { margin-top: 6px; display: flex; gap: 8px; }
-.pill { display: inline-block; border-radius: 99px; padding: 1px 9px; font-size: 12px; font-weight: 700; background: #e8eef5; color: var(--muted); margin-left: 4px; }
-.pill.live { background: #fde6e3; color: var(--bad); }
-.pill.dup { background: #fff2cc; color: #8a6100; }
+.pill { display: inline-block; border-radius: 99px; padding: 1px 9px; font-size: 12px; font-weight: 700; background: #1f2c47; color: var(--muted); margin-left: 4px; }
+.pill.live { background: #3a1b1f; color: var(--bad); }
+.pill.dup { background: #3a3010; color: #f0c040; }
 .lineup-team { margin-bottom: 18px; }
 .lineup-team h3 { margin-top: 0; }
 .prow { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px 6px 12px; margin-bottom: 6px; }
@@ -42,14 +42,14 @@
 .sheet input[type=text], .sheet input[type=search], .field { font: inherit; padding: 11px 12px; border: 1px solid var(--line); border-radius: 8px; width: 100%; }
 .sheet .foot { display: flex; gap: 10px; margin-top: 18px; }
 .sheet .foot .btn { flex: 1; }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; background: #14202e; color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 30; max-width: 90vw; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; background: #2a3a5c; color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 30; max-width: 90vw; }
 .toast.bad { background: var(--bad); }
-.netbad { background: #fff2cc; border: 1px solid #f0dca0; color: #8a6100; padding: 6px 12px; border-radius: 8px; font-size: 14px; margin-bottom: 8px; }
+.netbad { background: #3a3010; border: 1px solid #6a5a20; color: #f0c040; padding: 6px 12px; border-radius: 8px; font-size: 14px; margin-bottom: 8px; }
 .check { list-style: none; padding: 0; margin: 8px 0; }
 .check li::before { content: "○ "; color: var(--muted); }
 .check li.ok::before { content: "✓ "; color: var(--good); }
 .glist .card { margin-bottom: 10px; padding: 12px 14px; display: block; color: var(--ink); text-decoration: none; }
-.glist a.card:hover { background: #e3ebf5; text-decoration: none; }
+.glist a.card:hover { background: #1a2740; text-decoration: none; }
 .acct { margin-left: auto; display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .acct a, .acct button { color: #cfe0f2; background: none; border: 0; font: inherit; cursor: pointer; padding: 4px 8px; }
 .acct a:hover, .acct button:hover { text-decoration: underline; }

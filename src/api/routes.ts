@@ -20,6 +20,7 @@ import { applyEvents, possibleDuplicateGoals, score } from '../engine/plays.js';
 import { isSubFor } from '../engine/roster.js';
 import { computeStandings } from '../engine/standings.js';
 import { finalizeGame } from '../engine/statlines.js';
+import { threeStars, type StarVote } from '../engine/stars.js';
 import { forgetPlayers, loadPlayers, requireAdmin, requireCaller, type Caller } from './auth.js';
 import { batchWrite, getItem, putItem, query, strip } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
@@ -500,6 +501,57 @@ const adminPlayersRoute: Handler = async (event) => {
 };
 
 // ---------------------------------------------------------------------------
+// Three stars of the game (any signed-in league player votes)
+// ---------------------------------------------------------------------------
+
+/** Players who took part in a game: its lineup, or the stat lines of games without one. */
+async function gameParticipants(id: string): Promise<Set<string>> {
+  const [lineups, lines] = await Promise.all([
+    query<Lineup>(`GAME#${id}`, { prefix: prefixes.lineups }),
+    query<StatLine>(`GAME#${id}`, { prefix: prefixes.lines }),
+  ]);
+  return new Set([...lineups.map((l) => l.playerId), ...lines.filter((l) => l.gp).map((l) => l.playerId)]);
+}
+
+const starsRoute: Handler = async (_e, { id }) => {
+  await loadGame(id!);
+  const votes = await query<StarVote>(`GAME#${id}`, { prefix: prefixes.votes });
+  const result = threeStars(votes);
+  const names = new Map((await loadPlayers()).map((p) => [p.id, p.displayName]));
+  return respond(200, {
+    voteCount: result.voteCount,
+    minVotes: result.minVotes,
+    stars: result.stars?.map((s) => ({ ...s, displayName: names.get(s.playerId) ?? s.playerId })) ?? null,
+  });
+};
+
+const myVoteRoute: Handler = async (event, { id }) => {
+  const c = await requireCaller(event);
+  const vote = c.player ? await getItem<StarVote>(keys.starVote(id!, c.player.id)) : undefined;
+  return respond(200, { canVote: !!c.player, picks: vote?.picks ?? null });
+};
+
+const castVoteRoute: Handler = async (event, { id }) => {
+  const c = await requireCaller(event);
+  if (!c.player) throw new HttpError(403, 'Link your email to a league player to vote', 'NOT_LINKED');
+  const game = await loadGame(id!);
+  if (game.status !== 'FINAL') throw new HttpError(409, 'Voting opens when the game is final', 'NOT_FINAL');
+  const picks = (parseBody(event).picks as unknown[]) ?? [];
+  if (!Array.isArray(picks) || picks.length !== 3 || picks.some((p) => typeof p !== 'string')) {
+    throw new HttpError(400, 'Pick three players, first star first');
+  }
+  const ids = picks as string[];
+  if (new Set(ids).size !== 3) throw new HttpError(400, 'Pick three different players');
+  if (ids.includes(c.player.id)) throw new HttpError(400, 'You cannot vote for yourself', 'SELF_VOTE');
+  const playedIn = await gameParticipants(id!);
+  const outsider = ids.find((p) => !playedIn.has(p));
+  if (outsider) throw new HttpError(400, 'You can only pick players who played in this game');
+  const vote: StarVote & { gameId: string } = { gameId: id!, voterId: c.player.id, picks: ids, votedAt: new Date().toISOString() };
+  await putItem({ ...vote, ...keys.starVote(id!, c.player.id) });
+  return respond(200, { picks: ids });
+};
+
+// ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
 
@@ -513,6 +565,9 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['GET', '/players/:id', playerRoute],
   ['GET', '/games/:id', gameRoute],
   ['GET', '/games/:id/events', eventsRoute],
+  ['GET', '/games/:id/stars', starsRoute],
+  ['GET', '/games/:id/my-vote', myVoteRoute],
+  ['POST', '/games/:id/vote', castVoteRoute],
   ['GET', '/me', meRoute],
   ['POST', '/games/:id/start', startRoute],
   ['POST', '/games/:id/lineup', setLineupRoute],

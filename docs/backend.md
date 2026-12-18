@@ -136,3 +136,19 @@ tofu plan
 
 Both the table and the user pool have deletion protection on. To tear them
 down on purpose, turn it off in `infra/`, apply, then destroy.
+
+## Three stars of the game
+
+Any signed-in league player can vote on a finished game: three different
+players who played in it, ranked. First choice is 3 points, second 2, third 1.
+You cannot vote for yourself, and voting again replaces your ballot. The game
+page shows the three stars only once at least 3 people have voted
+(`MIN_STAR_VOTES` in `src/engine/stars.ts`). Ties break on first-place votes,
+then second-place votes, then whose vote came first. Who voted for whom is
+never returned by the API.
+
+- `GET /games/:id/stars` (public): `{ voteCount, minVotes, stars }`, `stars` is null until enough votes.
+- `GET /games/:id/my-vote` (signed in): your current ballot.
+- `POST /games/:id/vote` (signed in, linked player): `{ picks: [first, second, third] }`.
+
+Ballots are stored as `GAME#<id>` / `VOTE#<voterPlayerId>`.

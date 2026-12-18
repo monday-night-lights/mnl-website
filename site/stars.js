@@ -45,11 +45,12 @@ export async function pageStars(ctx, seasonId, date) {
 
   const result = night.stars
     ? `<div class="st-podium">${night.stars.map((s, i) => `<div class="st-star"><div class="st-icons" aria-label="${RANK[i]}">${ICONS[i]}</div><div class="st-rank">${RANK[i]}</div>${teamOf[s.playerId] ? teamLogo(teamOf[s.playerId], '', season.id) : ''}<a class="st-name" href="#/player/${esc(s.playerId)}">${esc(s.displayName)}</a><div class="muted st-pts">${s.points} pts${teamOf[s.playerId] ? ` &middot; ${esc(teamName(teamOf[s.playerId]))}` : ''}</div></div>`).join('')}</div>`
-    : `<div class="st-wait"><b>${night.voteCount} of ${night.minVotes} votes</b><div class="muted">The stars are shown once ${night.minVotes} players have voted.</div></div>`;
+    : `<div class="st-wait"><b>${night.voteCount} of ${night.minVotes} votes</b><div class="muted">${night.open ? `The stars are shown once ${night.minVotes} players have voted.` : 'Voting closed before enough players voted, so there are no stars for this week.'}</div></div>`;
 
   app.innerHTML = `${head(picker)}<div class="st-sub"></div>${result}<div class="st-vote" id="st-vote"></div>`;
   app.querySelector('[data-star-night]').addEventListener('change', (e) => { location.hash = `#/stars/${season.id}/${e.target.value}`; });
-  wireVote(ctx, season, night.date, detail, rosterData.rosters || [], teamName, () => pageStars(ctx, seasonId, date).catch(() => {}));
+  if (!night.open) document.getElementById('st-vote').innerHTML = '<p class="muted st-note">Voting for this week is closed.</p>';
+  else wireVote(ctx, season, night.date, detail, rosterData.rosters || [], teamName, () => pageStars(ctx, seasonId, date).catch(() => {}));
 }
 
 async function wireVote(ctx, season, date, detail, rosters, teamName, rerender) {

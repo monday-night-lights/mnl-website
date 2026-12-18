@@ -101,7 +101,7 @@ describe('stars of the week API', () => {
     expect((await vote('eve@example.com', ['ann', 'bob', 'cat'])).status).toBe(200);
     expect((await vote('dan@example.com', ['ann', 'cat', 'bob'])).status).toBe(200);
     let r = await call('GET', base);
-    expect(r.body.nights).toEqual([{ date: D, voteCount: 2, minVotes: 3, stars: null }]);
+    expect(r.body.nights).toEqual([{ date: D, open: true, voteCount: 2, minVotes: 3, stars: null }]);
     // Changing your mind replaces your ballot; a player from the other game counts too.
     await vote('dan@example.com', ['bob', 'ann', 'cat']);
     await vote('zed@example.com', ['bob', 'ann', 'dan']);
@@ -119,6 +119,20 @@ describe('stars of the week API', () => {
     expect(r.body.players.map((p: { playerId: string }) => p.playerId).sort()).toEqual(['ann', 'bob', 'cat', 'dan']);
     expect(r.body.teamIds.sort()).toEqual(['a', 'h']);
     expect((await call('GET', `${base}/2027-04-12`)).status).toBe(404);
+  });
+
+  it('closes voting for good once a later night has started', async () => {
+    const vote = (as: string) => call('POST', `${base}/${D}/vote`, as, { picks: ['ann', 'bob', 'cat'] });
+    expect((await vote('eve@example.com')).status).toBe(200);
+    const g3 = game('g3', 'LIVE', '2027-04-12');
+    table.set(k(`SEASON#${S}`, `GAME#${g3.date}#g3`), { ...g3, ...keys.seasonGame(S, g3.date, 'g3') });
+    const closed = await vote('dan@example.com');
+    expect(closed.status).toBe(409);
+    expect(closed.body.code).toBe('VOTING_CLOSED');
+    expect((await call('GET', base)).body.nights[0].open).toBe(false);
+    expect((await call('GET', `${base}/${D}`)).body.open).toBe(false);
+    // The ballots already cast still count.
+    expect((await call('GET', base)).body.nights[0].voteCount).toBe(1);
   });
 
   it('rejects bad ballots', async () => {

@@ -575,10 +575,17 @@ const adminPlayersRoute: Handler = async (event) => {
 // Stars of the week: one ballot per game night (any signed-in league player votes)
 // ---------------------------------------------------------------------------
 
+/**
+ * Voting for a game night closes for good once any game on a later night has started,
+ * so each week's stars are locked in permanently.
+ */
+const votingOpen = (games: Game[], date: string) => !games.some((g) => g.date > date && g.status !== 'SCHEDULED');
+
 /** The finished games on a game night, and everyone who played in them. */
 async function gameNight(seasonId: string, date: string) {
   await getSeason(seasonId);
-  const games = (await seasonGames(seasonId)).filter((g) => g.date === date && g.status === 'FINAL');
+  const all = await seasonGames(seasonId);
+  const games = all.filter((g) => g.date === date && g.status === 'FINAL');
   if (!games.length) throw new HttpError(404, `No finished games on ${date}`);
   const names = new Map((await loadPlayers()).map((p) => [p.id, p.displayName]));
   const players = new Map<string, { playerId: string; displayName: string; teamId: string; role: string }>();
@@ -593,7 +600,7 @@ async function gameNight(seasonId: string, date: string) {
       }
     }
   }
-  return { games, players: [...players.values()] };
+  return { games, players: [...players.values()], open: votingOpen(all, date) };
 }
 
 const withNames = async (stars: ReturnType<typeof threeStars>['stars']) => {
@@ -609,7 +616,7 @@ const starNightsRoute: Handler = async (_e, { id }) => {
   const nights = [];
   for (const date of dates) {
     const result = threeStars(votes.filter((v) => v.date === date));
-    nights.push({ date, voteCount: result.voteCount, minVotes: result.minVotes, stars: await withNames(result.stars) });
+    nights.push({ date, open: votingOpen(games, date), voteCount: result.voteCount, minVotes: result.minVotes, stars: await withNames(result.stars) });
   }
   return respond(200, { nights });
 };
@@ -619,6 +626,7 @@ const starNightRoute: Handler = async (_e, { id, date }) => {
   const night = await gameNight(id!, date!);
   return respond(200, {
     date,
+    open: night.open,
     teamIds: [...new Set(night.games.flatMap((g) => [g.awayTeamId, g.homeTeamId]))],
     players: night.players,
   });
@@ -634,6 +642,7 @@ const castStarVoteRoute: Handler = async (event, { id, date }) => {
   const c = await requireCaller(event);
   if (!c.player) throw new HttpError(403, 'Link your email to a league player to vote', 'NOT_LINKED');
   const night = await gameNight(id!, date!);
+  if (!night.open) throw new HttpError(409, 'Voting for that week is closed', 'VOTING_CLOSED');
   const picks = (parseBody(event).picks as unknown[]) ?? [];
   if (!Array.isArray(picks) || picks.length !== 3 || picks.some((p) => typeof p !== 'string')) {
     throw new HttpError(400, 'Pick three players, first star first');

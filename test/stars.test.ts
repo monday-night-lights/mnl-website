@@ -119,6 +119,7 @@ describe('three stars API', () => {
 
 describe('starCandidates', () => {
   it('groups by team, in draft order, goalies last, subs after the drafted players', async () => {
+    // @ts-expect-error plain JavaScript module served to the browser
     const { starCandidates } = await import('../site/game.js');
     const lineups = [
       { playerId: 'g1', displayName: 'Goalie', teamId: 'a', role: 'GOALIE' },
@@ -133,7 +134,7 @@ describe('starCandidates', () => {
       { teamId: 'a', playerId: 'g1', draftRound: 'G', draftPick: 1 },
     ];
     const r = starCandidates(lineups, [], rosters, ['a', 'h']);
-    expect(r.map((t) => t.teamId)).toEqual(['a', 'h']);
+    expect(r.map((t: { teamId: string }) => t.teamId)).toEqual(['a', 'h']);
     expect(r[0]!.players.map((p: { id: string }) => p.id)).toEqual(['p1', 'p2', 's3', 'g1']);
   });
 });

@@ -432,7 +432,7 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
 
 /**
  * Nicknames. Anyone signed in with a player record can add one to anyone (it goes in as an AKA). The player
- * themselves, or the commissioner, can also remove nicknames and choose the primary one that shows beside the name.
+ * themselves, or the commissioner, can remove an AKA. Only the commissioner chooses the primary nickname that shows beside the name.
  * Body: { add?: "Spicy", remove?: "Spicy", primary?: "Spicy" | null }
  */
 const nicknamesRoute: Handler = async (event, { id }) => {
@@ -455,21 +455,18 @@ const nicknamesRoute: Handler = async (event, { id }) => {
     const t = clean(b.add, 'The nickname');
     const known = [cur.displayName, cur.fullName ?? '', nickname ?? '', ...akas];
     if (!known.some((k) => k && same(k, t))) {
-      if (!nickname && caller.player?.id === id) nickname = t;
-      else {
-        if (akas.length >= 8) throw new HttpError(409, 'That player already has plenty of nicknames', 'TOO_MANY');
-        akas.push(t);
-      }
+      if (akas.length >= 8) throw new HttpError(409, 'That player already has plenty of nicknames', 'TOO_MANY');
+      akas.push(t);
     }
   }
   if ('remove' in b) {
-    if (!own) throw new HttpError(403, 'Only that player or the commissioner can remove a nickname', 'ADMIN_ONLY');
     const t = clean(b.remove, 'The nickname');
+    if (!own || (nickname && same(nickname, t) && !caller.isAdmin)) throw new HttpError(403, 'Only the commissioner can remove the main nickname; a player can remove their own AKAs', 'ADMIN_ONLY');
     akas = akas.filter((a) => !same(a, t));
     if (nickname && same(nickname, t)) nickname = undefined;
   }
   if ('primary' in b) {
-    if (!own) throw new HttpError(403, 'Only that player or the commissioner can choose the main nickname', 'ADMIN_ONLY');
+    if (!caller.isAdmin) throw new HttpError(403, 'Only the commissioner can choose the main nickname', 'ADMIN_ONLY');
     const old = nickname;
     if (b.primary === null) nickname = undefined;
     else {

@@ -129,19 +129,20 @@ describe('player profile', () => {
 });
 
 describe('nicknames', () => {
-  it('anyone linked can add one to anyone as an AKA; only the player or an admin can choose or remove', async () => {
+  it('anyone linked can add one to anyone as an AKA; only an admin chooses the main one', async () => {
     expect((await call('PATCH', '/players/bob/nicknames', 'ann@example.com', { add: 'Bobby Tables' })).body.akas).toEqual(['Bobby Tables']);
-    // not a primary just because someone else typed it
     expect((await call('PATCH', '/players/bob/nicknames', 'ann@example.com', { add: 'Bobby Tables' })).body.akas).toEqual(['Bobby Tables']);
     expect((await call('PATCH', '/players/bob/nicknames', 'ann@example.com', { primary: 'Bobby Tables' })).status).toBe(403);
     expect((await call('PATCH', '/players/bob/nicknames', 'ann@example.com', { remove: 'Bobby Tables' })).status).toBe(403);
     expect((await call('PATCH', '/players/bob/nicknames', 'cy@example.com', { primary: 'Bobby Tables' })).body).toEqual({ nickname: 'Bobby Tables', akas: [] });
   });
-  it('a player adding their own first nickname makes it the primary; later ones are AKAs and can be promoted', async () => {
-    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { add: 'Annie' })).body).toEqual({ nickname: 'Annie', akas: [] });
+  it('a player adds their own as an AKA and can remove their own AKAs, but cannot set or remove the main one', async () => {
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { add: 'Annie' })).body).toEqual({ nickname: null, akas: ['Annie'] });
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { primary: 'Annie' })).status).toBe(403);
+    expect((await call('PATCH', '/players/ann/nicknames', 'cy@example.com', { primary: 'Annie' })).body).toEqual({ nickname: 'Annie', akas: [] });
     expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { add: 'A-Train' })).body).toEqual({ nickname: 'Annie', akas: ['A-Train'] });
-    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { primary: 'A-Train' })).body).toEqual({ nickname: 'A-Train', akas: ['Annie'] });
-    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { remove: 'Annie' })).body).toEqual({ nickname: 'A-Train', akas: [] });
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { remove: 'Annie' })).status).toBe(403);
+    expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { remove: 'A-Train' })).body).toEqual({ nickname: 'Annie', akas: [] });
   });
   it('refuses empty or long nicknames and needs a sign-in', async () => {
     expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { add: '  ' })).status).toBe(400);

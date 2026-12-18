@@ -6,12 +6,12 @@ import { toast } from './account.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export function nickHtml(p, { canAdd, canManage }) {
+export function nickHtml(p, { canAdd, canManage, isAdmin }) {
   const main = p.nickname
-    ? `<span class="nick-main">\u201C${esc(p.nickname)}\u201D${canManage ? `<button type="button" class="nick-x" data-nick-del="${esc(p.nickname)}" title="Remove" aria-label="Remove ${esc(p.nickname)}">\u00D7</button>` : ''}</span>`
+    ? `<span class="nick-main">\u201C${esc(p.nickname)}\u201D${isAdmin ? `<button type="button" class="nick-x" data-nick-del="${esc(p.nickname)}" title="Remove" aria-label="Remove ${esc(p.nickname)}">\u00D7</button>` : ''}</span>`
     : '';
   const akas = (p.akas || [])
-    .map((a) => `<span class="nick-chip">${esc(a)}${canManage ? `<button type="button" class="nick-star" data-nick-main="${esc(a)}" title="Make main nickname" aria-label="Make ${esc(a)} the main nickname">\u2606</button><button type="button" class="nick-x" data-nick-del="${esc(a)}" title="Remove" aria-label="Remove ${esc(a)}">\u00D7</button>` : ''}</span>`)
+    .map((a) => `<span class="nick-chip">${esc(a)}${canManage ? `${isAdmin ? `<button type="button" class="nick-star" data-nick-main="${esc(a)}" title="Make main nickname" aria-label="Make ${esc(a)} the main nickname">\u2606</button>` : ''}<button type="button" class="nick-x" data-nick-del="${esc(a)}" title="Remove" aria-label="Remove ${esc(a)}">\u00D7</button>` : ''}</span>`)
     .join('');
   const add = canAdd ? '<button type="button" class="nick-add" data-nick-add>+ nickname</button>' : '';
   if (!main && !akas && !add) return '';

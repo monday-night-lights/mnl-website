@@ -54,16 +54,23 @@ export async function pagePlayer(ctx, id) {
       stops.push({ teamId: r.teamId, seasonId: s.seasonId, from: s.name, to: s.name });
     }
   }
-  const teamsHtml = stops.length > 1 ? `<div class="pp-teams"><span class="muted">Teams</span>${stops.map((x) => `<a href="#/team/${esc(x.seasonId)}/${esc(x.teamId)}" title="${esc(x.from === x.to ? x.from : `${x.from} to ${x.to}`)}">${teamLogo(x.teamId, 'tl-row', x.seasonId)}${esc(team(x.teamId))} <small class="muted">${esc(x.from === x.to ? x.from : `${x.from} – ${x.to}`)}</small></a>`).join('<span class="muted">&rsaquo;</span>')}</div>` : '';
+  // One row per team (in the order he first played for them), with every season he was there.
+  const byTeam = new Map();
+  for (const x of stops) byTeam.set(x.teamId, [...(byTeam.get(x.teamId) ?? []), x]);
+  const teamsHtml = stops.length > 1
+    ? `<section class="pp-tm"><h2>Teams</h2><div class="card"><table class="pp-tm-t"><tbody>${[...byTeam].map(([tid, list]) => `<tr><td class="pp-tm-team"><a href="#/team/${esc(list.at(-1).seasonId)}/${esc(tid)}"><span class="pp-tm-lg">${teamLogo(tid, 'tl-row', list.at(-1).seasonId)}</span><span>${esc(team(tid))}</span></a></td><td class="pp-tm-seasons">${list.map((x) => `<a class="pp-tm-s" href="#/team/${esc(x.seasonId)}/${esc(tid)}">${esc(x.from)}</a>`).join('')}</td></tr>`).join('')}</tbody></table></div></section>`
+    : '';
   const aka = [];
   let own = false;
   let canAdd = false;
   let canManage = false;
+  let isAdmin = false;
   if (currentUser()) {
     const w = await me().catch(() => null);
     own = w?.player?.id === id;
     canAdd = Boolean(w?.player || w?.isAdmin);
     canManage = own || w?.isAdmin === true;
+    isAdmin = w?.isAdmin === true;
   }
   const header = `<header class="pp-head">
     ${playerAvatar({ playerId: id, name: p.displayName, jersey: stint?.jersey, teamId, seasonId: latest?.seasonId, size: 'lg' }, esc)}
@@ -72,13 +79,12 @@ export async function pagePlayer(ctx, id) {
       <div class="pp-nick" data-nick></div>
       <div class="pp-sub">${teamId ? `<a href="#/team/${esc(latest.seasonId)}/${esc(teamId)}">${teamLogo(teamId, 'tl-row', latest.seasonId)}${esc(team(teamId))}</a>` : ''}${stint?.jersey ? `<span>#${esc(stint.jersey)}</span>` : ''}<span>${isGoalie ? 'Goalie' : 'Skater'}</span></div>
       ${details.length ? `<dl class="pp-bio">${details.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
-      ${teamsHtml}
       ${aka.length ? `<p class="muted pp-aka">Also listed as ${esc(aka.join(', '))}</p>` : ''}
       ${own ? `<p class="pp-edit"><a href="#/signin">${details.length ? 'Edit your details' : 'Add your position, shoots, goal song and more'}</a></p>` : ''}
     </div></header>`;
   if (!data.seasons.length) {
     app.innerHTML = `${header}<p class="muted">No stats recorded yet.</p>`;
-    wireNicknames(app.querySelector('[data-nick]'), id, p, { canAdd, canManage }, () => {
+    wireNicknames(app.querySelector('[data-nick]'), id, p, { canAdd, canManage, isAdmin }, () => {
       forget(`/players/${encodeURIComponent(id)}`);
       forget('/players');
     });
@@ -180,8 +186,8 @@ export async function pagePlayer(ctx, id) {
   const nights = pr.skateNights || [];
   const nightsHtml = nights.length ? `<h2>Skate nights</h2><div class="card"><table class="pp-tbl"><thead><tr><th class="l">Night</th><th class="l">Where</th><th class="l">Team</th><th class="l">Skill</th></tr></thead><tbody>${nights.map((n) => `<tr><td class="l">${esc(dayName(n.day))}</td><td class="l">${esc(n.location || '–')}</td><td class="l">${esc(n.team || '–')}</td><td class="l">${esc(n.skill || '–')}</td></tr>`).join('')}</tbody></table></div>` : '';
 
-  app.innerHTML = `${header}${tilesHtml}${lastHtml}${seasonHtml}${logHtml}${nightsHtml}`;
-  wireNicknames(app.querySelector('[data-nick]'), id, p, { canAdd, canManage }, () => {
+  app.innerHTML = `${header}${teamsHtml}${tilesHtml}${lastHtml}${seasonHtml}${logHtml}${nightsHtml}`;
+  wireNicknames(app.querySelector('[data-nick]'), id, p, { canAdd, canManage, isAdmin }, () => {
     forget(`/players/${encodeURIComponent(id)}`);
     forget('/players');
   });

@@ -384,3 +384,15 @@ td.strong, th.strong { font-weight: 700; }
 .hs-star small { color: #5b6b80; font-size: 14px; }
 .hs-star .hs-name { display: contents; }
 @media (max-width: 600px) { .hs-star { justify-content: flex-start; } .hs-star b { flex: 1; } }
+
+/* Phone scoreboard: the two teams side by side, everything centred. */
+@media (max-width: 720px) {
+  .gm-meta { flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+  .gm-teams { grid-template-columns: 1fr 1fr; align-items: stretch; gap: 12px; text-align: center; }
+  .gm-team, .gm-team:last-child { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .gm-name, .gm-team:last-child .gm-name { flex-direction: column; justify-content: flex-start; gap: 8px; font-size: 20px; }
+  .gm-board .tl-board, .gm-team:last-child .tl-board { margin: 0; order: 0; width: 64px; height: 64px; }
+  .gm-rec { font-size: 12px; }
+  .gm-score { margin-top: auto; padding-top: 8px; font-size: 56px; }
+  .gm-when { text-align: center; font-size: 14px; }
+}

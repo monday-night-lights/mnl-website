@@ -267,3 +267,6 @@ td.strong, th.strong { font-weight: 700; }
 .draft-t td.pk { white-space: nowrap; }
 .draft-t td.ic .pl-av, .draft-t td.ic .tl-row { vertical-align: middle; margin-right: 8px; }
 .draft-t tr.rd td { background: #eef2f6; padding-top: 8px; padding-bottom: 8px; }
+
+.pp-teams { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 10px; font-size: 14px; }
+.pp-teams a { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; }

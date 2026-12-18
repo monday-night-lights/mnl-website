@@ -21,6 +21,14 @@ export async function pagePlayer(ctx, id) {
   await Promise.all([...new Set(data.seasons.map((s) => s.seasonId))].map((sid) => teamNames(sid).then((n) => Object.assign(teams, n)).catch(() => {})));
   const team = (t) => teams[t] || t || '';
   const latest = data.seasons[0];
+  // First rostered game for each team in a season: puts a traded player's team rows in the order he played for them.
+  const firstGame = {};
+  for (const g of data.games) {
+    if (g.isSub || !g.teamId) continue;
+    const k = `${g.seasonId}|${g.teamId}`;
+    if (!firstGame[k] || g.date < firstGame[k]) firstGame[k] = g.date;
+  }
+  const byFirstGame = (sid) => (a, b) => (firstGame[`${sid}|${a.teamId}`] || '9') < (firstGame[`${sid}|${b.teamId}`] || '9') ? -1 : 1;
 
   // Current team, jersey and position from the latest season's roster.
   let stint = null;
@@ -37,6 +45,17 @@ export async function pagePlayer(ctx, id) {
   const pr = p.profile || {};
   const pos = positionLabel(pr.positions);
   const details = [pos && ['Position', pos], pr.height && ['Height', pr.height], pr.weight && ['Weight', pr.weight], pr.shoots && ['Shoots', pr.shoots === 'L' ? 'Left' : 'Right'], pr.hometown && ['Hometown', pr.hometown], pr.goalSong && ['Goal song', pr.goalSong.artist ? `${pr.goalSong.song} · ${pr.goalSong.artist}` : pr.goalSong.song]].filter(Boolean);
+  // Team history, oldest first. A run of seasons with the same team is one stop.
+  const stops = [];
+  for (const s of [...data.seasons].sort((a, b) => seasonOrder(a.seasonId) - seasonOrder(b.seasonId))) {
+    const rows = s.regular.filter((r) => r.teamId && any(r.rostered)).sort(byFirstGame(s.seasonId));
+    for (const r of rows) {
+      const last = stops[stops.length - 1];
+      if (last && last.teamId === r.teamId) last.to = s.name;
+      else stops.push({ teamId: r.teamId, seasonId: s.seasonId, from: s.name, to: s.name });
+    }
+  }
+  const teamsHtml = stops.length > 1 ? `<div class="pp-teams"><span class="muted">Teams</span>${stops.map((x) => `<a href="#/team/${esc(x.seasonId)}/${esc(x.teamId)}" title="${esc(x.from === x.to ? x.from : `${x.from} to ${x.to}`)}">${teamLogo(x.teamId, 'tl-row', x.seasonId)}${esc(team(x.teamId))} <small class="muted">${esc(x.from === x.to ? x.from : `${x.from} – ${x.to}`)}</small></a>`).join('<span class="muted">&rsaquo;</span>')}</div>` : '';
   const aka = (p.aliases || []).filter((a) => a !== p.displayName);
   let own = false;
   if (currentUser()) own = await me().then((w) => w.player?.id === id).catch(() => false);
@@ -46,6 +65,7 @@ export async function pagePlayer(ctx, id) {
       <h1>${esc(p.displayName)}</h1>
       <div class="pp-sub">${teamId ? `<a href="#/team/${esc(latest.seasonId)}/${esc(teamId)}">${teamLogo(teamId, 'tl-row', latest.seasonId)}${esc(team(teamId))}</a>` : ''}${stint?.jersey ? `<span>#${esc(stint.jersey)}</span>` : ''}<span>${isGoalie ? 'Goalie' : 'Skater'}</span></div>
       ${details.length ? `<dl class="pp-bio">${details.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+      ${teamsHtml}
       ${aka.length ? `<p class="muted pp-aka">Also listed as ${esc(aka.join(', '))}</p>` : ''}
       ${own ? `<p class="pp-edit"><a href="#/signin">${details.length ? 'Edit your details' : 'Add your position, shoots, goal song and more'}</a></p>` : ''}
     </div></header>`;
@@ -99,7 +119,7 @@ export async function pagePlayer(ctx, id) {
         const r = rates(t);
         if (isG(t)) { gk.push(`<tr><td class="l">${label}</td>${gkRow(r)}</tr>`); gkTot = add(gkTot, t); } else { sk.push(`<tr><td class="l">${label}</td>${skRow(r)}</tr>`); skTot = add(skTot, t); }
       } else {
-        for (const row of rows) {
+        for (const row of [...rows].sort(byFirstGame(s.seasonId))) {
           const t = row.rostered;
           if (!any(t)) continue;
           const r = rates(t);
@@ -129,9 +149,13 @@ export async function pagePlayer(ctx, id) {
   let logId = logSeasons[0]?.seasonId;
   function logTable() {
     const lines = data.games.filter((g) => g.seasonId === logId && (st.po || g.gameType === 'REGULAR'));
+    // Mark the first game for a new team: the next older rostered game was with someone else.
+    const rostered = lines.filter((x) => !x.isSub);
+    const tradedFrom = {};
+    rostered.forEach((x, i) => { const older = rostered[i + 1]; if (older && older.teamId && x.teamId && older.teamId !== x.teamId) tradedFrom[x.gameId] = older.teamId; });
     const rows = lines.map((l) => {
       const opp = `<a href="#/team/${esc(l.seasonId)}/${esc(l.opponentId)}">${esc(team(l.opponentId))}</a>`;
-      const tag = `${l.isSub ? ' <span class="tag">Sub</span>' : ''}${l.gameType === 'PLAYOFF' ? ' <span class="tag">Playoffs</span>' : ''}`;
+      const tag = `${tradedFrom[l.gameId] ? ` <span class="tag good" title="Traded from ${esc(team(tradedFrom[l.gameId]))}">Traded to ${esc(team(l.teamId))}</span>` : ''}${l.isSub ? ' <span class="tag">Sub</span>' : ''}${l.gameType === 'PLAYOFF' ? ' <span class="tag">Playoffs</span>' : ''}`;
       return l.role === 'GOALIE'
         ? `<tr><td class="l"><a href="#/game/${esc(l.gameId)}">${esc(shortDate(l.date))}</a></td><td class="l">vs ${opp}${tag}</td><td>${l.w ? 'W' : l.l ? 'L' : '–'}</td><td>${l.ga}</td><td>${l.so ? 'SO' : ''}</td></tr>`
         : `<tr><td class="l"><a href="#/game/${esc(l.gameId)}">${esc(shortDate(l.date))}</a></td><td class="l">vs ${opp}${tag}</td><td>${l.goals}</td><td>${l.assists + l.assists2}</td><td><b>${l.goals + l.assists + l.assists2}</b></td><td>${l.pim}</td></tr>`;

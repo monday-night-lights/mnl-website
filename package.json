@@ -19,7 +19,8 @@
     "create:logins": "tsx scripts/create-logins.ts",
     "load:history": "tsx scripts/load-history.ts",
     "load:team-styles": "tsx scripts/load-team-styles.ts",
-    "dev:site": "tsx scripts/dev-site.ts"
+    "dev:site": "tsx scripts/dev-site.ts",
+    "dev:watch": "tsx watch scripts/dev-site.ts"
   },
   "devDependencies": {
     "@aws-sdk/client-cognito-identity-provider": "^3.1192.0",

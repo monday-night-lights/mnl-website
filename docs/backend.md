@@ -68,6 +68,10 @@ cached for 15 seconds; writes need sign-in. Player emails are never returned.
 | `POST /games/{id}/reopen` | yes | Undo Final to fix a mistake |
 | `POST /players` | yes | Add a player with no roster spot (outside sub): `{displayName, fullName?}` |
 | `PATCH /players/{id}` | commissioner | Link an email, fix names and aliases, grant or revoke `isAdmin` |
+| `GET /team-styles` | no | Every team logo and color entry (per team, optionally per season) plus the team list |
+| `POST /teams/{teamId}/styles` | commissioner | Add a logo (`{kind, image (PNG data URL), label?, from?, to?}`) or colors (`{kind:"colors", primary, alternate, from?, to?}`) |
+| `PATCH /teams/{teamId}/styles/{id}` | commissioner | Change one; a new `image` replaces the old file |
+| `DELETE /teams/{teamId}/styles/{id}` | commissioner | Remove one and its uploaded file |
 | `GET /admin/players` | commissioner | Every player with `hasEmail` and `isAdmin` (emails stay private) |
 
 A play is `{type:"GOAL", teamId, scorerId, assistId?, assist2Id?, emptyNet?, period?, time?}`
@@ -80,6 +84,11 @@ person handing off to another, never overwrite each other. A phone can send
 its own `playId` on ADD so a retried tap cannot add the same goal twice.
 
 Errors come back as `{error, code?}` with status 400, 401, 403, 404, 409 or 422.
+
+Team logos and colors: entries are items at `LEAGUE / TSTYLE#<team>#<id>`. Uploaded logos are
+PNGs in the site bucket under `team-logos/` (each upload gets a new file name, and the deploy
+leaves that folder alone). The site loads them at start (`loadTeamStyles` in `site/teams.js`).
+`npm run load:team-styles -- --apply` loads the first set once.
 
 ## Schema changes
 
@@ -152,18 +161,19 @@ tofu plan
 Both the table and the user pool have deletion protection on. To tear them
 down on purpose, turn it off in `infra/`, apply, then destroy.
 
-## Three stars of the game
+## Stars of the week
 
-Any signed-in league player can vote on a finished game: three different
-players who played in it, ranked. First choice is 3 points, second 2, third 1.
-You cannot vote for yourself, and voting again replaces your ballot. The game
-page shows the three stars only once at least 3 people have voted
-(`MIN_STAR_VOTES` in `src/engine/stars.ts`). Ties break on first-place votes,
-then second-place votes, then whose vote came first. Who voted for whom is
-never returned by the API.
+One ballot per game night (all of that night's games together). Any signed-in
+league player votes for three different players who played that night, ranked.
+First choice is 3 points, second 2, third 1. You cannot vote for yourself, and
+voting again replaces your ballot. The page (`#/stars`) shows the three stars
+only once at least 3 people have voted (`MIN_STAR_VOTES` in
+`src/engine/stars.ts`). Ties break on first-place votes, then second-place
+votes, then whose vote came first. Who voted for whom is never returned.
 
-- `GET /games/:id/stars` (public): `{ voteCount, minVotes, stars }`, `stars` is null until enough votes.
-- `GET /games/:id/my-vote` (signed in): your current ballot.
-- `POST /games/:id/vote` (signed in, linked player): `{ picks: [first, second, third] }`.
+- `GET /seasons/:id/stars` (public): every game night with finished games, newest first: `{ date, voteCount, minVotes, stars }`, `stars` is null until enough votes.
+- `GET /seasons/:id/stars/:date` (public): who can be voted for that night.
+- `GET /seasons/:id/stars/:date/my-vote` (signed in): your current ballot.
+- `POST /seasons/:id/stars/:date/vote` (signed in, linked player): `{ picks: [first, second, third] }`.
 
-Ballots are stored as `GAME#<id>` / `VOTE#<voterPlayerId>`.
+Ballots are stored as `SEASON#<id>` / `STARS#<date>#<voterPlayerId>`.

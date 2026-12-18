@@ -3,6 +3,8 @@
  * served from memory. Nothing touches AWS and nothing is saved.
  *
  *   npm run dev:site            then open http://localhost:5173
+ *   npm run dev:watch           same, and restarts when server code changes. Page files in site/ are read
+ *                               fresh on every request, so just refresh the browser after an edit.
  */
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
@@ -15,12 +17,14 @@ import { handler } from '../src/api/handler.js';
 import { useMemoryPhotos } from '../src/api/photos.js';
 import { useDevVerifier } from '../src/api/auth.js';
 import { keys } from '../src/model/keys.js';
+import { teamStyleSeed } from '../src/import/team-styles-seed.js';
 import type { Game } from '../src/model/types.js';
 
 const port = Number(process.env.PORT ?? 5173);
 const dataDir = resolve('data/history');
 const history = importHistory({ dataDir, aliases: loadAliases(join(dataDir, 'aliases.csv')), currentDir: resolve('test/fixtures/fall-2026') });
 const items = historyItems(history);
+items.push(...teamStyleSeed().map((s) => ({ ...s })));
 items.push(...draftTradeItems(JSON.parse(readFileSync(join(dataDir, 'draft-trades.json'), 'utf8'))));
 
 // A practice game on the newest season, so the scorekeeper page can be tried without touching real data.
@@ -93,5 +97,5 @@ createServer(async (req, res) => {
     res.writeHead(404).end('Not found');
     return;
   }
-  res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+  res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(readFileSync(file));
 }).listen(port, () => console.log(`Site on http://localhost:${port} (league history from memory, nothing saved)`));

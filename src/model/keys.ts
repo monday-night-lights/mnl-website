@@ -6,6 +6,7 @@
  *   PK               SK                                        Item
  *   ---------------  ----------------------------------------  ------------------
  *   LEAGUE           TEAM#<teamId>                             Team
+ *   LEAGUE           TSTYLE#<teamId>#<styleId>                 TeamStyle (logos and colors per season)
  *   LEAGUE           PLAYER#<playerId>                         Player (directory)
  *   LEAGUE           SEASON#<seasonId>                         Season (list)
  *   SEASON#<id>      META                                      Season
@@ -21,7 +22,7 @@
  *   GAME#<id>        LINEUP#<teamId>#<playerId>                Lineup
  *   GAME#<id>        EVENT#<eventId>                           PlayEvent
  *   GAME#<id>        LINE#<teamId>#<playerId>                  StatLine
- *   GAME#<id>        VOTE#<voterPlayerId>                      StarVote (three stars ballot)
+ *   SEASON#<id>      STARS#<date>#<voterPlayerId>              StarVote (stars of the week ballot)
  *   LEAGUE           AWARD#<year>#<awardId>                    Award (awards page list)
  *   PLAYER#<id>      AWARD#<year>#<awardId>                    Award (copy, shown on the player page)
  *   PLAYER#<id>      META                                      Player
@@ -44,6 +45,7 @@ const subFlag = (isSub: boolean) => (isSub ? 'S' : 'R');
 
 export const keys = {
   team: (teamId: string) => ({ PK: LEAGUE_PK, SK: `TEAM#${teamId}` }),
+  teamStyle: (teamId: string, id: string) => ({ PK: LEAGUE_PK, SK: `TSTYLE#${teamId}#${id}` }),
   playerDirectory: (playerId: string) => ({ PK: LEAGUE_PK, SK: `PLAYER#${playerId}` }),
   seasonList: (seasonId: string) => ({ PK: LEAGUE_PK, SK: `SEASON#${seasonId}` }),
 
@@ -77,7 +79,7 @@ export const keys = {
     SK: `LINE#${teamId}#${playerId}`,
   }),
 
-  starVote: (gameId: string, voterId: string) => ({ PK: `GAME#${gameId}`, SK: `VOTE#${voterId}` }),
+  starVote: (seasonId: string, date: string, voterId: string) => ({ PK: `SEASON#${seasonId}`, SK: `STARS#${date}#${voterId}` }),
 
   award: (year: number, awardId: string) => ({ PK: LEAGUE_PK, SK: `AWARD#${year}#${awardId}` }),
   playerAward: (playerId: string, year: number, awardId: string) => ({ PK: `PLAYER#${playerId}`, SK: `AWARD#${year}#${awardId}` }),
@@ -96,6 +98,7 @@ export const keys = {
 /** SK prefixes for begins_with queries. */
 export const prefixes = {
   teams: 'TEAM#',
+  teamStyles: 'TSTYLE#',
   players: 'PLAYER#',
   seasons: 'SEASON#',
   stints: 'STINT#',
@@ -108,6 +111,6 @@ export const prefixes = {
   lineups: 'LINEUP#',
   events: 'EVENT#',
   lines: 'LINE#',
-  votes: 'VOTE#',
+  votes: 'STARS#',
   awards: 'AWARD#',
 } as const;

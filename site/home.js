@@ -185,8 +185,12 @@ export async function pageHome(ctx) {
     const lastTitle = gameWeek ? "Last Week's Scores" : last && daysBetween(last.date, todayIso) <= 7 ? "This Week's Scores" : 'Latest Scores';
     slate.innerHTML = (upcoming ? group(upTitle, upcoming) : '')
       + (last ? group(lastTitle, last) : '')
+      + '<div class="hs" id="home-stars"></div>'
       + (!upcoming && !last ? '<p class="dim">Nothing is on the schedule yet.</p>' : '')
       + `<p class="hg-more"><a class="uline" href="#/schedule/${esc(season.id)}">Full schedule</a></p>`;
+
+    // Stars of the week for the night shown under the latest scores.
+    loadHomeStars(ctx, season.id);
 
     // Live games: pull the running score now and every few seconds while the page is open.
     const liveIds = games.filter((g) => g.status === 'LIVE').map((g) => g.id);
@@ -225,7 +229,6 @@ export async function pageHome(ctx) {
     const all = byPlayer(players.players, 'rostered');
     const skaters = all.filter((p) => !p.isGoalie);
     const goalies = all.filter((p) => p.isGoalie && p.t.gs > 0);
-    const minGs = Math.max(1, Math.floor(Math.max(0, ...goalies.map((p) => p.t.gs)) / 3));
     const teamOf = (p) => [...p.teams].map(tn).join(' / ');
     const boards = {
       points: skaters.filter((p) => p.t.points > 0).sort((a, b) => b.t.points - a.t.points || b.t.goals - a.t.goals || a.name.localeCompare(b.name)).slice(0, 5)
@@ -234,7 +237,7 @@ export async function pageHome(ctx) {
         .map((p) => ({ p, big: p.t.goals, sub: `${esc(teamOf(p))} · ${p.t.points} P` })),
       assists: skaters.filter((p) => p.t.assists > 0).sort((a, b) => b.t.assists - a.t.assists || b.t.points - a.t.points || a.name.localeCompare(b.name)).slice(0, 5)
         .map((p) => ({ p, big: p.t.assists, sub: `${esc(teamOf(p))} · ${p.t.points} P` })),
-      goalies: goalies.filter((p) => p.t.gs >= minGs).sort((a, b) => a.t.gaa - b.t.gaa || b.t.w - a.t.w).slice(0, 5)
+      goalies: [...goalies].sort((a, b) => a.t.gaa - b.t.gaa || b.t.w - a.t.w).slice(0, 5)
         .map((p) => ({ p, big: p.t.gaa.toFixed(2), sub: `${esc(teamOf(p))} · ${p.t.w}-${p.t.l}, ${p.t.so} SO` })),
     };
     const boardHtml = (k) => boards[k].map((b, i) => `<a class="hl-row" href="#/player/${esc(b.p.playerId)}"><span class="hl-rank">${i + 1}</span><span class="hl-who"><b>${esc(b.p.name)}</b><small>${b.sub}</small></span><span class="hl-big">${b.big}</span></a>`).join('') || '<p class="dim">No stats recorded yet.</p>';
@@ -351,4 +354,28 @@ async function loadNews(esc, shortDate) {
   } catch {
     fallback();
   }
+}
+
+const STAR_ICONS = ['\u2B50', '\u2B50\u2B50', '\u2B50\u2B50\u2B50'];
+
+/** Stars of the week (or a nudge to vote) for the latest night with finished games. */
+async function loadHomeStars(ctx, seasonId) {
+  const { api, esc } = ctx;
+  const box = document.getElementById('home-stars');
+  if (!box) return;
+  try {
+    // The latest game night with finished games.
+    const { nights } = await ctx.fresh(`/seasons/${seasonId}/stars`);
+    const night = nights[0];
+    if (!night) return;
+    const date = night.date;
+    const [detail, standings] = await Promise.all([api(`/seasons/${seasonId}/stars/${date}`), api(`/seasons/${seasonId}/standings`)]);
+    const teamOf = Object.fromEntries(detail.players.map((p) => [p.playerId, p.teamId]));
+    const names = Object.fromEntries(standings.teams.map((t) => [t.id, t.name]));
+    const link = `#/stars/${esc(seasonId)}/${esc(date)}`;
+    box.innerHTML = night.stars
+      ? `<div class="hs-head"><h2>Stars of the week</h2><a class="uline" href="${link}">Vote and past weeks</a></div>
+        <div class="hs-row">${night.stars.map((s, i) => `<a class="hs-star" href="#/player/${esc(s.playerId)}"><span class="hs-icons">${STAR_ICONS[i]}</span>${teamOf[s.playerId] ? teamLogo(teamOf[s.playerId], 'tl-card', seasonId) : ''}<b>${esc(s.displayName)}</b><small>${esc(names[teamOf[s.playerId]] || '')}</small></a>`).join('')}</div>`
+      : `<div class="hs-head"><h2>Stars of the week</h2>${night.open ? `<a class="uline" href="${link}">Vote now</a>` : ''}</div><p class="dim">${night.open ? `${night.voteCount} of ${night.minVotes} votes so far. The three stars show once ${night.minVotes} players have voted.` : 'Not enough votes to name stars for this week.'}</p>`;
+  } catch { /* the stars are a bonus; leave the scores alone */ }
 }

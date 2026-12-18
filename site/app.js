@@ -136,7 +136,13 @@ async function pageStandings(id) {
     <div class="bar">${seasonPicker(seasons, season, 'standings')}<span class="muted">${esc(season.name)}${live ? ` · top ${season.playoffTeams} make the playoffs` : ''}</span></div>
     ${seasonNote(season)}
     ${table(head, body)}
-    <p class="muted">3 points for a regulation win, 2 for an overtime or shootout win, 1 for an overtime or shootout loss. Ties are broken by head to head, points per game, regulation wins, goal differential, fewest penalty minutes, then draft position.${live ? ' Magic # is how many more points a team needs to clinch a playoff spot (x means clinched), counting those tiebreakers.' : ''}</p>`;
+    <ul class="key">
+      <li><b>3 pts</b> for a regulation win</li>
+      <li><b>2 pts</b> for an overtime or shootout win</li>
+      <li><b>1 pt</b> for an overtime or shootout loss</li>
+      <li><b>Ties</b> are broken by head to head, points per game, regulation wins, goal differential, fewest penalty minutes, then draft position</li>
+      ${live ? '<li><b>Magic #</b> is how many more points a team needs to clinch a playoff spot (x means clinched), counting those tiebreakers</li>' : ''}
+    </ul>`;
 }
 
 // Combine a player's per-team rows into one row per player.
@@ -170,7 +176,7 @@ async function pageSchedule(id, mode = {}) {
     const label = final ? (g.result === 'OT' ? 'Final/OT' : g.result === 'SO' ? 'Final/SO' : g.result === 'FORFEIT' ? 'Forfeit' : 'Final') : g.status === 'LIVE' ? 'LIVE' : '';
     const score = (s) => (final && s !== undefined ? s : '');
     return `<div class="game"><div class="t ${aw ? 'win' : ''}"><a href="#/team/${esc(season.id)}/${esc(g.awayTeamId)}">${teamLogo(g.awayTeamId, 'tl-row', season.id)}${esc(names[g.awayTeamId] || g.awayTeamId)}</a><span>${score(g.awayScore)}</span></div>
-      <div class="mid">${esc(label)}${label && g.time ? '<br>' : ''}${esc(clock(g.time))}${g.rink ? `<br>${esc(g.rink)}` : ''}<br><a href="#/game/${esc(g.id)}">${final ? 'Box score' : 'Preview'}</a></div>
+      <div class="mid">${esc(label)}${label && g.time ? '<i class="brk"></i>' : ''}${esc(clock(g.time))}${g.rink ? `<i class="brk"></i>${esc(g.rink)}` : ''}<i class="brk"></i><a href="#/game/${esc(g.id)}">${final ? 'Box score' : 'Preview'}</a></div>
       <div class="t ${hw ? 'win' : ''}"><a href="#/team/${esc(season.id)}/${esc(g.homeTeamId)}">${teamLogo(g.homeTeamId, 'tl-row', season.id)}${esc(names[g.homeTeamId] || g.homeTeamId)}</a><span>${score(g.homeScore)}</span></div></div>`;
   };
   const days = (items) => {
@@ -183,8 +189,8 @@ async function pageSchedule(id, mode = {}) {
   const link = (o) => `#/schedule/${esc(season.id)}${o.playoffs ? '/playoffs' : ''}${o.team ? `/team/${esc(o.team)}` : ''}`;
 
   app.innerHTML = `<h1>Schedule &amp; results</h1>
-    <div class="bar">${seasonPicker(seasons, season, 'schedule')}
-      ${hasPlayoffs ? `<span class="seg"><button data-go="${link({ team: teamFilter })}" class="${!mode.playoffs ? 'on' : ''}">Regular season</button><button data-go="${link({ playoffs: true, team: teamFilter })}" class="${mode.playoffs ? 'on' : ''}">Playoffs</button></span>` : ''}
+    <div class="bar one-line">${seasonPicker(seasons, season, 'schedule')}
+      ${hasPlayoffs ? `<button class="flip" data-go="${link({ playoffs: !mode.playoffs, team: teamFilter })}">${mode.playoffs ? 'Playoffs' : 'Regular season'} \u21C6</button>` : ''}
       <select data-team-filter="${esc(link({ playoffs: mode.playoffs }))}" aria-label="Team"><option value="">All teams</option>${teamOptions.map(([tid, n]) => `<option value="${esc(tid)}"${tid === teamFilter ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
     ${upcoming.length ? `<h2>Upcoming</h2>${days(upcoming)}` : ''}
     ${done.length ? `<h2>Results</h2>${days(done)}` : ''}
@@ -238,7 +244,8 @@ async function pageTeam(seasonId, teamId) {
 }
 
 async function pagePlayers() {
-  const { players: all } = await api('/players');
+  const { players: everyone } = await api('/players');
+  const all = everyone.filter((p) => p.displayName.trim().replace(/\?/g, '') !== ''); // skip the unknown-player placeholder ("?")
   // A to Z by last name, then first name
   const last = (p) => p.displayName.trim().split(/\s+/).slice(-1)[0].toLowerCase();
   const sorted = [...all].sort((a, b) => last(a).localeCompare(last(b)) || a.displayName.localeCompare(b.displayName));

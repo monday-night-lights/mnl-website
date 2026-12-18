@@ -394,3 +394,22 @@ td.strong, th.strong { font-weight: 700; }
 }
 
 .st-who { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+
+.gm-tab { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.gm-tab .tl-row { margin: 0; width: 26px; height: 26px; }
+
+/* Box score: badge left of the name, muted number, sortable headings */
+.bx-who { display: inline-flex; align-items: center; gap: 10px; }
+.bx-who .pl-av { width: 28px; height: 28px; font-size: 12px; }
+.jn { color: var(--muted); font-weight: 400; }
+table.bx th.sortable { cursor: pointer; user-select: none; }
+table.bx th.sortable:hover { color: var(--ink); }
+table.bx th.sorted { color: var(--accent); }
+table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin-left: 2px; font-size: 10px; }
+@media (max-width: 720px) {
+  .gm-col table.bx td, .gm-col table.bx th { padding: 8px 6px; }
+  .gm-col table.bx td.l, .gm-col table.bx th.l { white-space: normal; padding-left: 10px; }
+  .bx-who { gap: 8px; align-items: center; }
+  .bx-who .pl-av { width: 26px; height: 26px; }
+}
+.jn { white-space: nowrap; }

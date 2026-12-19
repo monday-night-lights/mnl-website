@@ -479,3 +479,23 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
   .pp-title { max-width: 100%; }
   .pp-team .tl-row { width: 24px; height: 24px; }
 }
+
+/* Game page scoring summary */
+.ss { padding: 0; overflow: hidden; }
+.ss table { width: 100%; border-collapse: collapse; }
+.ss-line th { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; padding: 12px 14px; width: 44px; text-align: center; }
+.ss-line th.l { width: auto; text-align: left; }
+.ss-line td { padding: 10px 14px; text-align: center; border-top: 1px solid var(--line); color: var(--muted); }
+.ss-line td.l { text-align: left; color: inherit; }
+.ss-line td.ss-t { font-weight: 700; color: inherit; }
+.ss-team { display: inline-flex; align-items: center; }
+.ss-head { display: grid; grid-template-columns: 1fr 44px 44px; align-items: center; padding: 18px 14px 8px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.ss-head span + span { text-align: center; }
+.ss-goal { display: grid; grid-template-columns: 56px 44px 1fr 44px 44px; align-items: center; gap: 4px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.ss-goal > span { text-align: center; color: var(--muted); }
+.ss-goal > span.sc { color: inherit; font-weight: 700; }
+.ss-goal .ss-time { text-align: left; font-weight: 700; color: inherit; }
+.ss-ast { font-style: italic; color: var(--muted); font-size: 14px; }
+.ss-goal .tl-card { width: 30px; height: 30px; margin: 0; }
+.ss-none { padding: 10px 14px; border-top: 1px solid var(--line); font-style: italic; color: var(--muted); }
+@media (max-width: 480px) { .ss-goal { grid-template-columns: 44px 34px 1fr 34px 34px; padding: 10px 8px; } .ss-head { grid-template-columns: 1fr 34px 34px; padding-left: 8px; padding-right: 8px; } .ss-line th, .ss-line td { padding-left: 8px; padding-right: 8px; } }

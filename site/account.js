@@ -19,7 +19,6 @@ export function pageSignIn() {
   const user = currentUser();
   if (user) {
     app.innerHTML = `<div class="sk"><h1>Your account</h1><p>Signed in as <b>${esc(user.email)}</b></p>
-      <p><a class="btn primary" href="#/score">Keep score</a></p>
       <div id="profile"></div>
       <p><button class="btn" data-act="signout">Sign out</button></p></div>`;
     drawProfile();
@@ -47,6 +46,11 @@ async function mnlTeamName(playerId) {
   }
 }
 
+function nightRow(code, name, n) {
+  return `<div class="pf-night" data-day="${code}"><div class="pf-day"><b>${name}</b><button type="button" class="pf-x" data-remove aria-label="Remove ${name}">&times;</button></div>
+    <div class="pf-night-f"><input name="loc-${code}" maxlength="40" placeholder="Location" value="${esc(n?.location || '')}"><input name="team-${code}" maxlength="40" placeholder="Team" value="${esc(n?.team || '')}"><input name="skill-${code}" maxlength="40" placeholder="Skill (optional)" value="${esc(n?.skill || '')}"></div></div>`;
+}
+
 // "Your details": the player fills these in, they show on their public player page.
 async function drawProfile() {
   const box = document.getElementById('profile');
@@ -65,33 +69,46 @@ async function drawProfile() {
   const picked = new Set(pr.positions || []);
   box.innerHTML = `<h2>Your details</h2><p class="muted">Shown on your public player page. All optional.</p>
     <form class="pf" id="pf">
-      <fieldset class="pf-set"><legend>Preferred positions</legend><div class="pf-chips">${POSITIONS.map((p) => `<label class="pf-chip"><input type="checkbox" name="pos" value="${p}"${picked.has(p) ? ' checked' : ''}><span>${p}</span></label>`).join('')}</div>
-        <small class="muted">LW + RW shows as W, LW + C + RW as F, LD + RD as D, and all five skater spots as Any.</small></fieldset>
+      <div class="pf-set"><h2>Preferred positions</h2><div class="pf-chips">${POSITIONS.map((p) => `<label class="pf-chip"><input type="checkbox" name="pos" value="${p}"${picked.has(p) ? ' checked' : ''}><span>${p}</span></label>`).join('')}</div>
+        <small class="muted">LW + RW shows as W, LW + C + RW as F, LD + RD as D, and all five skater spots as Any.</small></div>
       <label>Height<input name="height" maxlength="40" placeholder="5'11&quot;" value="${esc(pr.height || '')}"></label>
       <label>Weight<input name="weight" maxlength="40" placeholder="185 lb" value="${esc(pr.weight || '')}"></label>
       <label>Shoots<select name="shoots"><option value="">–</option><option value="L"${pr.shoots === 'L' ? ' selected' : ''}>Left</option><option value="R"${pr.shoots === 'R' ? ' selected' : ''}>Right</option></select></label>
       <label>Hometown<input name="hometown" maxlength="40" placeholder="Hazel Park" value="${esc(pr.hometown || '')}"></label>
-      <fieldset class="pf-set"><legend>Goal song</legend>
+      <div class="pf-set"><h2>Goal song</h2>
         <label>Song<input name="song" maxlength="80" value="${esc(pr.goalSong?.song || '')}"></label>
-        <label>Artist (optional)<input name="artist" maxlength="80" value="${esc(pr.goalSong?.artist || '')}"></label></fieldset>
-      <fieldset class="pf-set"><legend>Skate nights</legend><small class="muted">Tick the nights you skate. Location, team and skill are optional.</small>
-        ${DAYS.map(([code, name]) => {
-          const n = night(code);
-          return `<div class="pf-night" data-day="${code}"><label class="pf-day"><input type="checkbox" name="night" value="${code}"${n ? ' checked' : ''}> ${name}</label>
-            <div class="pf-night-f"${n ? '' : ' hidden'}><input name="loc-${code}" maxlength="40" placeholder="Location" value="${esc(n?.location || '')}"><input name="team-${code}" maxlength="40" placeholder="Team" value="${esc(n?.team || '')}">
-            <input name="skill-${code}" maxlength="40" placeholder="Skill (optional)" value="${esc(n?.skill || '')}"></div></div>`;
-        }).join('')}</fieldset>
+        <label>Artist (optional)<input name="artist" maxlength="80" value="${esc(pr.goalSong?.artist || '')}"></label></div>
+      <div class="pf-set"><h2>Skate nights</h2><small class="muted">Location, team and skill are optional.</small>
+        <div id="pf-nights">${DAYS.filter(([code]) => night(code)).map(([code, name]) => nightRow(code, name, night(code))).join('')}</div>
+        <div class="pf-add"><select id="pf-add-day" aria-label="Night to add"></select> <button type="button" class="btn" id="pf-add">+ Add a night</button></div></div>
       <p><button class="btn primary" type="submit">Save details</button> <a href="#/player/${esc(who.player.id)}">View my page</a></p>
     </form>`;
   const form = document.getElementById('pf');
-  form.addEventListener('change', (e) => {
-    if (e.target.name !== 'night') return;
-    e.target.closest('.pf-night').querySelector('.pf-night-f').hidden = !e.target.checked;
+  const nights = document.getElementById('pf-nights');
+  const addDay = document.getElementById('pf-add-day');
+  const addBtn = document.getElementById('pf-add');
+  const refreshAdd = () => {
+    const used = new Set([...nights.querySelectorAll('.pf-night')].map((r) => r.dataset.day));
+    addDay.innerHTML = DAYS.filter(([code]) => !used.has(code)).map(([code, name]) => `<option value="${code}">${name}</option>`).join('');
+    addDay.hidden = addBtn.hidden = !addDay.options.length;
+  };
+  addBtn.addEventListener('click', () => {
+    const code = addDay.value;
+    nights.insertAdjacentHTML('beforeend', nightRow(code, DAYS.find(([c]) => c === code)[1], { day: code }));
+    // Keep the rows in week order.
+    [...nights.children].sort((x, y) => DAYS.findIndex(([c]) => c === x.dataset.day) - DAYS.findIndex(([c]) => c === y.dataset.day)).forEach((r) => nights.append(r));
+    refreshAdd();
   });
+  nights.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-remove]')) return;
+    e.target.closest('.pf-night').remove();
+    refreshAdd();
+  });
+  refreshAdd();
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(form);
-    const skateNights = f.getAll('night').map((code) => ({ day: code, location: f.get(`loc-${code}`), team: f.get(`team-${code}`), skill: f.get(`skill-${code}`) }));
+    const skateNights = [...nights.querySelectorAll('.pf-night')].map((r) => r.dataset.day).map((code) => ({ day: code, location: f.get(`loc-${code}`), team: f.get(`team-${code}`), skill: f.get(`skill-${code}`) }));
     try {
       await call('PATCH', '/me/profile', {
         positions: f.getAll('pos'),

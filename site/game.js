@@ -198,7 +198,7 @@ export async function pageGame(ctx, gameId) {
       const row = (id) => `<tr><td class="l"><span class="ss-team">${teamLogo(id, 'tl-row', g.seasonId)}${esc(tn(id))}</span></td>${cols.map((n) => `<td>${goals.filter((p) => p.teamId === id && p.period === n).length}</td>`).join('')}<td class="ss-t">${id === g.awayTeamId ? as ?? 0 : hs ?? 0}</td></tr>`;
       return `<table class="ss-line"><thead><tr><th class="l">Scoring summary</th>${head}<th>T</th></tr></thead><tbody>${row(g.awayTeamId)}${row(g.homeTeamId)}</tbody></table>`;
     };
-    const summaryHtml = goalRows.length ? `<div class="card ss">${lineScore()}${periodBlocks}</div>` : '';
+    const summaryHtml = goalRows.length && goals.some((p) => p.period || p.time) ? `<div class="card ss">${lineScore()}${periodBlocks}</div>` : '';
 
     const sections = pairs.map((id) => {
       const { skaters, goalies } = boxLines(lines, id);

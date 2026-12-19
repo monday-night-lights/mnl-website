@@ -12,7 +12,7 @@ import type {
   SkateNight,
   StatLine,
 } from '../model/types.js';
-import { PREFERRED_POSITIONS, SKATE_DAYS, SKILL_LEVELS } from '../model/types.js';
+import { PREFERRED_POSITIONS, SKATE_DAYS } from '../model/types.js';
 import { keys, prefixes } from '../model/keys.js';
 import { scoreFromLines } from '../engine/scores.js';
 import { aggregatePlayerStats, skaterOrder, type PlayerStats } from '../engine/player-stats.js';
@@ -567,10 +567,10 @@ const patchMyProfileRoute: Handler = async (event) => {
       if (!Array.isArray(b.skateNights) || b.skateNights.length > 14) throw new HttpError(400, 'skateNights must be a list of at most 14 nights');
       const nights = (b.skateNights as Array<Record<string, unknown>>).map((n) => {
         if (!n || !(SKATE_DAYS as readonly unknown[]).includes(n.day)) throw new HttpError(400, `day must be one of ${SKATE_DAYS.join(', ')}`);
-        if (!empty(n.skill) && !(SKILL_LEVELS as readonly unknown[]).includes(n.skill)) throw new HttpError(400, `skill must be one of ${SKILL_LEVELS.join(', ')}`);
         const location = clip(n.location, 'location');
         const team = clip(n.team, 'team');
-        return { day: n.day as SkateNight['day'], ...(location ? { location } : {}), ...(team ? { team } : {}), ...(empty(n.skill) ? {} : { skill: n.skill as SkateNight['skill'] }) };
+        const skill = clip(n.skill, 'skill');
+        return { day: n.day as SkateNight['day'], ...(location ? { location } : {}), ...(team ? { team } : {}), ...(skill ? { skill } : {}) };
       });
       set('skateNights', nights.sort((x, y) => SKATE_DAYS.indexOf(x.day) - SKATE_DAYS.indexOf(y.day)));
     }
@@ -611,24 +611,45 @@ async function gameNight(seasonId: string, date: string) {
   const games = all.filter((g) => g.date === date && g.status === 'FINAL');
   if (!games.length) throw new HttpError(404, `No finished games on ${date}`);
   const names = new Map((await loadPlayers()).map((p) => [p.id, p.displayName]));
-  const players = new Map<string, { playerId: string; displayName: string; teamId: string; role: string }>();
+  // One entry per player per team: someone who played for their own team and then subbed
+  // for another team that night is two different candidates.
+  const entries = new Map<string, { playerId: string; displayName: string; teamId: string; role: string; stats?: { g: number; a: number; pim: number; so: number; ga: number } }>();
   for (const g of games) {
     const [lineups, lines] = await Promise.all([
       query<Lineup>(`GAME#${g.id}`, { prefix: prefixes.lineups }),
       query<StatLine>(`GAME#${g.id}`, { prefix: prefixes.lines }),
     ]);
-    for (const l of [...lineups, ...lines.filter((x) => x.gp)]) {
-      if (!players.has(l.playerId)) {
-        players.set(l.playerId, { playerId: l.playerId, displayName: names.get(l.playerId) ?? l.playerId, teamId: l.teamId, role: (l as Lineup).role ?? 'SKATER' });
+    // Only people who actually played: the stat lines once they exist, otherwise the lineup.
+    const played: Array<{ playerId: string; teamId: string; role?: string } & Partial<StatLine>> = lines.length ? lines.filter((x) => x.gp) : lineups;
+    for (const l of played) {
+      const key = `${l.playerId}@${l.teamId}`;
+      if (!entries.has(key)) {
+        entries.set(key, { playerId: l.playerId, displayName: names.get(l.playerId) ?? l.playerId, teamId: l.teamId, role: l.role ?? 'SKATER' });
+      }
+      // A player can play more than one game in a night: add their lines up.
+      if (lines.length && l.goals !== undefined) {
+        const e = entries.get(key)!;
+        const t = e.stats ?? { g: 0, a: 0, pim: 0, so: 0, ga: 0 };
+        t.g += l.goals; t.a += l.assists! + (l.assists2 ?? 0); t.pim += l.pim ?? 0; t.so += l.so ?? 0; t.ga += l.ga ?? 0;
+        e.stats = t;
       }
     }
   }
-  return { games, players: [...players.values()], open: votingOpen(all, date) };
+  const teamsPer = new Map<string, number>();
+  for (const e of entries.values()) teamsPer.set(e.playerId, (teamsPer.get(e.playerId) ?? 0) + 1);
+  // The ballot id is the plain player id, or player@team when they played for more than one team.
+  const players = [...entries.values()].map((e) => ({ ...e, pickId: (teamsPer.get(e.playerId) ?? 0) > 1 ? `${e.playerId}@${e.teamId}` : e.playerId }));
+  return { games, players, open: votingOpen(all, date) };
 }
 
 const withNames = async (stars: ReturnType<typeof threeStars>['stars']) => {
   const names = new Map((await loadPlayers()).map((p) => [p.id, p.displayName]));
-  return stars?.map((s) => ({ ...s, displayName: names.get(s.playerId) ?? s.playerId })) ?? null;
+  return (
+    stars?.map((s) => {
+      const [playerId, teamId] = s.playerId.split('@');
+      return { ...s, playerId: playerId!, ...(teamId ? { teamId } : {}), displayName: names.get(playerId!) ?? playerId! };
+    }) ?? null
+  );
 };
 
 /** Every game night with finished games, newest first, with the stars once enough people have voted. */
@@ -672,8 +693,8 @@ const castStarVoteRoute: Handler = async (event, { id, date }) => {
   }
   const ids = picks as string[];
   if (new Set(ids).size !== 3) throw new HttpError(400, 'Pick three different players');
-  if (ids.includes(c.player.id)) throw new HttpError(400, 'You cannot vote for yourself', 'SELF_VOTE');
-  const played = new Set(night.players.map((p) => p.playerId));
+  if (ids.some((p) => p.split('@')[0] === c.player!.id)) throw new HttpError(400, 'You cannot vote for yourself', 'SELF_VOTE');
+  const played = new Set(night.players.map((p) => p.pickId));
   if (ids.some((p) => !played.has(p))) throw new HttpError(400, 'You can only pick players who played that night');
   const vote = { seasonId: id!, date: date!, voterId: c.player.id, picks: ids, votedAt: new Date().toISOString() };
   await putItem({ ...vote, ...keys.starVote(id!, date!, c.player.id) });

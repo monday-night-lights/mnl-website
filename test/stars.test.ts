@@ -114,6 +114,21 @@ describe('stars of the week API', () => {
     expect((await call('GET', `${base}/${D}/my-vote`, 'dan@example.com')).body.picks).toEqual(['bob', 'ann', 'cat']);
   });
 
+  it('treats a player who played for two teams in one night as two candidates', async () => {
+    // zed plays for h in g1, then subs for a in g2.
+    for (const [gid, tid] of [['g1', 'h'], ['g2', 'a']] as const) {
+      const l = { gameId: gid, teamId: tid, playerId: 'zed', role: 'SKATER', isSub: tid === 'a' };
+      table.set(k(`GAME#${gid}`, `LINEUP#${tid}#zed`), { ...l, ...keys.lineup(gid, tid, 'zed') });
+    }
+    const r = await call('GET', `${base}/${D}`);
+    const zed = r.body.players.filter((p: { playerId: string }) => p.playerId === 'zed');
+    expect(zed.map((p: { teamId: string; pickId: string }) => [p.teamId, p.pickId]).sort()).toEqual([['a', 'zed@a'], ['h', 'zed@h']]);
+    const vote = (picks: string[]) => call('POST', `${base}/${D}/vote`, 'eve@example.com', { picks });
+    expect((await vote(['zed@a', 'zed@h', 'ann'])).status).toBe(200);
+    expect((await vote(['zed', 'ann', 'bob'])).status).toBe(400);
+    expect((await call('POST', `${base}/${D}/vote`, 'zed@example.com', { picks: ['zed@a', 'ann', 'bob'] })).body.code).toBe('SELF_VOTE');
+  });
+
   it('lists who can be voted for on a night', async () => {
     const r = await call('GET', `${base}/${D}`);
     expect(r.body.players.map((p: { playerId: string }) => p.playerId).sort()).toEqual(['ann', 'bob', 'cat', 'dan']);
@@ -165,5 +180,17 @@ describe('starCandidates', () => {
     const r = starCandidates(players, rosters, ['a', 'h']);
     expect(r.map((t: { teamId: string }) => t.teamId)).toEqual(['a', 'h']);
     expect(r[0]!.players.map((p: { id: string }) => p.id)).toEqual(['p1', 'p2', 's3', 'g1']);
+  });
+});
+
+describe('statLine', () => {
+  it('shows G/A for skaters, PIM and SO only when present, never points', async () => {
+    // @ts-expect-error plain JavaScript module served to the browser
+    const { statLine } = await import('../site/stars.js');
+    expect(statLine({ stats: { g: 2, a: 0, pim: 0, so: 0, ga: 0 } })).toBe('2G 0A');
+    expect(statLine({ stats: { g: 1, a: 3, pim: 4, so: 0, ga: 0 } })).toBe('1G 3A \u00B7 4 PIM');
+    expect(statLine({ goalie: true, stats: { g: 0, a: 0, pim: 0, so: 1, ga: 0 } })).toBe('0 GA \u00B7 SO');
+    expect(statLine({ goalie: true, stats: { g: 0, a: 1, pim: 0, so: 0, ga: 2 } })).toBe('0G 1A \u00B7 2 GA');
+    expect(statLine({})).toBe('');
   });
 });

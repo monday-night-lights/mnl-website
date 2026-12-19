@@ -140,10 +140,10 @@ describe('player profile', () => {
     expect(cleared.body.player.profile).toBeUndefined();
   });
 
-  it('rejects bad positions, days and skill levels', async () => {
+  it('rejects bad positions, days and overlong skill text', async () => {
     expect((await call('PATCH', '/me/profile', 'ann@example.com', { positions: ['QB'] })).status).toBe(400);
     expect((await call('PATCH', '/me/profile', 'ann@example.com', { skateNights: [{ day: 'FUNDAY' }] })).status).toBe(400);
-    expect((await call('PATCH', '/me/profile', 'ann@example.com', { skateNights: [{ day: 'MON', skill: 'God' }] })).status).toBe(400);
+    expect((await call('PATCH', '/me/profile', 'ann@example.com', { skateNights: [{ day: 'MON', skill: 'x'.repeat(41) }] })).status).toBe(400);
   });
 });
 

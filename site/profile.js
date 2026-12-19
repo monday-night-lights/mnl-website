@@ -2,7 +2,6 @@
 
 export const POSITIONS = ['LW', 'C', 'RW', 'LD', 'RD', 'G'];
 export const DAYS = [['MON', 'Monday'], ['TUE', 'Tuesday'], ['WED', 'Wednesday'], ['THU', 'Thursday'], ['FRI', 'Friday'], ['SAT', 'Saturday'], ['SUN', 'Sunday']];
-export const SKILLS = ['Beginner', 'Intermediate', 'Advanced', 'Elite'];
 
 /**
  * Preferred positions as shown on the site. LW+RW shows W, LW+C+RW shows F, LD+RD shows D, and all five

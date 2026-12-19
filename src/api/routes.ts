@@ -148,7 +148,15 @@ const listPlayersRoute: Handler = async () => {
 
 type SeasonLine = { regular: PlayerStats[]; playoffs: PlayerStats[] };
 
+const PLAYER_CACHE_SECONDS = 30;
+
 const playerRoute: Handler = async (_e, { id }) => {
+  // One player page reads their whole partition (every game line); keep a short copy so repeat visits are instant.
+  const body = await cached(`player:${id}`, PLAYER_CACHE_SECONDS * 1000, () => buildPlayer(id!));
+  return respond(200, body, PLAYER_CACHE_SECONDS);
+};
+
+async function buildPlayer(id: string) {
   const items = await query<Record<string, unknown>>(`PLAYER#${id}`);
   const meta = items.find((i) => i.SK === 'META') as (Player & { SK: string }) | undefined;
   if (!meta) throw new HttpError(404, `No player ${id}`);
@@ -183,18 +191,14 @@ const playerRoute: Handler = async (_e, { id }) => {
     return { regular: pick('REGULAR'), playoffs: pick('PLAYOFF') };
   };
 
-  return respond(
-    200,
-    {
-      player: publicPlayer(strip(meta) as Player),
-      career: { FALL: career('FALL'), SPRING: career('SPRING') },
-      seasons: perSeason,
-      awards,
-      games: lines.sort((a, b) => (a.date < b.date ? 1 : -1)),
-    },
-    READ_CACHE_SECONDS,
-  );
-};
+  return {
+    player: publicPlayer(strip(meta) as Player),
+    career: { FALL: career('FALL'), SPRING: career('SPRING') },
+    seasons: perSeason,
+    awards,
+    games: lines.sort((a, b) => (a.date < b.date ? 1 : -1)),
+  };
+}
 
 async function loadGame(id: string) {
   const game = await getItem<Game>(keys.game(id));
@@ -260,6 +264,7 @@ async function saveGame(game: Game) {
   await putItem({ ...game, ...keys.game(game.id) });
   await putItem({ ...game, ...keys.seasonGame(game.seasonId, game.date, game.id) });
   forgetCached(`season:${game.seasonId}:`);
+  forgetCached('player:');
 }
 
 const startRoute: Handler = async (event, { id }) => {
@@ -372,6 +377,7 @@ const finalizeRoute: Handler = async (event, { id }) => {
   const scored: Game = { ...done.game, ...scoreFromLines(done.game, done.statLines) };
   await saveGame(scored);
   forgetCached(`season:${game.seasonId}:`);
+  forgetCached('player:');
   return respond(200, { game: scored, statLines: done.statLines });
 };
 
@@ -451,6 +457,7 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
   }
   await putItem({ ...next, ...keys.playerDirectory(id!) });
   await putItem({ ...next, ...keys.player(id!) });
+  forgetCached('player:');
   forgetPlayers();
   // Linking an email also creates the login, so there is nothing for the player to set up.
   const login = next.email && next.email !== cur.email ? await ensureLogin(next.email) : undefined;
@@ -510,6 +517,7 @@ const nicknamesRoute: Handler = async (event, { id }) => {
   else delete next.akas;
   await putItem({ ...next, ...keys.playerDirectory(id!) });
   await putItem({ ...next, ...keys.player(id!) });
+  forgetCached('player:');
   forgetPlayers();
   return respond(200, { nickname: next.nickname ?? null, akas: next.akas ?? [] });
 };
@@ -582,6 +590,7 @@ const patchMyProfileRoute: Handler = async (event) => {
   if (!Object.keys(profile).length) delete next.profile;
   await putItem({ ...next, ...keys.playerDirectory(next.id) });
   await putItem({ ...next, ...keys.player(next.id) });
+  forgetCached('player:');
   forgetPlayers();
   return respond(200, { player: publicPlayer(next) });
 };

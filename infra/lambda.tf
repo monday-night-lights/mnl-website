@@ -64,7 +64,7 @@ resource "aws_lambda_function" "api" {
   runtime          = "nodejs22.x"
   architectures    = ["arm64"]
   handler          = "index.handler"
-  memory_size      = 256
+  memory_size      = 512
   timeout          = 15
   filename         = data.archive_file.api.output_path
   source_code_hash = data.archive_file.api.output_base64sha256

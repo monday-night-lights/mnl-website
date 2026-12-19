@@ -96,6 +96,18 @@ describe('draft board, notes and pick trades', () => {
     expect(d.picks[0].note).toBeUndefined();
   });
 
+  it('defaults the note to "GM" for a team\'s GMs unless a note is written', async () => {
+    const first = (await call('GET', '/seasons/2026-fall/draft')).body.picks[0];
+    const key = keys.seasonTeam('2026-fall', first.teamId);
+    const st = table.get(k(key.PK, key.SK))!;
+    table.set(k(key.PK, key.SK), { ...st, gmPlayerIds: [first.playerId] });
+    let d = (await call('GET', '/seasons/2026-fall/draft')).body;
+    expect(d.picks[0].note).toBe('GM');
+    await call('PATCH', '/seasons/2026-fall/draft/picks/' + first.pick, boss, { note: 'GM, keeper' });
+    d = (await call('GET', '/seasons/2026-fall/draft')).body;
+    expect(d.picks[0].note).toBe('GM, keeper');
+  });
+
   it('adds a manual trade between two teams', async () => {
     const r = await call('POST', '/seasons/2026-fall/draft/trades', boss, { picks: [{ overall: 2, fromTeamId: 'b', toTeamId: 'a' }], note: 'for a goalie' });
     expect(r.status).toBe(201);

@@ -453,4 +453,7 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
 .aw-chip b i { font-style: normal; color: var(--muted); font-weight: 600; }
 .aw-chip small { display: block; color: var(--muted); font-size: 12px; max-width: 220px; }
 .aw-chip.champion { background: #3a3319; border-color: #7a6a2a; }
-.st-stat { display: block; font-size: 12px; margin-top: 2px; }
+.st-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex: 1; min-width: 0; }
+.st-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-stat { font-size: 12px; white-space: nowrap; flex: none; }
+.st-opt .st-who { flex: 1; }

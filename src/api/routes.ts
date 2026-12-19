@@ -103,28 +103,30 @@ const seasonGamesRoute: Handler = async (_e, { id }) => {
 const seasonRostersRoute: Handler = async (_e, { id }) => {
   await getSeason(id!);
   const data = await cached(`season:${id}:rosters`, READ_CACHE_SECONDS * 1000, async () => {
-    const [stints, players, entries] = await Promise.all([
+    const [stints, players, entries, seasonTeams] = await Promise.all([
       query<RosterStint>(`SEASON#${id}`, { prefix: prefixes.stints }),
       loadPlayers(),
       query<SeasonEntry>(`SEASON#${id}`, { prefix: prefixes.entries }),
+      query<SeasonTeam>(`SEASON#${id}`, { prefix: prefixes.teams }),
     ]);
     const salary = new Map(entries.filter((e) => e.salary !== undefined).map((e) => [e.playerId, e.salary]));
     const names = new Map(players.map((p) => [p.id, p.displayName]));
-    return stints.map((s) => ({
+    const gms = Object.fromEntries(seasonTeams.filter((t) => t.gmPlayerIds?.length).map((t) => [t.teamId, t.gmPlayerIds]));
+    const rosters = stints.map((s) => ({
       teamId: s.teamId,
       playerId: s.playerId,
       displayName: names.get(s.playerId) ?? s.playerId,
       position: s.position,
       jersey: s.jersey,
-      ...(s.gm ? { gm: true } : {}),
       ...(salary.has(s.playerId) ? { salary: salary.get(s.playerId) } : {}),
       draftRound: s.draftRound,
       draftPick: s.draftPick,
       startDate: s.startDate,
       endDate: s.endDate,
     }));
+    return { rosters, gms };
   });
-  return respond(200, { rosters: data }, READ_CACHE_SECONDS);
+  return respond(200, data, READ_CACHE_SECONDS);
 };
 
 /** Everyone who has been on a team's roster in any season (that is, drafted). Everyone else is a sub. */

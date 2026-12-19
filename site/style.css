@@ -466,3 +466,4 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
 .pp-title h1 { margin: 0; }
 .pp-team { display: inline-flex; align-items: center; font-weight: 700; font-size: 17px; }
 .pp-gm { background: var(--accent); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .06em; padding: 2px 8px; border-radius: 999px; }
+.pp-team .tl-row { width: 34px; height: 34px; }

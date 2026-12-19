@@ -119,21 +119,19 @@ describe('season setup', () => {
     expect(setup.seasonTeams.map((t: { teamId: string }) => t.teamId)).toEqual(['nordiques', 'whalers']);
   });
 
-  it('marks up to two GMs per team and clears the mark when they change teams', async () => {
+  it('attaches up to two GMs to a team before the draft', async () => {
     await call('POST', '/seasons', boss, { type: 'SPRING', year: 2027, startDate: '2027-04-05' });
     await call('POST', '/seasons/2027-spring/teams', boss, { teams: ['nordiques', 'whalers'] });
-    for (const id of ['cy', 'bob', 'dee']) {
-      await call('POST', '/seasons/2027-spring/entries', boss, { playerId: id });
-      await call('PATCH', '/seasons/2027-spring/entries/' + id, boss, { teamId: 'whalers' });
-    }
-    expect((await call('PATCH', '/seasons/2027-spring/entries/cy', boss, { gm: true })).body.entry.gm).toBe(true);
-    expect((await call('PATCH', '/seasons/2027-spring/entries/bob', boss, { gm: true })).status).toBe(200);
-    const third = await call('PATCH', '/seasons/2027-spring/entries/dee', boss, { gm: true });
-    expect(third.status).toBe(409);
-    expect(third.body.code).toBe('TOO_MANY_GMS');
-    const gms = (await call('GET', '/seasons/2027-spring/rosters')).body.rosters.filter((r: { gm?: boolean }) => r.gm).map((r: { playerId: string }) => r.playerId);
-    expect(gms.sort()).toEqual(['bob', 'cy']);
-    expect((await call('PATCH', '/seasons/2027-spring/entries/cy', boss, { teamId: 'nordiques' })).body.entry.gm).toBe(false);
+    const set = (ids: string[]) => call('PATCH', '/seasons/2027-spring/teams/whalers', boss, { gmPlayerIds: ids });
+    expect((await set(['cy', 'bob'])).body.team.gmPlayerIds).toEqual(['cy', 'bob']);
+    expect((await set(['cy', 'bob', 'dee'])).status).toBe(400);
+    expect((await set(['nobody'])).status).toBe(404);
+    expect((await call('PATCH', '/seasons/2027-spring/teams/scouts', boss, { gmPlayerIds: [] })).status).toBe(404);
+    expect((await call('GET', '/seasons/2027-spring/rosters')).body.gms).toEqual({ whalers: ['cy', 'bob'] });
+    // Re-saving the draft order keeps them.
+    await call('POST', '/seasons/2027-spring/teams', boss, { teams: ['whalers', 'nordiques'] });
+    expect((await call('GET', '/seasons/2027-spring/rosters')).body.gms).toEqual({ whalers: ['cy', 'bob'] });
+    expect((await set([])).body.team.gmPlayerIds).toBeUndefined();
   });
 
   it('does not show salary on rosters when none is set, and creates teams', async () => {

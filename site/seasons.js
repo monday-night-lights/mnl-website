@@ -62,6 +62,15 @@ async function load() {
 
 const teamName = (id) => S.setup.teams.find((t) => t.id === id)?.name ?? id;
 
+// Two GM pickers per team (players in this season's pool). Saved as soon as one changes.
+function gmPickers(teamId) {
+  const st = S.setup.seasonTeams.find((x) => x.teamId === teamId);
+  if (!st) return '<div class="muted">Save the order first, then pick GMs.</div>';
+  const cur = st.gmPlayerIds || [];
+  const opts = (sel) => `<option value="">&mdash;</option>${S.setup.entries.map((e) => `<option value="${esc(e.playerId)}" ${e.playerId === sel ? 'selected' : ''}>${esc(e.displayName)}</option>`).join('')}`;
+  return `<div class="bar" style="margin:0">${[0, 1].map((i) => `<label class="muted" style="flex:1 1 140px;min-width:0;display:grid;gap:4px">GM ${i + 1}<select class="field" data-ss-gm="${esc(teamId)}" style="width:100%">${opts(cur[i])}</select></label>`).join(' ')}</div>`;
+}
+
 function draw() {
   const { season, seasonTeams, entries, teams } = S.setup;
   const skaters = entries.filter((e) => e.position === 'SKATER');
@@ -89,7 +98,7 @@ function draw() {
     <div class="card"><table><tbody>${S.teamDraft.map((t, i) => `<tr><td class="l"><b>${i + 1}.</b> ${esc(teamName(t))}</td>
       <td class="table-actions"><button class="btn small" data-ss="up" data-i="${i}" ${i ? '' : 'disabled'}>Up</button>
       <button class="btn small" data-ss="down" data-i="${i}" ${i < S.teamDraft.length - 1 ? '' : 'disabled'}>Down</button>
-      <button class="btn small danger" data-ss="dropteam" data-i="${i}">Remove</button></td></tr>`).join('') || '<tr><td class="muted">No teams yet.</td></tr>'}</tbody></table></div>
+      <button class="btn small danger" data-ss="dropteam" data-i="${i}">Remove</button></td></tr><tr><td class="l" colspan="2">${gmPickers(t)}</td></tr>`).join('') || '<tr><td class="muted">No teams yet.</td></tr>'}</tbody></table></div>
     <div class="bar">${free.length ? `<select class="field" data-ss-addteam style="width:auto"><option value="">Add an existing team&hellip;</option>${free.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select>` : ''}
       <input class="field" data-ss-newteam placeholder="Or a brand new team name" style="width:220px"><button class="btn small" data-ss="newteam">Create team</button>
       <button class="btn primary small" data-ss="saveteams" ${dirty ? '' : 'disabled'}>Save order</button></div>
@@ -106,7 +115,7 @@ function draw() {
       <button class="btn small" data-ss="addplayer">Add</button></div>
     <div class="bar"><input type="search" class="field" data-ss-q placeholder="Search this season's players" value="${esc(S.q)}" style="width:240px" autocomplete="off">
       <span class="seg">${[['all', 'Everyone'], ['none', 'No team yet'], ['G', 'Goalies']].map(([k, l]) => `<button data-ss="filter" data-f="${k}" class="${S.filter === k ? 'on' : ''}">${l}</button>`).join('')}</span></div>
-    <div class="card" style="overflow-x:auto"><table><thead><tr><th class="l">Player</th><th>Pos</th><th>Team</th><th>Rd</th><th>Pick</th><th>#</th><th>GM</th><th>Salary</th><th></th></tr></thead>
+    <div class="card" style="overflow-x:auto"><table><thead><tr><th class="l">Player</th><th>Pos</th><th>Team</th><th>Rd</th><th>Pick</th><th>#</th><th>Salary</th><th></th></tr></thead>
       <tbody>${rows.map((e) => `<tr data-pid="${esc(e.playerId)}">
         <td class="l"><b>${esc(e.displayName)}</b></td>
         <td><select class="field" data-ss-f="position" style="width:auto"><option value="SKATER" ${e.position === 'SKATER' ? 'selected' : ''}>S</option><option value="GOALIE" ${e.position === 'GOALIE' ? 'selected' : ''}>G</option></select></td>
@@ -114,10 +123,9 @@ function draw() {
         <td><input class="field" data-ss-f="draftRound" value="${esc(e.draftRound ?? '')}" style="width:48px" ${e.teamId ? '' : 'disabled'} title="Round number, or G"></td>
         <td><input class="field" data-ss-f="draftPick" value="${esc(e.draftPick ?? '')}" style="width:52px" ${e.teamId ? '' : 'disabled'} title="Overall pick"></td>
         <td><input class="field" data-ss-f="jersey" value="${esc(e.jersey ?? '')}" style="width:48px" ${e.teamId ? '' : 'disabled'}></td>
-        <td><input type="checkbox" data-ss-f="gm" ${e.gm ? 'checked' : ''} ${e.teamId ? '' : 'disabled'} title="One of the team's two GMs"></td>
         <td><input class="field" data-ss-f="salary" value="${esc(e.salary ?? '')}" style="width:64px" inputmode="decimal" placeholder="&ndash;"></td>
         <td class="table-actions"><button class="btn small danger" data-ss="remove" data-pid="${esc(e.playerId)}">Remove</button></td></tr>`).join('')
-        || '<tr><td class="muted" colspan="9">No players yet. Import last season or add people above.</td></tr>'}</tbody></table></div>
+        || '<tr><td class="muted" colspan="8">No players yet. Import last season or add people above.</td></tr>'}</tbody></table></div>
     ${tradeSection()}`);
 }
 
@@ -265,6 +273,19 @@ document.addEventListener('change', (e) => {
     draw();
     return;
   }
+  if (el.matches('[data-ss-gm]')) {
+    const team = el.dataset.ssGm;
+    const ids = [...app.querySelectorAll(`[data-ss-gm="${team}"]`)].map((x) => x.value).filter(Boolean);
+    act(async () => {
+      try {
+        const { team: saved } = await call('PATCH', `/seasons/${sid()}/teams/${encodeURIComponent(team)}`, { gmPlayerIds: [...new Set(ids)] });
+        const i = S.setup.seasonTeams.findIndex((x) => x.teamId === team);
+        S.setup.seasonTeams[i] = { ...S.setup.seasonTeams[i], gmPlayerIds: saved.gmPlayerIds };
+        toast('GMs saved');
+      } catch (err) { draw(); throw err; }
+    });
+    return;
+  }
   if (el.matches('[data-ss-tp]')) {
     if (el.checked) S.tradeSel.add(el.dataset.ssTp);
     else S.tradeSel.delete(el.dataset.ssTp);
@@ -281,7 +302,6 @@ document.addEventListener('change', (e) => {
   else if (f === 'draftPick') body.draftPick = raw === '' ? null : Number(raw);
   else if (f === 'draftRound') body.draftRound = raw === '' ? null : raw.toUpperCase();
   else if (f === 'jersey') body.jersey = raw;
-  else if (f === 'gm') body.gm = el.checked;
   if (f === 'salary' && body.salary !== null && Number.isNaN(body.salary)) return toast('Salary must be a number', true);
   act(async () => {
     let entry;

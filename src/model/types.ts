@@ -105,6 +105,8 @@ export interface Player {
   isAdmin?: boolean;
   /** Hidden from the players list and season leaders. Stats and box scores keep them. */
   hidden?: boolean;
+  /** Listed under Subs on the players page even though old seasons put them on a roster. Stats are untouched. */
+  subOnly?: boolean;
   /** Other spellings seen in old sheets, e.g. ["Pistol Pete"]. */
   aliases: string[];
   /** Optional details the player fills in themselves; shown on their public page. */

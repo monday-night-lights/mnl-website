@@ -26,6 +26,7 @@ vi.mock('aws-jwt-verify', () => ({
 process.env.ADMIN_EMAILS = 'boss@example.com';
 const { handler } = await import('../src/api/handler.js');
 const { forgetPlayers } = await import('../src/api/auth.js');
+const { forgetCached } = await import('../src/api/read.js');
 
 const call = async (method: string, path: string, as?: string, body?: unknown) => {
   const r = await handler({
@@ -44,6 +45,7 @@ const put = (p: Player) => {
 
 beforeEach(() => {
   forgetPlayers();
+  forgetCached('players:');
   table.clear();
   put({ id: 'ann', displayName: 'Ann', aliases: [], email: 'ann@example.com' });
   put({ id: 'bob', displayName: 'Bob', aliases: [] });
@@ -89,6 +91,25 @@ describe('admin rights on the player record', () => {
     const list = (await call('GET', '/players')).body.players as { id: string; rostered: boolean }[];
     expect(list.length).toBeGreaterThan(0);
     expect(list.every((p) => typeof p.rostered === 'boolean')).toBe(true);
+  });
+
+  it('flags players active this season and lets an admin move a rostered player to Subs', async () => {
+    const season = { id: '2026-fall', name: 'Fall 2026', year: 2026, type: 'FALL', startDate: '2026-08-31', endDate: '2026-12-07' };
+    table.set(k(LEAGUE_PK, keys.seasonList(season.id).SK), { ...season, ...keys.seasonList(season.id) });
+    const stint = { playerId: 'bob', teamId: 'scouts', startDate: '2026-08-31', position: 'SKATER' };
+    table.set(k('SEASON#2026-fall', keys.stint(season.id, 'bob', stint.startDate, 'scouts').SK), { ...stint, ...keys.stint(season.id, 'bob', stint.startDate, 'scouts') });
+    const list = async () => (await call('GET', '/players')).body.players as { id: string; rostered: boolean; active: boolean }[];
+    expect((await list()).find((p) => p.id === 'bob')).toMatchObject({ rostered: true, active: true });
+    expect((await list()).find((p) => p.id === 'ann')).toMatchObject({ rostered: false, active: false });
+    const rostered = { id: 'bob' };
+    expect((await call('PATCH', `/players/${rostered.id}`, 'ann@example.com', { subOnly: true })).status).toBe(403);
+    expect((await call('PATCH', `/players/${rostered.id}`, 'cy@example.com', { subOnly: 'yes' })).status).toBe(400);
+    expect((await call('PATCH', `/players/${rostered.id}`, 'cy@example.com', { subOnly: true })).body.player.subOnly).toBe(true);
+    const moved = (await list()).find((p) => p.id === rostered.id)!;
+    expect(moved.rostered).toBe(false);
+    expect(moved.active).toBe(false);
+    await call('PATCH', `/players/${rostered.id}`, 'cy@example.com', { subOnly: false });
+    expect((await list()).find((p) => p.id === rostered.id)!.rostered).toBe(true);
   });
 
   it('does not let admins change their own rights', async () => {

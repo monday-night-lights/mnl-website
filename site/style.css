@@ -471,3 +471,11 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
 .pp-title h1 { min-width: 0; overflow-wrap: anywhere; }
 .pp-team { flex: none; }
 .pp-team .tl-row { width: 28px; height: 28px; }
+.pp-title h1 { white-space: nowrap; }
+@media (max-width: 480px) {
+  .pp-title { gap: 8px; }
+  .pp-title h1 { font-size: 20px; }
+  .pp-title .pp-num { font-size: .8em; margin-left: 2px; }
+  .pp-title { max-width: 100%; }
+  .pp-team .tl-row { width: 24px; height: 24px; }
+}

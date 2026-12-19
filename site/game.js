@@ -198,26 +198,7 @@ export async function pageGame(ctx, gameId) {
       const row = (id) => `<tr><td class="l"><span class="ss-team">${teamLogo(id, 'tl-row', g.seasonId)}${esc(tn(id))}</span></td>${cols.map((n) => `<td>${goals.filter((p) => p.teamId === id && p.period === n).length}</td>`).join('')}<td class="ss-t">${id === g.awayTeamId ? as ?? 0 : hs ?? 0}</td></tr>`;
       return `<table class="ss-line"><thead><tr><th class="l">Scoring summary</th>${head}<th>T</th></tr></thead><tbody>${row(g.awayTeamId)}${row(g.homeTeamId)}</tbody></table>`;
     };
-    // No play log (older games, or finals entered without goals): build a plain summary from the
-    // stat lines. Goals are listed per team by scorer; assists cannot be matched to goals.
-    const fallbackHtml = () => {
-      const goalCount = lines.reduce((n, l) => n + (l.goals || 0), 0);
-      if (!goalCount) return '';
-      const total = (id) => (id === g.awayTeamId ? as ?? 0 : hs ?? 0);
-      const row = (id) => `<tr><td class="l"><span class="ss-team">${teamLogo(id, 'tl-row', g.seasonId)}${esc(tn(id))}</span></td><td class="ss-t">${total(id)}</td></tr>`;
-      const block = (id) => {
-        const mine = lines.filter((l) => l.teamId === id);
-        const scorers = mine.filter((l) => l.goals > 0).sort((a, b) => b.goals - a.goals || a.displayName.localeCompare(b.displayName));
-        const assisters = mine.filter((l) => l.assists + l.assists2 > 0).sort((a, b) => (b.assists + b.assists2) - (a.assists + a.assists2) || a.displayName.localeCompare(b.displayName));
-        if (!scorers.length && !assisters.length) return '';
-        const num = (n) => (n > 1 ? ` (${n})` : '');
-        return scorers.map((l) => `<div class="ss-goal ss-flat">${teamLogo(id, 'tl-card', g.seasonId)}<div class="ss-who"><b>${who(l.playerId, l.displayName)}</b>${num(l.goals)}</div></div>`).join('')
-          + (assisters.length ? `<div class="ss-flat-ast">Assists: ${assisters.map((l) => `${who(l.playerId, l.displayName)}${num(l.assists + l.assists2)}`).join(', ')}</div>` : '');
-      };
-      const part = (id) => { const b = block(id); return b ? `<div class="ss-head"><span>${esc(tn(id))}</span></div>${b}` : ''; };
-      return `<div class="card ss"><table class="ss-line"><thead><tr><th class="l">Scoring summary</th><th>T</th></tr></thead><tbody>${row(g.awayTeamId)}${row(g.homeTeamId)}</tbody></table>${part(g.awayTeamId)}${part(g.homeTeamId)}</div>`;
-    };
-    const summaryHtml = !goalRows.length ? (final ? fallbackHtml() : '') :  `<div class="card ss">${lineScore()}${periodBlocks}</div>`;
+    const summaryHtml = goalRows.length && goals.some((p) => p.period || p.time) ? `<div class="card ss">${lineScore()}${periodBlocks}</div>` : '';
 
     const sections = pairs.map((id) => {
       const { skaters, goalies } = boxLines(lines, id);

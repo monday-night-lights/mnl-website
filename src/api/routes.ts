@@ -487,7 +487,7 @@ const nicknamesRoute: Handler = async (event, { id }) => {
   let akas = [...(cur.akas ?? [])];
   if ('add' in b) {
     const t = clean(b.add, 'The nickname');
-    const known = [cur.displayName, cur.fullName ?? '', nickname ?? '', ...akas];
+    const known = [nickname ?? '', ...akas];
     if (!known.some((k) => k && same(k, t))) {
       if (akas.length >= 8) throw new HttpError(409, 'That player already has plenty of nicknames', 'TOO_MANY');
       akas.push(t);

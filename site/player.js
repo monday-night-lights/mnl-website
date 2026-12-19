@@ -60,7 +60,7 @@ export async function pagePlayer(ctx, id) {
     canAdd = Boolean(w?.player || w?.isAdmin);
     canManage = own || w?.isAdmin === true;
     isAdmin = w?.isAdmin === true;
-    canPhoto = own || w?.isAdmin === true;
+    canPhoto = !own && w?.isAdmin === true; // players change their own photo on their account page
   }
   const header = `<header class="pp-head">
     <div class="pp-photo">${playerAvatar({ playerId: id, name: p.displayName, jersey: stint?.jersey, teamId, seasonId: latest?.seasonId, size: 'lg' }, esc)}

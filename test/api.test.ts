@@ -179,3 +179,19 @@ describe('scorekeeping API', () => {
     expect((await call('GET', '/seasons')).status).toBe(200);
   });
 });
+
+describe('response compression', () => {
+  it('gzips large responses only when the browser accepts it', async () => {
+    const { gunzipSync } = await import('node:zlib');
+    const { handler } = await import('../src/api/handler.js');
+    const mk = (h: Record<string, string>) => ({ rawPath: '/players', headers: h, requestContext: { http: { method: 'GET' } } });
+    const plain = await handler(mk({}));
+    const zipped = await handler(mk({ 'accept-encoding': 'gzip, br' }));
+    if (plain.body.length >= 1024) {
+      expect(zipped.headers['content-encoding']).toBe('gzip');
+      expect(gunzipSync(Buffer.from(zipped.body, 'base64')).toString()).toBe(plain.body);
+    } else {
+      expect(zipped.body).toBe(plain.body);
+    }
+  });
+});

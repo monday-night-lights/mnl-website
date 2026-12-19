@@ -189,6 +189,11 @@ describe('nicknames', () => {
     expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { remove: 'Annie' })).status).toBe(403);
     expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { remove: 'A-Train' })).body).toEqual({ nickname: 'Annie', akas: [] });
   });
+  it('lets a nickname be the same as the full name', async () => {
+    const r = await call('PATCH', '/players/bob/nicknames', 'ann@example.com', { add: 'Bob Smith' });
+    expect(r.status).toBe(200);
+    expect(r.body.akas).toContain('Bob Smith');
+  });
   it('refuses empty or long nicknames and needs a sign-in', async () => {
     expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { add: '  ' })).status).toBe(400);
     expect((await call('PATCH', '/players/ann/nicknames', 'ann@example.com', { add: 'x'.repeat(31) })).status).toBe(400);

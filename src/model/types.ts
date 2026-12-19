@@ -152,6 +152,8 @@ export interface RosterStint {
   draftRound?: number | 'G';
   draftPick?: number;
   jersey?: string;
+  /** General manager of the team this season (two per team; they draft and run it). Changes every year. */
+  gm?: boolean;
   position: Position;
   startDate: ISODate;
   endDate: ISODate | null;

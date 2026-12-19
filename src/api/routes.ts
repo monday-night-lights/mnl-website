@@ -116,6 +116,7 @@ const seasonRostersRoute: Handler = async (_e, { id }) => {
       displayName: names.get(s.playerId) ?? s.playerId,
       position: s.position,
       jersey: s.jersey,
+      ...(s.gm ? { gm: true } : {}),
       ...(salary.has(s.playerId) ? { salary: salary.get(s.playerId) } : {}),
       draftRound: s.draftRound,
       draftPick: s.draftPick,

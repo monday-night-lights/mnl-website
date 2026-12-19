@@ -119,6 +119,23 @@ describe('season setup', () => {
     expect(setup.seasonTeams.map((t: { teamId: string }) => t.teamId)).toEqual(['nordiques', 'whalers']);
   });
 
+  it('marks up to two GMs per team and clears the mark when they change teams', async () => {
+    await call('POST', '/seasons', boss, { type: 'SPRING', year: 2027, startDate: '2027-04-05' });
+    await call('POST', '/seasons/2027-spring/teams', boss, { teams: ['nordiques', 'whalers'] });
+    for (const id of ['cy', 'bob', 'dee']) {
+      await call('POST', '/seasons/2027-spring/entries', boss, { playerId: id });
+      await call('PATCH', '/seasons/2027-spring/entries/' + id, boss, { teamId: 'whalers' });
+    }
+    expect((await call('PATCH', '/seasons/2027-spring/entries/cy', boss, { gm: true })).body.entry.gm).toBe(true);
+    expect((await call('PATCH', '/seasons/2027-spring/entries/bob', boss, { gm: true })).status).toBe(200);
+    const third = await call('PATCH', '/seasons/2027-spring/entries/dee', boss, { gm: true });
+    expect(third.status).toBe(409);
+    expect(third.body.code).toBe('TOO_MANY_GMS');
+    const gms = (await call('GET', '/seasons/2027-spring/rosters')).body.rosters.filter((r: { gm?: boolean }) => r.gm).map((r: { playerId: string }) => r.playerId);
+    expect(gms.sort()).toEqual(['bob', 'cy']);
+    expect((await call('PATCH', '/seasons/2027-spring/entries/cy', boss, { teamId: 'nordiques' })).body.entry.gm).toBe(false);
+  });
+
   it('does not show salary on rosters when none is set, and creates teams', async () => {
     await call('POST', '/seasons', boss, { type: 'SPRING', year: 2027 });
     await call('POST', '/seasons/2027-spring/teams', boss, { teams: ['whalers'] });

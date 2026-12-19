@@ -207,6 +207,7 @@ async function loadSetup(id: string) {
         draftRound: s?.draftRound,
         draftPick: s?.draftPick,
         jersey: s?.jersey,
+        gm: s?.gm ?? false,
         // True when the player was traded after the draft; the team can only change by trade.
         traded: Boolean(s && s.startDate !== draftDate(season)),
       };
@@ -312,7 +313,7 @@ const updateEntryRoute: Handler = async (event, { id, playerId }) => {
   }
   await putItem({ ...next, ...keys.entry(id!, playerId!) });
 
-  const touchesTeam = ['teamId', 'draftRound', 'draftPick', 'jersey'].some(has) || has('position');
+  const touchesTeam = ['teamId', 'draftRound', 'draftPick', 'jersey', 'gm'].some(has) || has('position');
   if (touchesTeam) {
     const stints = (await query<RosterStint>(`SEASON#${id}`, { prefix: prefixes.stints })).filter((s) => s.playerId === playerId);
     const open = stints.find((s) => s.endDate === null);
@@ -342,6 +343,15 @@ const updateEntryRoute: Handler = async (event, { id, playerId }) => {
         if (b.draftPick === null || b.draftPick === '') delete stint.draftPick;
         else if (Number.isInteger(b.draftPick) && (b.draftPick as number) > 0) stint.draftPick = b.draftPick as number;
         else throw new HttpError(400, 'draftPick must be a whole number');
+      }
+      // GM is per team and per season, so it never follows a player to another team.
+      if (open && open.teamId !== wantTeam) delete stint.gm;
+      if (has('gm')) {
+        if (b.gm === true) {
+          const others = (await query<RosterStint>(`SEASON#${id}`, { prefix: prefixes.stints })).filter((x) => x.endDate === null && x.teamId === wantTeam && x.gm && x.playerId !== playerId);
+          if (others.length >= 2) throw new HttpError(409, 'A team has two GMs at most. Remove one first.', 'TOO_MANY_GMS');
+          stint.gm = true;
+        } else delete stint.gm;
       }
       if (has('jersey')) {
         const j = text(b.jersey);

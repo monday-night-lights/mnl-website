@@ -106,7 +106,7 @@ function draw() {
       <button class="btn small" data-ss="addplayer">Add</button></div>
     <div class="bar"><input type="search" class="field" data-ss-q placeholder="Search this season's players" value="${esc(S.q)}" style="width:240px" autocomplete="off">
       <span class="seg">${[['all', 'Everyone'], ['none', 'No team yet'], ['G', 'Goalies']].map(([k, l]) => `<button data-ss="filter" data-f="${k}" class="${S.filter === k ? 'on' : ''}">${l}</button>`).join('')}</span></div>
-    <div class="card" style="overflow-x:auto"><table><thead><tr><th class="l">Player</th><th>Pos</th><th>Team</th><th>Rd</th><th>Pick</th><th>#</th><th>Salary</th><th></th></tr></thead>
+    <div class="card" style="overflow-x:auto"><table><thead><tr><th class="l">Player</th><th>Pos</th><th>Team</th><th>Rd</th><th>Pick</th><th>#</th><th>GM</th><th>Salary</th><th></th></tr></thead>
       <tbody>${rows.map((e) => `<tr data-pid="${esc(e.playerId)}">
         <td class="l"><b>${esc(e.displayName)}</b></td>
         <td><select class="field" data-ss-f="position" style="width:auto"><option value="SKATER" ${e.position === 'SKATER' ? 'selected' : ''}>S</option><option value="GOALIE" ${e.position === 'GOALIE' ? 'selected' : ''}>G</option></select></td>
@@ -114,9 +114,10 @@ function draw() {
         <td><input class="field" data-ss-f="draftRound" value="${esc(e.draftRound ?? '')}" style="width:48px" ${e.teamId ? '' : 'disabled'} title="Round number, or G"></td>
         <td><input class="field" data-ss-f="draftPick" value="${esc(e.draftPick ?? '')}" style="width:52px" ${e.teamId ? '' : 'disabled'} title="Overall pick"></td>
         <td><input class="field" data-ss-f="jersey" value="${esc(e.jersey ?? '')}" style="width:48px" ${e.teamId ? '' : 'disabled'}></td>
+        <td><input type="checkbox" data-ss-f="gm" ${e.gm ? 'checked' : ''} ${e.teamId ? '' : 'disabled'} title="One of the team's two GMs"></td>
         <td><input class="field" data-ss-f="salary" value="${esc(e.salary ?? '')}" style="width:64px" inputmode="decimal" placeholder="&ndash;"></td>
         <td class="table-actions"><button class="btn small danger" data-ss="remove" data-pid="${esc(e.playerId)}">Remove</button></td></tr>`).join('')
-        || '<tr><td class="muted" colspan="8">No players yet. Import last season or add people above.</td></tr>'}</tbody></table></div>
+        || '<tr><td class="muted" colspan="9">No players yet. Import last season or add people above.</td></tr>'}</tbody></table></div>
     ${tradeSection()}`);
 }
 
@@ -280,9 +281,16 @@ document.addEventListener('change', (e) => {
   else if (f === 'draftPick') body.draftPick = raw === '' ? null : Number(raw);
   else if (f === 'draftRound') body.draftRound = raw === '' ? null : raw.toUpperCase();
   else if (f === 'jersey') body.jersey = raw;
+  else if (f === 'gm') body.gm = el.checked;
   if (f === 'salary' && body.salary !== null && Number.isNaN(body.salary)) return toast('Salary must be a number', true);
   act(async () => {
-    const { entry } = await call('PATCH', `/seasons/${sid()}/entries/${encodeURIComponent(pid)}`, body);
+    let entry;
+    try {
+      ({ entry } = await call('PATCH', `/seasons/${sid()}/entries/${encodeURIComponent(pid)}`, body));
+    } catch (err) {
+      draw(); // put the checkbox or field back the way it was
+      throw err;
+    }
     const i = S.setup.entries.findIndex((x) => x.playerId === pid);
     S.setup.entries[i] = entry;
     draw();

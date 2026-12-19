@@ -214,7 +214,7 @@ export async function pageGame(ctx, gameId) {
       : g.result === 'FORFEIT' ? '<p class="muted">This game was a forfeit.</p>' : '';
     app.innerHTML = `${nav}${scoreboard}${note}
       ${summaryHtml}
-      ${sections ? `<h2>Box score</h2><div class="gm-sw">${tabsHtml(g, tn, esc)}<div class="gm-cols">${sections}</div></div><p class="muted">G goals, A assists (including second assists), PTS points, PIM penalty minutes. Goalie GA excludes empty-net goals.</p>` : (live ? '<p class="muted">Lineups have not been entered yet.</p>' : '<p class="muted pad">A detailed box score was not recorded for this game. The final score is above.</p>')}`;
+      ${sections ? `<h2>Box score</h2><div class="gm-sw">${tabsHtml(g, tn, esc)}<div class="gm-cols">${sections}</div></div>` : (live ? '<p class="muted">Lineups have not been entered yet.</p>' : '<p class="muted pad">A detailed box score was not recorded for this game. The final score is above.</p>')}`;
     wireTabs(app);
     wireSort(app);
     return;

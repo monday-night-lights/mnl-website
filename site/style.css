@@ -152,7 +152,11 @@ span.rank { color: var(--muted); display: inline-block; min-width: 20px; margin-
 .brand { display: inline-flex; align-items: center; }
 .brand-logo { height: 38px; width: auto; display: block; }
 .brand.has-logo .brand-text { display: none; }
-.navbtn { display: none; margin-left: auto; font: inherit; font-weight: 600; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+.nw { white-space: nowrap; }
+.burger { display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.burger .b-close, .top.open .burger .b-open { display: none; }
+.top.open .burger .b-close { display: inline; }
+.navbtn { display: none; margin-left: auto; width: 42px; height: 36px; padding: 0 !important; align-items: center; justify-content: center; font: inherit; font-weight: 600; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); border-radius: 6px; padding: 7px 14px; cursor: pointer; }
 .top .acct { margin-left: auto; position: relative; font-size: 14px; }
 .top .acct-in { color: #fff; font-weight: 600; padding: 7px 14px; border: 1px solid rgba(255,255,255,.35); border-radius: 6px; display: inline-block; }
 .top .acct-in:hover { background: rgba(255,255,255,.12); text-decoration: none; }
@@ -171,7 +175,7 @@ span.rank { color: var(--muted); display: inline-block; min-width: 20px; margin-
 .acct-tag { color: var(--accent) !important; font-weight: 700; }
 @media (max-width: 720px) {
   .top { gap: 0 12px; padding: 10px 16px; }
-  .navbtn { display: inline-block; margin-left: 0; order: 2; }
+  .navbtn { display: inline-flex; margin-left: 0; order: 2; }
   .top .acct { order: 1; }
   .acct-name, .acct-caret { display: none; }
   .acct-btn { padding: 3px; }

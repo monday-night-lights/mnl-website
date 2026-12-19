@@ -82,7 +82,7 @@ export async function pageHome(ctx) {
         <div class="hero-shade"></div>
         <div class="hero-in">
           <div class="intro">
-            <p class="intro-h">Monday Night Lights Hockey League</p>
+            <p class="intro-h"><span class="nw">Monday Night Lights</span> <span class="nw">Hockey League</span></p>
             <p class="intro-d" id="tagline">Any Given Monday · Draft League · Hazel Park, Michigan</p>
           </div>
           <div id="slate"><div class="hg">${sk(3)}</div></div>
@@ -217,8 +217,8 @@ export async function pageHome(ctx) {
     const standRows = rows.map((r, i) => `<tr><td class="l"><span class="rk">${i + 1}.</span> <a href="#/team/${esc(season.id)}/${esc(r.teamId)}">${teamLogo(r.teamId, 'tl-row', season.id)}${esc(names[r.teamId] || r.teamId)}</a></td><td class="pts">${r.points}</td><td>${r.gp}</td><td>${r.w}-${r.l}-${r.otw}-${r.otl}</td><td>${signed(r.gd)}</td><td class="${strkColor(r.streak)}">${esc(streak(r.streak))}</td>${live ? `<td class="dim">${r.playoffStatus === 'Clinched' ? 'x' : r.magicNumber ?? '–'}</td>` : ''}</tr>`).join('');
     document.getElementById('standings').innerHTML = `
       <div class="sec-head"><h2>Standings</h2><span class="dim">${esc(season.name)}${live ? '' : ' final'}</span></div>
-      <div class="scroll"><table class="st"><thead><tr><th class="l">Team</th><th>Pts</th><th>GP</th><th title="Wins, losses, overtime wins, overtime losses">Record</th><th>GD</th><th>Strk</th>${live ? '<th title="Points still needed to clinch a playoff spot (x = clinched)">Magic</th>' : ''}</tr></thead><tbody>${standRows}</tbody></table></div>
-      <p class="dim legend">Teams earn 3 points for a regulation win, 2 for an overtime or shootout win and 1 for an overtime or shootout loss. Record is regulation wins, regulation losses, overtime wins, overtime losses. GD is goal differential${live ? '; Magic is the points a team still needs to clinch a playoff spot (x means clinched)' : ''}.</p>
+      <div class="scroll"><table class="st"><thead><tr><th class="l">Team</th><th>Pts</th><th>GP</th><th title="Wins, losses, overtime wins, overtime losses">Record</th><th>GD</th><th>Strk</th>${live ? '<th title="Clinch number: team points plus rival points not earned needed for a playoff spot (x = clinched)">Magic</th>' : ''}</tr></thead><tbody>${standRows}</tbody></table></div>
+      <p class="dim legend">Teams earn 3 points for a regulation win, 2 for an overtime or shootout win and 1 for an overtime or shootout loss. Record is regulation wins, regulation losses, overtime wins, overtime losses. GD is goal differential${live ? '; Magic is the clinch number: points the team earns plus points its rivals fail to earn that add up to a playoff spot (x means clinched)' : ''}.</p>
       <p><a class="uline" href="#/standings/${esc(season.id)}">Full standings</a></p>`;
   }).catch(fail('standings', 'standings'));
 
@@ -376,6 +376,6 @@ async function loadHomeStars(ctx, seasonId) {
     box.innerHTML = night.stars
       ? `<div class="hs-head"><h2>Stars of the week</h2><a class="uline" href="${link}">Vote and past weeks</a></div>
         <div class="hs-row">${night.stars.map((s, i) => `<a class="hs-star" href="#/player/${esc(s.playerId)}"><span class="hs-icons">${STAR_ICONS[i]}</span>${teamOf[s.playerId] ? teamLogo(teamOf[s.playerId], 'tl-card', seasonId) : ''}<b>${esc(s.displayName)}</b><small>${esc(names[teamOf[s.playerId]] || '')}</small></a>`).join('')}</div>`
-      : `<div class="hs-head"><h2>Stars of the week</h2>${night.open ? `<a class="uline" href="${link}">Vote now</a>` : ''}</div><p class="dim">${night.open ? `${night.voteCount} of ${night.minVotes} votes so far. The three stars show once ${night.minVotes} players have voted.` : 'Not enough votes to name stars for this week.'}</p>`;
+      : `<div class="hs-head"><h2>Stars of the week</h2></div><p class="dim">${night.open ? `${night.voteCount} of ${night.minVotes} votes so far. The three stars show once ${night.minVotes} players have voted. <a class="uline" href="${link}"><b>Cast your vote</b></a>` : 'Not enough votes to name stars for this week.'}</p>`;
   } catch { /* the stars are a bonus; leave the scores alone */ }
 }

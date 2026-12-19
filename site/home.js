@@ -376,6 +376,6 @@ async function loadHomeStars(ctx, seasonId) {
     box.innerHTML = night.stars
       ? `<div class="hs-head"><h2>Stars of the week</h2><a class="uline" href="${link}">Vote and past weeks</a></div>
         <div class="hs-row">${night.stars.map((s, i) => `<a class="hs-star" href="#/player/${esc(s.playerId)}"><span class="hs-icons">${STAR_ICONS[i]}</span>${teamOf[s.playerId] ? teamLogo(teamOf[s.playerId], 'tl-card', seasonId) : ''}<b>${esc(s.displayName)}</b><small>${esc(names[teamOf[s.playerId]] || '')}</small></a>`).join('')}</div>`
-      : `<div class="hs-head"><h2>Stars of the week</h2>${night.open ? `<a class="uline" href="${link}">Vote now</a>` : ''}</div><p class="dim">${night.open ? `${night.voteCount} of ${night.minVotes} votes so far. The three stars show once ${night.minVotes} players have voted. <a class="uline" href="${link}"><b>Cast your vote</b></a>` : 'Not enough votes to name stars for this week.'}</p>`;
+      : `<div class="hs-head"><h2>Stars of the week</h2></div><p class="dim">${night.open ? `${night.voteCount} of ${night.minVotes} votes so far. The three stars show once ${night.minVotes} players have voted. <a class="uline" href="${link}"><b>Cast your vote</b></a>` : 'Not enough votes to name stars for this week.'}</p>`;
   } catch { /* the stars are a bonus; leave the scores alone */ }
 }

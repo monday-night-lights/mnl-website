@@ -499,3 +499,6 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
 .ss-goal .tl-card { width: 30px; height: 30px; margin: 0; }
 .ss-none { padding: 10px 14px; border-top: 1px solid var(--line); font-style: italic; color: var(--muted); }
 @media (max-width: 480px) { .ss-goal { grid-template-columns: 44px 34px 1fr 34px 34px; padding: 10px 8px; } .ss-head { grid-template-columns: 1fr 34px 34px; padding-left: 8px; padding-right: 8px; } .ss-line th, .ss-line td { padding-left: 8px; padding-right: 8px; } }
+.ss-goal.ss-flat { grid-template-columns: 44px 1fr; }
+.ss-flat-ast { padding: 6px 14px 12px 58px; font-style: italic; color: var(--muted); font-size: 14px; }
+.ss-head:has(span:only-child) { grid-template-columns: 1fr; }

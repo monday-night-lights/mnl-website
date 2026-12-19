@@ -182,3 +182,15 @@ describe('starCandidates', () => {
     expect(r[0]!.players.map((p: { id: string }) => p.id)).toEqual(['p1', 'p2', 's3', 'g1']);
   });
 });
+
+describe('statLine', () => {
+  it('shows G/A for skaters, PIM and SO only when present, never points', async () => {
+    // @ts-expect-error plain JavaScript module served to the browser
+    const { statLine } = await import('../site/stars.js');
+    expect(statLine({ stats: { g: 2, a: 0, pim: 0, so: 0, ga: 0 } })).toBe('2G 0A');
+    expect(statLine({ stats: { g: 1, a: 3, pim: 4, so: 0, ga: 0 } })).toBe('1G 3A \u00B7 4 PIM');
+    expect(statLine({ goalie: true, stats: { g: 0, a: 0, pim: 0, so: 1, ga: 0 } })).toBe('0 GA \u00B7 SO');
+    expect(statLine({ goalie: true, stats: { g: 0, a: 1, pim: 0, so: 0, ga: 2 } })).toBe('0G 1A \u00B7 2 GA');
+    expect(statLine({})).toBe('');
+  });
+});

@@ -8,6 +8,18 @@ const RANK = ['1st star', '2nd star', '3rd star'];
  * Players who took part in a night, grouped by team (in the order the teams played).
  * Each team lists its drafted players in draft order, subs after them, goalies last.
  */
+/** "2G 1A · 2 PIM · SO": goals and assists for skaters (goalies only if they have some), PIM and shutouts only when there are any. */
+export function statLine(c) {
+  const t = c.stats;
+  if (!t) return '';
+  const bits = [];
+  if (!c.goalie || t.g || t.a) bits.push(`${t.g}G ${t.a}A`);
+  if (c.goalie) bits.push(`${t.ga} GA`);
+  if (t.pim) bits.push(`${t.pim} PIM`);
+  if (t.so) bits.push(t.so > 1 ? `${t.so} SO` : 'SO');
+  return bits.join(' \u00B7 ');
+}
+
 export function starCandidates(players, rosters = [], teamIds = []) {
   const draft = new Map();
   for (const r of rosters) {
@@ -18,7 +30,7 @@ export function starCandidates(players, rosters = [], teamIds = []) {
   const rank = (c) => draft.get(`${c.teamId}|${c.playerId}`) || [98, 0];
   const goalie = (c) => (c.goalie ? 1 : 0);
   const order = (a, b) => goalie(a) - goalie(b) || rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1] || a.name.localeCompare(b.name);
-  const all = players.map((p) => ({ id: p.pickId || p.playerId, playerId: p.playerId, name: p.displayName, teamId: p.teamId, goalie: p.role === 'GOALIE' }));
+  const all = players.map((p) => ({ id: p.pickId || p.playerId, playerId: p.playerId, name: p.displayName, teamId: p.teamId, goalie: p.role === 'GOALIE', stats: p.stats }));
   return teamIds.map((teamId) => ({ teamId, players: all.filter((c) => c.teamId === teamId).sort(order) }));
 }
 
@@ -83,7 +95,7 @@ async function wireVote(ctx, season, date, detail, rosters, teamName, rerender) 
   for (const r of rosters) if (r.jersey) jerseyOf[`${r.teamId}|${r.playerId}`] = r.jersey;
   const label = (c) => {
     const jersey = jerseyOf[`${c.teamId}|${c.playerId}`];
-    return `<span class="st-who">${playerAvatar({ playerId: c.playerId, name: c.name, jersey, teamId: c.teamId, seasonId: season.id, size: 'sm' }, esc)}<span>${esc(c.name)}${jersey ? ` <span class="jn">#${esc(jersey)}</span>` : ''}${c.goalie ? ' <span class="tag">G</span>' : ''}</span></span>`;
+    return `<span class="st-who">${playerAvatar({ playerId: c.playerId, name: c.name, jersey, teamId: c.teamId, seasonId: season.id, size: 'sm' }, esc)}<span>${esc(c.name)}${jersey ? ` <span class="jn">#${esc(jersey)}</span>` : ''}${c.goalie ? ' <span class="tag">G</span>' : ''}${statLine(c) ? `<small class="muted st-stat">${esc(statLine(c))}</small>` : ''}</span></span>`;
   };
 
   const draw = () => {

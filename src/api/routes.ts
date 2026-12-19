@@ -613,18 +613,25 @@ async function gameNight(seasonId: string, date: string) {
   const names = new Map((await loadPlayers()).map((p) => [p.id, p.displayName]));
   // One entry per player per team: someone who played for their own team and then subbed
   // for another team that night is two different candidates.
-  const entries = new Map<string, { playerId: string; displayName: string; teamId: string; role: string }>();
+  const entries = new Map<string, { playerId: string; displayName: string; teamId: string; role: string; stats?: { g: number; a: number; pim: number; so: number; ga: number } }>();
   for (const g of games) {
     const [lineups, lines] = await Promise.all([
       query<Lineup>(`GAME#${g.id}`, { prefix: prefixes.lineups }),
       query<StatLine>(`GAME#${g.id}`, { prefix: prefixes.lines }),
     ]);
     // Only people who actually played: the stat lines once they exist, otherwise the lineup.
-    const played: Array<{ playerId: string; teamId: string; role?: string }> = lines.length ? lines.filter((x) => x.gp) : lineups;
+    const played: Array<{ playerId: string; teamId: string; role?: string } & Partial<StatLine>> = lines.length ? lines.filter((x) => x.gp) : lineups;
     for (const l of played) {
       const key = `${l.playerId}@${l.teamId}`;
       if (!entries.has(key)) {
         entries.set(key, { playerId: l.playerId, displayName: names.get(l.playerId) ?? l.playerId, teamId: l.teamId, role: l.role ?? 'SKATER' });
+      }
+      // A player can play more than one game in a night: add their lines up.
+      if (lines.length && l.goals !== undefined) {
+        const e = entries.get(key)!;
+        const t = e.stats ?? { g: 0, a: 0, pim: 0, so: 0, ga: 0 };
+        t.g += l.goals; t.a += l.assists! + (l.assists2 ?? 0); t.pim += l.pim ?? 0; t.so += l.so ?? 0; t.ga += l.ga ?? 0;
+        e.stats = t;
       }
     }
   }

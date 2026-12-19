@@ -257,18 +257,19 @@ async function pagePlayers() {
   // A to Z by last name, then first name
   const last = (p) => p.displayName.trim().split(/\s+/).slice(-1)[0].toLowerCase();
   const sorted = [...all].sort((a, b) => last(a).localeCompare(last(b)) || a.displayName.localeCompare(b.displayName));
-  let tab = 'players'; // players = drafted by a team in at least one season; subs = everyone else
-  const count = (t) => sorted.filter((p) => (t === 'players') === Boolean(p.rostered)).length;
+  let tab = 'active'; // active = on a roster this season; players = drafted by a team in any season; subs = everyone else
+  const inTab = (p, t) => (t === 'active' ? Boolean(p.active) : (t === 'players') === Boolean(p.rostered));
+  const count = (t) => sorted.filter((p) => inTab(p, t)).length;
   app.innerHTML = `<h1>Players</h1>
     <div class="bar"><input type="search" id="find" placeholder="Find a player" aria-label="Find a player" autocomplete="off">
-      <span class="seg" id="ptabs"><button data-t="players" class="on">Players (${count('players')})</button><button data-t="subs">Subs (${count('subs')})</button></span></div>
+      <span class="seg" id="ptabs"><button data-t="active" class="on">Active (${count('active')})</button><button data-t="players">Players (${count('players')})</button><button data-t="subs">Subs (${count('subs')})</button></span></div>
     <p class="muted" id="pnote"></p>
     <div class="card"><table><tbody id="plist"></tbody></table></div>`;
   const body = document.getElementById('plist');
   const draw = (q) => {
     const s = q.trim().toLowerCase();
-    const players = sorted.filter((p) => (tab === 'players') === Boolean(p.rostered));
-    document.getElementById('pnote').textContent = tab === 'players' ? `${players.length} players drafted by a team over the years` : `${players.length} subs who have filled in but never been drafted`;
+    const players = sorted.filter((p) => inTab(p, tab));
+    document.getElementById('pnote').textContent = tab === 'active' ? `${players.length} players on a team this season` : tab === 'players' ? `${players.length} players drafted by a team over the years` : `${players.length} subs who have filled in but never been drafted`;
     const hit = players.filter((p) => !s || [p.displayName, p.fullName, p.nickname, ...(p.akas || []), ...(p.aliases || [])].filter(Boolean).some((n) => n.toLowerCase().includes(s)));
     body.innerHTML = hit.length
       ? hit.map((p) => `<tr><td class="l"><a href="#/player/${esc(p.id)}">${esc(p.displayName)}</a></td><td class="l muted">${p.nickname ? `<b class="nick-list">\u201C${esc(p.nickname)}\u201D</b>` : ''}${(p.akas || []).length ? ` <span class="nick-aka-list">aka ${esc(p.akas.join(', '))}</span>` : ''}</td></tr>`).join('')

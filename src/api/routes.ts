@@ -137,11 +137,25 @@ const rosteredPlayerIds = () =>
     return new Set(all.flat().map((st) => st.playerId));
   });
 
+/** Everyone on a roster in the newest public season (by start date). */
+const activePlayerIds = () =>
+  cached('players:active', 60_000, async () => {
+    const seasons = (await listSeasons()).filter((s) => !s.unlisted);
+    const current = [...seasons].sort((a, b) => ((a.startDate ?? '') < (b.startDate ?? '') ? 1 : -1))[0];
+    if (!current) return new Set<string>();
+    return new Set((await query<RosterStint>(`SEASON#${current.id}`, { prefix: prefixes.stints })).map((st) => st.playerId));
+  });
+
 const listPlayersRoute: Handler = async () => {
-  const [players, rostered] = await Promise.all([loadPlayers(), rosteredPlayerIds()]);
+  const [players, rostered, active] = await Promise.all([loadPlayers(), rosteredPlayerIds(), activePlayerIds()]);
   return respond(
     200,
-    { players: players.filter((p) => !p.hidden).map((p) => ({ ...publicPlayer(p), rostered: rostered.has(p.id) })).sort((a, b) => a.displayName.localeCompare(b.displayName)) },
+    {
+      players: players
+        .filter((p) => !p.hidden)
+        .map((p) => ({ ...publicPlayer(p), rostered: rostered.has(p.id) && !p.subOnly, active: active.has(p.id) && !p.subOnly }))
+        .sort((a, b) => a.displayName.localeCompare(b.displayName)),
+    },
     60,
   );
 };
@@ -437,6 +451,7 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
     throw new HttpError(409, 'Ask another admin to change your own admin rights', 'OWN_ADMIN');
   }
   if ('hidden' in b && typeof b.hidden !== 'boolean') throw new HttpError(400, 'hidden must be true or false');
+  if ('subOnly' in b && typeof b.subOnly !== 'boolean') throw new HttpError(400, 'subOnly must be true or false');
   const next: Player = {
     ...(strip(cur) as Player),
     displayName: text(b.displayName) ?? cur.displayName,
@@ -448,6 +463,8 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
   if (!next.isAdmin) delete next.isAdmin;
   if (typeof b.hidden === 'boolean') next.hidden = b.hidden;
   if (!next.hidden) delete next.hidden;
+  if (typeof b.subOnly === 'boolean') next.subOnly = b.subOnly;
+  if (!next.subOnly) delete next.subOnly;
   if (next.isAdmin && !next.email) {
     throw new HttpError(422, 'Link an email to this player first; admin rights belong to the sign-in with that email', 'NEEDS_EMAIL');
   }
@@ -461,7 +478,7 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
   forgetPlayers();
   // Linking an email also creates the login, so there is nothing for the player to set up.
   const login = next.email && next.email !== cur.email ? await ensureLogin(next.email) : undefined;
-  return respond(200, { login, player: { ...publicPlayer(next), hasEmail: Boolean(next.email), isAdmin: next.isAdmin === true, hidden: next.hidden === true } });
+  return respond(200, { login, player: { ...publicPlayer(next), hasEmail: Boolean(next.email), isAdmin: next.isAdmin === true, hidden: next.hidden === true, subOnly: next.subOnly === true } });
 };
 
 /**
@@ -601,7 +618,7 @@ const adminPlayersRoute: Handler = async (event) => {
   const players = await loadPlayers(0);
   return respond(200, {
     players: players
-      .map((p) => ({ ...publicPlayer(p), hasEmail: Boolean(p.email), isAdmin: p.isAdmin === true, hidden: p.hidden === true }))
+      .map((p) => ({ ...publicPlayer(p), hasEmail: Boolean(p.email), isAdmin: p.isAdmin === true, hidden: p.hidden === true, subOnly: p.subOnly === true }))
       .sort((a, b) => a.displayName.localeCompare(b.displayName)),
   });
 };

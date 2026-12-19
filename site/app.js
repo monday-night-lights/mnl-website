@@ -6,7 +6,7 @@ import { pageStats } from './stats.js';
 import { pagePlayer } from './player.js';
 import { pageGame } from './game.js';
 import { pageStars } from './stars.js';
-import { teamLogo, playerAvatar } from './teams.js';
+import { teamLogo, playerAvatar, loadTeamStyles } from './teams.js';
 import { pageDraft } from './draft.js';
 import { pageTrades } from './trades.js';
 import { currentUser } from './auth.js';
@@ -15,8 +15,12 @@ import { leave, pageScoreGame, pageScoreList } from './score.js';
 import { pageSignIn } from './account.js';
 import { pageAdmin } from './admin.js';
 import { pageSeasons } from './seasons.js';
+import { pageAwards } from './awards.js';
+import { pageAwardsAdmin } from './awards-admin.js';
+import { pageTeamStyles } from './team-admin.js';
 
 const API = (window.MNL && window.MNL.apiUrl) || '';
+const stylesReady = loadTeamStyles(API);
 const app = document.getElementById('app');
 
 // ---------------------------------------------------------------------------
@@ -43,6 +47,10 @@ function api(path) {
 const forget = (path) => cache.delete(path);
 const fresh = (path) => fetch(API + path, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
 
+const ordinal = (n) => {
+  const v = n % 100;
+  return `${n}${[, 'st', 'nd', 'rd'][(v - 20) % 10] || [, 'st', 'nd', 'rd'][v] || 'th'}`;
+};
 const n1 = (x) => (Number.isFinite(x) ? x.toFixed(1) : '–');
 const n2 = (x) => (Number.isFinite(x) ? x.toFixed(2) : '–');
 const signed = (x) => (x > 0 ? `+${x}` : String(x));
@@ -117,7 +125,7 @@ async function pageStandings(id) {
   const names = Object.fromEntries(data.teams.map((t) => [t.id, t.name]));
   const rows = data.standings;
   const live = rows.some((r) => r.gamesRemaining > 0);
-  const magic = (r) => (r.playoffStatus === 'Clinched' ? '<span class="muted">x</span>' : r.playoffStatus === 'Eliminated' ? '<span class="muted">–</span>' : r.magicNumber == null ? '<span class="muted" title="Needs help from other results">–</span>' : `<b>${r.magicNumber}</b>`);
+  const magic = (r) => (r.playoffStatus === 'Clinched' ? '<span class="muted">x</span>' : r.playoffStatus === 'Eliminated' ? '<span class="muted">–</span>' : r.magicNumber == null ? '<span class="muted">–</span>' : `<b>${r.magicNumber}</b>`);
   const body = rows.map((r, i) => {
     const cut = i === season.playoffTeams && live ? ' class="cut"' : '';
     const status = r.playoffStatus === 'Clinched' ? 'good' : r.playoffStatus === 'Eliminated' ? 'bad' : '';
@@ -130,13 +138,19 @@ async function pageStandings(id) {
     { t: 'Team', l: true }, { t: 'PTS', strong: true, title: 'Points' }, { t: 'GP', title: 'Games played' }, { t: 'W', title: 'Regulation wins' }, { t: 'L', title: 'Regulation losses' },
     { t: 'OTW', title: 'Overtime and shootout wins' }, { t: 'OTL', title: 'Overtime and shootout losses' },
     { t: 'P%', title: 'Points percentage' }, { t: 'GF' }, { t: 'GA' }, { t: 'GD' }, { t: 'Strk', title: 'Streak' },
-    ...(live ? [{ t: 'Magic #', title: 'Points the team still needs to clinch a playoff spot, if every rival wins out. x means clinched.' }, { t: 'Playoffs' }] : []),
+    ...(live ? [{ t: 'Magic #', title: 'Clinch number: any combination of points this team earns and points its rivals fail to earn that adds up to this number clinches a playoff spot. x means clinched.' }, { t: 'Playoffs' }] : []),
   ];
   app.innerHTML = `<h1>Standings</h1>
     <div class="bar">${seasonPicker(seasons, season, 'standings')}<span class="muted">${esc(season.name)}${live ? ` · top ${season.playoffTeams} make the playoffs` : ''}</span></div>
     ${seasonNote(season)}
     ${table(head, body)}
-    <p class="muted">3 points for a regulation win, 2 for an overtime or shootout win, 1 for an overtime or shootout loss. Ties are broken by head to head, points per game, regulation wins, goal differential, fewest penalty minutes, then draft position.${live ? ' Magic # is how many more points a team needs to clinch a playoff spot (x means clinched), counting those tiebreakers.' : ''}</p>`;
+    <ul class="key">
+      <li><b>3 pts</b> for a regulation win</li>
+      <li><b>2 pts</b> for an overtime or shootout win</li>
+      <li><b>1 pt</b> for an overtime or shootout loss</li>
+      <li><b>Ties</b> are broken by head to head, points per game, regulation wins, goal differential, fewest penalty minutes, then draft position</li>
+      ${live ? '<li><b>Magic #</b> is the clinch number, like the MLB magic number: points the team earns plus points its rivals fail to earn that still add up to a playoff spot (x means clinched), counting those tiebreakers</li>' : ''}
+    </ul>`;
 }
 
 // Combine a player's per-team rows into one row per player.
@@ -170,7 +184,7 @@ async function pageSchedule(id, mode = {}) {
     const label = final ? (g.result === 'OT' ? 'Final/OT' : g.result === 'SO' ? 'Final/SO' : g.result === 'FORFEIT' ? 'Forfeit' : 'Final') : g.status === 'LIVE' ? 'LIVE' : '';
     const score = (s) => (final && s !== undefined ? s : '');
     return `<div class="game"><div class="t ${aw ? 'win' : ''}"><a href="#/team/${esc(season.id)}/${esc(g.awayTeamId)}">${teamLogo(g.awayTeamId, 'tl-row', season.id)}${esc(names[g.awayTeamId] || g.awayTeamId)}</a><span>${score(g.awayScore)}</span></div>
-      <div class="mid">${esc(label)}${label && g.time ? '<br>' : ''}${esc(clock(g.time))}${g.rink ? `<br>${esc(g.rink)}` : ''}<br><a href="#/game/${esc(g.id)}">${final ? 'Box score' : 'Preview'}</a></div>
+      <div class="mid">${esc(label)}${label && g.time ? '<i class="brk"></i>' : ''}${esc(clock(g.time))}${g.rink ? `<i class="brk"></i>${esc(g.rink)}` : ''}<i class="brk"></i><a href="#/game/${esc(g.id)}">${final ? 'Box score' : 'Preview'}</a></div>
       <div class="t ${hw ? 'win' : ''}"><a href="#/team/${esc(season.id)}/${esc(g.homeTeamId)}">${teamLogo(g.homeTeamId, 'tl-row', season.id)}${esc(names[g.homeTeamId] || g.homeTeamId)}</a><span>${score(g.homeScore)}</span></div></div>`;
   };
   const days = (items) => {
@@ -183,12 +197,19 @@ async function pageSchedule(id, mode = {}) {
   const link = (o) => `#/schedule/${esc(season.id)}${o.playoffs ? '/playoffs' : ''}${o.team ? `/team/${esc(o.team)}` : ''}`;
 
   app.innerHTML = `<h1>Schedule &amp; results</h1>
-    <div class="bar">${seasonPicker(seasons, season, 'schedule')}
-      ${hasPlayoffs ? `<span class="seg"><button data-go="${link({ team: teamFilter })}" class="${!mode.playoffs ? 'on' : ''}">Regular season</button><button data-go="${link({ playoffs: true, team: teamFilter })}" class="${mode.playoffs ? 'on' : ''}">Playoffs</button></span>` : ''}
+    <div class="bar one-line">${seasonPicker(seasons, season, 'schedule')}
+      ${hasPlayoffs ? `<button class="flip" data-go="${link({ playoffs: !mode.playoffs, team: teamFilter })}">${mode.playoffs ? 'Playoffs' : 'Regular season'} \u21C6</button>` : ''}
       <select data-team-filter="${esc(link({ playoffs: mode.playoffs }))}" aria-label="Team"><option value="">All teams</option>${teamOptions.map(([tid, n]) => `<option value="${esc(tid)}"${tid === teamFilter ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
-    ${upcoming.length ? `<h2>Upcoming</h2>${days(upcoming)}` : ''}
-    ${done.length ? `<h2>Results</h2>${days(done)}` : ''}
-    ${!list.length ? '<p class="muted">No games for this selection.</p>' : ''}`;
+    ${list.length ? `<div class="bar"><span class="seg" id="view-seg"><button type="button" data-view="up">Upcoming</button><button type="button" data-view="res">Results</button></span></div><div id="sched-list"></div>` : '<p class="muted">No games for this selection.</p>'}`;
+  const seg = document.getElementById('view-seg');
+  if (!seg) return;
+  const show = (view) => {
+    seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.view === view));
+    const items = view === 'up' ? upcoming : done;
+    document.getElementById('sched-list').innerHTML = items.length ? days(items) : `<p class="muted">${view === 'up' ? 'No upcoming games' : 'No results yet'} for this selection.</p>`;
+  };
+  seg.addEventListener('click', (e) => { const b = e.target.closest('button[data-view]'); if (b) show(b.dataset.view); });
+  show(upcoming.length ? 'up' : 'res');
 }
 
 async function pageTeam(seasonId, teamId) {
@@ -230,7 +251,7 @@ async function pageTeam(seasonId, teamId) {
 
   app.innerHTML = `<h1 class="team-h">${teamLogo(teamId, 'tl-head', season.id, 'jersey')}${esc(names[teamId])}</h1>
     <div class="bar">${seasonPicker(seasons, season, `team-${teamId}`)}<a href="#/standings/${esc(season.id)}">All standings</a></div>
-    ${row ? `<div class="stats"><div class="stat"><b>${pos + 1}</b><span>Place</span></div><div class="stat"><b>${row.points}</b><span>Points</span></div><div class="stat"><b>${row.w + row.otw}-${row.l + row.otl}</b><span>Record</span></div><div class="stat"><b>${row.gf}-${row.ga}</b><span>Goals for-against</span></div><div class="stat"><b>${streak(row.streak)}</b><span>Streak</span></div></div>` : ''}
+    ${row ? `<div class="stats"><div class="stat"><b>${ordinal(pos + 1)}</b><span>Place</span></div><div class="stat"><b>${row.points}</b><span>Points</span></div><div class="stat"><b>${row.w + row.otw}-${row.l + row.otl}</b><span>Record</span></div><div class="stat"><b>${row.gf}-${row.ga}</b><span>Goals for-against</span></div><div class="stat"><b>${streak(row.streak)}</b><span>Streak</span></div></div>` : ''}
     <h2>Skaters</h2>${table(skHead, sk('rostered'))}
     ${gk('rostered').length ? `<h2>Goalies</h2>${table(gkHead, gk('rostered'))}` : ''}
     ${sk('sub').length || gk('sub').length ? `<h2>Subs who played for ${esc(names[teamId])}</h2><p class="muted">Kept apart from the roster's stats.</p>${sk('sub').length ? table(skHead, sk('sub')) : ''}${gk('sub').length ? table(gkHead, gk('sub')) : ''}` : ''}
@@ -238,22 +259,37 @@ async function pageTeam(seasonId, teamId) {
 }
 
 async function pagePlayers() {
-  const { players: all } = await api('/players');
+  const { players: everyone } = await api('/players');
+  const all = everyone.filter((p) => p.displayName.trim().replace(/\?/g, '') !== ''); // skip the unknown-player placeholder ("?")
   // A to Z by last name, then first name
   const last = (p) => p.displayName.trim().split(/\s+/).slice(-1)[0].toLowerCase();
-  const players = [...all].sort((a, b) => last(a).localeCompare(last(b)) || a.displayName.localeCompare(b.displayName));
+  const sorted = [...all].sort((a, b) => last(a).localeCompare(last(b)) || a.displayName.localeCompare(b.displayName));
+  let tab = 'active'; // active = on a roster this season; players = drafted by a team in any season; subs = everyone else
+  const inTab = (p, t) => (t === 'active' ? Boolean(p.active) : (t === 'players') === Boolean(p.rostered));
+  const count = (t) => sorted.filter((p) => inTab(p, t)).length;
   app.innerHTML = `<h1>Players</h1>
-    <div class="bar"><input type="search" id="find" placeholder="Find a player" aria-label="Find a player" autocomplete="off"><span class="muted">${players.length} players over the years</span></div>
+    <div class="bar"><input type="search" id="find" placeholder="Find a player" aria-label="Find a player" autocomplete="off">
+      <span class="seg" id="ptabs"><button data-t="active" class="on">Active (${count('active')})</button><button data-t="players">Players (${count('players')})</button><button data-t="subs">Subs (${count('subs')})</button></span></div>
+    <p class="muted" id="pnote"></p>
     <div class="card"><table><tbody id="plist"></tbody></table></div>`;
   const body = document.getElementById('plist');
   const draw = (q) => {
     const s = q.trim().toLowerCase();
+    const players = sorted.filter((p) => inTab(p, tab));
+    document.getElementById('pnote').textContent = tab === 'active' ? `${players.length} players on a team this season` : tab === 'players' ? `${players.length} players drafted by a team over the years` : `${players.length} subs who have filled in but never been drafted`;
     const hit = players.filter((p) => !s || [p.displayName, p.fullName, p.nickname, ...(p.akas || []), ...(p.aliases || [])].filter(Boolean).some((n) => n.toLowerCase().includes(s)));
     body.innerHTML = hit.length
       ? hit.map((p) => `<tr><td class="l"><a href="#/player/${esc(p.id)}">${esc(p.displayName)}</a></td><td class="l muted">${p.nickname ? `<b class="nick-list">\u201C${esc(p.nickname)}\u201D</b>` : ''}${(p.akas || []).length ? ` <span class="nick-aka-list">aka ${esc(p.akas.join(', '))}</span>` : ''}</td></tr>`).join('')
       : '<tr><td class="l muted">Nobody by that name.</td></tr>';
   };
   draw('');
+  document.getElementById('ptabs').addEventListener('click', (e) => {
+    const t = e.target.closest('button')?.dataset.t;
+    if (!t) return;
+    tab = t;
+    document.querySelectorAll('#ptabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+    draw(document.getElementById('find').value);
+  });
   document.getElementById('find').addEventListener('input', (e) => draw(e.target.value));
 }
 
@@ -316,7 +352,7 @@ async function drawAccount() {
     p ? `<a href="#/player/${esc(p.id)}">My player page</a>` : '',
     '<a href="#/score">Keep score</a>',
     '<a href="#/account">Account and details</a>',
-    who?.isAdmin ? '<a href="#/admin/seasons">Manage seasons</a><a href="#/admin">Manage people</a>' : '',
+    who?.isAdmin ? '<a href="#/admin/seasons">Manage seasons</a><a href="#/admin/awards">Manage awards</a><a href="#/admin/teams">Manage team logos</a><a href="#/admin">Manage people</a>' : '',
   ].filter(Boolean).join('');
   box.innerHTML = `<button type="button" class="acct-btn" aria-expanded="false" aria-haspopup="true">${avatar}<span class="acct-name">${esc(name)}</span><span class="acct-caret" aria-hidden="true">\u25BE</span></button>
     <div class="acct-menu" hidden><div class="acct-who"><b>${esc(name)}</b><small>${esc(user.email)}</small>${who?.isAdmin ? '<small class="acct-tag">Admin</small>' : ''}</div>${items}<button type="button" class="acct-out" data-act="signout">Sign out</button></div>`;
@@ -333,7 +369,7 @@ function closeMenu() {
   document.querySelector('.top').classList.remove('open');
   const nb = document.getElementById('navbtn');
   nb.setAttribute('aria-expanded', 'false');
-  nb.textContent = 'Menu';
+  nb.setAttribute('aria-label', 'Open menu');
 }
 
 async function route() {
@@ -345,6 +381,7 @@ async function route() {
   document.querySelectorAll('#nav a').forEach((el) => el.classList.toggle('on', el.dataset.nav === (page === 'team' ? 'standings' : page === 'leaders' ? 'stats' : page === 'game' ? 'schedule' : page === 'player' ? 'players' : page)));
   window.scrollTo(0, 0);
   try {
+    await stylesReady;
     if (page === 'home') await pageHome({ app, api, fresh, esc, clock, longDate, shortDate, byPlayer, streak, signed, seasonsData });
     else if (page === 'game') (a ? await pageGame({ app, api, fresh, esc, clock, longDate, shortDate, streak, signed, n2, seasonsData }, a) : notFound());
     else if (page === 'stars') await pageStars({ app, api, fresh, esc, longDate, pickSeason, seasonPicker, empty }, a, b);
@@ -359,7 +396,8 @@ async function route() {
     else if (page === 'draft') await pageDraft({ app, api, fresh, esc, pickSeason, seasonPicker, empty }, a, b === 'trade' ? c : null);
     else if (page === 'signin' || page === 'account') pageSignIn();
     else if (page === 'score') (a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());
-    else if (page === 'admin') (a === 'seasons' ? await pageSeasons(b) : await pageAdmin());
+    else if (page === 'awards') await pageAwards({ app, api, esc, shortDate }, a);
+    else if (page === 'admin') (a === 'seasons' ? await pageSeasons(b) : a === 'awards' ? await pageAwardsAdmin() : a === 'teams' ? await pageTeamStyles() : await pageAdmin());
     else notFound();
   } catch (e) {
     app.innerHTML = `<div class="err"><b>Could not load this page.</b><br>${esc(e.message)}<br><a href="">Try again</a></div>`;
@@ -381,7 +419,7 @@ document.addEventListener('click', (e) => {
   if (nb) {
     const open = document.querySelector('.top').classList.toggle('open');
     nb.setAttribute('aria-expanded', String(open));
-    nb.textContent = open ? 'Close' : 'Menu';
+    nb.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
   } else if (e.target.closest('.acct-btn')) {
     const m = document.querySelector('.acct-menu');
     m.hidden = !m.hidden;

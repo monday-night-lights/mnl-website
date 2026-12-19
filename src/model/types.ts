@@ -64,11 +64,30 @@ export interface Team {
   logoUrl?: string;
 }
 
+/**
+ * A team's look, per team and (optionally) per season. Stored at LEAGUE / TSTYLE#<teamId>#<id>.
+ * kind 'colors' holds primary and alternate colors; the others hold a logo image (site-relative path).
+ * `from` and `to` are season ids like "2024-fall"; leave both out for all time, `to` out for "still current".
+ */
+export type TeamStyleKind = 'primary' | 'jersey' | 'alternate' | 'other' | 'colors';
+export interface TeamStyle {
+  id: string;
+  teamId: string;
+  kind: TeamStyleKind;
+  from?: string;
+  to?: string;
+  label?: string;
+  logo?: string;
+  primary?: string;
+  alternate?: string;
+}
+
 /** A team taking part in a given season. */
 export interface SeasonTeam {
   seasonId: string;
   teamId: string;
-  gmPlayerId?: string;
+  /** The team's general managers this season (up to two; they draft and run the team). Set before the draft. */
+  gmPlayerIds?: string[];
   /** Display order used by the old sheet (1-7); optional. */
   order?: number;
 }
@@ -84,6 +103,10 @@ export interface Player {
   email?: string; // used to link a login to the player record
   /** Commissioner rights for the login linked by email. Granted and revoked by other admins. */
   isAdmin?: boolean;
+  /** Hidden from the players list and season leaders. Stats and box scores keep them. */
+  hidden?: boolean;
+  /** Listed under Subs on the players page even though old seasons put them on a roster. Stats are untouched. */
+  subOnly?: boolean;
   /** Other spellings seen in old sheets, e.g. ["Pistol Pete"]. */
   aliases: string[];
   /** Optional details the player fills in themselves; shown on their public page. */
@@ -107,13 +130,13 @@ export interface PlayerProfile {
 export const PREFERRED_POSITIONS = ['LW', 'C', 'RW', 'LD', 'RD', 'G'] as const;
 export type PreferredPosition = (typeof PREFERRED_POSITIONS)[number];
 export const SKATE_DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
-export const SKILL_LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'Elite'] as const;
 
 export interface SkateNight {
   day: (typeof SKATE_DAYS)[number];
   location?: string;
   team?: string;
-  skill?: (typeof SKILL_LEVELS)[number];
+  /** Free text, optional (for example "Intermediate" or "A/B"). */
+  skill?: string;
 }
 
 export type Position = 'SKATER' | 'GOALIE';
@@ -347,6 +370,29 @@ export interface PlayerTrade {
   date: ISODate;
   teamIds: string[];
   moves: Array<{ playerId: string; fromTeamId: string; toTeamId: string; jersey?: string; oldStintStart: ISODate }>;
+  note?: string;
+  createdAt: ISOTimestamp;
+}
+
+export type AwardKind = 'WEEKLY' | 'ANNUAL' | 'CHAMPION';
+
+/**
+ * An accolade for one player: a weekly star, an award from the annual ceremony,
+ * or a championship (Stanley Keg for Fall, Mini Keg for Spring; one per player on the winning team).
+ * Stored under the player (their page) and in the league list (the awards page).
+ */
+export interface Award {
+  /** Deterministic from kind, name, year, season, date and player, so saving the same award twice changes nothing. */
+  id: string;
+  kind: AwardKind;
+  /** e.g. "Star of the Week", "MVP", "Stanley Keg". */
+  name: string;
+  year: number;
+  seasonId?: string;
+  /** Weekly stars: the game night (YYYY-MM-DD). */
+  date?: ISODate;
+  playerId: string;
+  teamId?: string;
   note?: string;
   createdAt: ISOTimestamp;
 }

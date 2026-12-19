@@ -22,6 +22,9 @@
 //     ],
 //   };
 
+// The commissioner edits all of this on the site (Manage teams); it is stored in the database and loaded
+// by loadTeamStyles() when a page opens. EXTRA_LOGOS and SEASON_COLORS are filled from it. If the database
+// cannot be reached the built-in primary logos and all-time colors below still work.
 export const EXTRA_LOGOS = {};
 
 /** Orders seasons in time: Spring comes before Fall of the same year. Season ids look like "2026-fall". */
@@ -34,7 +37,13 @@ const applies = (logo, seasonId) =>
   (!logo.from || seasonOrder(logo.from) <= seasonOrder(seasonId)) && (!logo.to || seasonOrder(seasonId) <= seasonOrder(logo.to));
 
 /** The team's primary logo file. */
-export const primaryFile = (teamId) => `${teamId}.png`;
+export const primaryFile = (teamId) => PRIMARY_LOGOS[teamId] || `${teamId}.png`;
+
+// An all-time logo uploaded for a team replaces the built-in primary one.
+const PRIMARY_LOGOS = {};
+
+/** Image address for a logo file: a bare name lives in img/teams/, anything with a folder is relative to the site. */
+export const logoSrc = (file) => (String(file).includes('/') ? file : `img/teams/${file}`);
 
 /** Extra logos that apply to a season, optionally of one kind, newest first. */
 export function extraLogos(teamId, seasonId, kind, extras = EXTRA_LOGOS) {
@@ -54,14 +63,14 @@ export function logoFile(teamId, seasonId = '', kind = 'primary', extras = EXTRA
 }
 
 export const teamLogo = (teamId, cls = '', seasonId = '', kind = 'primary') =>
-  `<img class="tl ${cls}" src="img/teams/${encodeURIComponent(logoFile(teamId, seasonId, kind))}" alt="" loading="lazy" onerror="if(this.dataset.f){this.remove()}else{this.dataset.f=1;this.src='img/teams/${encodeURIComponent(primaryFile(teamId))}'}">`;
+  `<img class="tl ${cls}" src="${logoSrc(logoFile(teamId, seasonId, kind))}" alt="" loading="lazy" onerror="if(this.dataset.f){this.remove()}else{this.dataset.f=1;this.src='${logoSrc(primaryFile(teamId))}'}">`;
 
 // ---------------------------------------------------------------------------
 // Team colors. Same idea as logos: an all-time default per team, plus seasonal overrides.
 //
 // TEAM_COLORS      all-time colors: primary (main color) and alternate (second color).
-// SEASON_COLORS    per team, a list of { from, to, primary, alternate } like EXTRA_LOGOS; the newest match wins.
-//                  Leave out `to` for "still current". Anything left out falls back to the all-time colors.
+// SEASON_COLORS    per team, a list of { from, to, primary, alternate }; the newest match wins.
+//                  `to` missing means "still current". Anything left out falls back to the all-time colors.
 //
 export const TEAM_COLORS = {
   whalers: { primary: '#14284b', alternate: '#3dbb7b' },
@@ -75,16 +84,37 @@ export const TEAM_COLORS = {
   maroons: { primary: '#8a3548', alternate: '#ffffff' },
 };
 
-// Fall 2026 jerseys. Add a new entry (with from/to) when a team changes colors for a season.
-// The Whalers had no change noted, so they use their all-time colors.
-export const SEASON_COLORS = {
-  nordiques: [{ from: '2026-fall', to: '2026-fall', primary: '#b4975a', alternate: '#111111' }],
-  'golden-seals': [{ from: '2026-fall', to: '2026-fall', primary: '#f4a259', alternate: '#111111' }],
-  americans: [{ from: '2026-fall', to: '2026-fall', primary: '#c8102e', alternate: '#ffffff' }],
-  tigers: [{ from: '2026-fall', to: '2026-fall', primary: '#6bb7e8', alternate: '#14305e' }],
-  'north-stars': [{ from: '2026-fall', to: '2026-fall', primary: '#ffffff', alternate: '#0b6b3a' }],
-  scouts: [{ from: '2026-fall', to: '2026-fall', primary: '#111111', alternate: '#d6232a' }],
-};
+// Seasonal colors (a jersey change for one season or more) come from the database; see setTeamStyles().
+export const SEASON_COLORS = {};
+
+/**
+ * Put the database's logo and color entries to use (the list from GET /team-styles).
+ * kind 'colors' without seasons is the all-time color; with seasons it is a seasonal override.
+ * kind 'primary' without seasons replaces the built-in primary logo.
+ */
+export function setTeamStyles(styles = []) {
+  for (const o of [EXTRA_LOGOS, SEASON_COLORS, PRIMARY_LOGOS]) for (const k of Object.keys(o)) delete o[k];
+  for (const st of styles) {
+    const seasonal = st.from || st.to;
+    if (st.kind === 'colors') {
+      if (seasonal) (SEASON_COLORS[st.teamId] ||= []).push({ from: st.from, to: st.to, primary: st.primary, alternate: st.alternate });
+      else TEAM_COLORS[st.teamId] = { ...(TEAM_COLORS[st.teamId] || FALLBACK_COLORS), ...(st.primary ? { primary: st.primary } : {}), ...(st.alternate ? { alternate: st.alternate } : {}) };
+    } else if (st.logo) {
+      if (st.kind === 'primary' && !seasonal) PRIMARY_LOGOS[st.teamId] = st.logo;
+      else (EXTRA_LOGOS[st.teamId] ||= []).push({ file: st.logo, kind: st.kind, from: st.from, to: st.to, label: st.label });
+    }
+  }
+}
+
+/** Fetch the team styles once, before the first page draws. Never blocks the site for long or fails it. */
+export async function loadTeamStyles(apiUrl) {
+  try {
+    const r = await fetch(`${apiUrl}/team-styles`, { signal: AbortSignal.timeout(3000) });
+    if (r.ok) setTeamStyles((await r.json()).styles);
+  } catch {
+    /* keep the built-in defaults */
+  }
+}
 
 const FALLBACK_COLORS = { primary: '#1b2a3a', alternate: '#ffffff' };
 

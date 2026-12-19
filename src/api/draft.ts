@@ -30,6 +30,7 @@ const draftRoute: Handler = async (_e, { id }) => {
   ]);
   const names = new Map(players.map((p) => [p.id, p.displayName]));
   const order = new Map(seasonTeams.map((t) => [t.teamId, t.order ?? 99]));
+  const gms = new Map(seasonTeams.map((t) => [t.teamId, new Set(t.gmPlayerIds ?? [])]));
   const info = new Map(infos.map((i) => [i.overall, i]));
   // The drafting team is the first stint of the player with a draft round.
   const first = new Map<string, RosterStint>();
@@ -49,7 +50,8 @@ const draftRoute: Handler = async (_e, { id }) => {
         position: s.position,
         jersey: s.jersey,
         ...(i?.keeper ? { keeper: true } : {}),
-        ...(i?.note ? { note: i.note } : {}),
+        // A team's GMs show "GM" as their note unless an admin wrote a note of their own.
+        ...(i?.note ? { note: i.note } : gms.get(s.teamId)?.has(s.playerId) ? { note: 'GM' } : {}),
         ...(i?.fromTeamId ? { fromTeamId: i.fromTeamId } : {}),
         ...(i?.tradeId ? { tradeId: i.tradeId } : {}),
       };

@@ -61,7 +61,7 @@ body.is-home main { width: 100%; }
 .st th.l, .st td.l { text-align: left; }
 .st tbody tr:hover { background: none; }
 .st td.l a { font-weight: 600; }
-.st .rk { color: #8f9bb0; }
+.st .rk { color: #8f9bb0; display: inline-block; min-width: 20px; margin-right: 10px; }
 .st .pts { font-weight: 700; color: #fff; }
 .st .up { color: #7ee0a1; } .st .down { color: #ff8a8c; } .st .dim { color: #8f9bb0; }
 .pills { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }

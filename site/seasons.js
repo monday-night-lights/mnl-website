@@ -62,6 +62,15 @@ async function load() {
 
 const teamName = (id) => S.setup.teams.find((t) => t.id === id)?.name ?? id;
 
+// Two GM pickers per team (players in this season's pool). Saved as soon as one changes.
+function gmPickers(teamId) {
+  const st = S.setup.seasonTeams.find((x) => x.teamId === teamId);
+  if (!st) return '<div class="muted">Save the order first, then pick GMs.</div>';
+  const cur = st.gmPlayerIds || [];
+  const opts = (sel) => `<option value="">&mdash;</option>${S.setup.entries.map((e) => `<option value="${esc(e.playerId)}" ${e.playerId === sel ? 'selected' : ''}>${esc(e.displayName)}</option>`).join('')}`;
+  return `<div class="bar" style="margin:0">${[0, 1].map((i) => `<label class="muted" style="flex:1 1 140px;min-width:0;display:grid;gap:4px">GM ${i + 1}<select class="field" data-ss-gm="${esc(teamId)}" style="width:100%">${opts(cur[i])}</select></label>`).join(' ')}</div>`;
+}
+
 function draw() {
   const { season, seasonTeams, entries, teams } = S.setup;
   const skaters = entries.filter((e) => e.position === 'SKATER');
@@ -89,7 +98,7 @@ function draw() {
     <div class="card"><table><tbody>${S.teamDraft.map((t, i) => `<tr><td class="l"><b>${i + 1}.</b> ${esc(teamName(t))}</td>
       <td class="table-actions"><button class="btn small" data-ss="up" data-i="${i}" ${i ? '' : 'disabled'}>Up</button>
       <button class="btn small" data-ss="down" data-i="${i}" ${i < S.teamDraft.length - 1 ? '' : 'disabled'}>Down</button>
-      <button class="btn small danger" data-ss="dropteam" data-i="${i}">Remove</button></td></tr>`).join('') || '<tr><td class="muted">No teams yet.</td></tr>'}</tbody></table></div>
+      <button class="btn small danger" data-ss="dropteam" data-i="${i}">Remove</button></td></tr><tr><td class="l" colspan="2">${gmPickers(t)}</td></tr>`).join('') || '<tr><td class="muted">No teams yet.</td></tr>'}</tbody></table></div>
     <div class="bar">${free.length ? `<select class="field" data-ss-addteam style="width:auto"><option value="">Add an existing team&hellip;</option>${free.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select>` : ''}
       <input class="field" data-ss-newteam placeholder="Or a brand new team name" style="width:220px"><button class="btn small" data-ss="newteam">Create team</button>
       <button class="btn primary small" data-ss="saveteams" ${dirty ? '' : 'disabled'}>Save order</button></div>
@@ -264,6 +273,19 @@ document.addEventListener('change', (e) => {
     draw();
     return;
   }
+  if (el.matches('[data-ss-gm]')) {
+    const team = el.dataset.ssGm;
+    const ids = [...app.querySelectorAll(`[data-ss-gm="${team}"]`)].map((x) => x.value).filter(Boolean);
+    act(async () => {
+      try {
+        const { team: saved } = await call('PATCH', `/seasons/${sid()}/teams/${encodeURIComponent(team)}`, { gmPlayerIds: [...new Set(ids)] });
+        const i = S.setup.seasonTeams.findIndex((x) => x.teamId === team);
+        S.setup.seasonTeams[i] = { ...S.setup.seasonTeams[i], gmPlayerIds: saved.gmPlayerIds };
+        toast('GMs saved');
+      } catch (err) { draw(); throw err; }
+    });
+    return;
+  }
   if (el.matches('[data-ss-tp]')) {
     if (el.checked) S.tradeSel.add(el.dataset.ssTp);
     else S.tradeSel.delete(el.dataset.ssTp);
@@ -282,7 +304,13 @@ document.addEventListener('change', (e) => {
   else if (f === 'jersey') body.jersey = raw;
   if (f === 'salary' && body.salary !== null && Number.isNaN(body.salary)) return toast('Salary must be a number', true);
   act(async () => {
-    const { entry } = await call('PATCH', `/seasons/${sid()}/entries/${encodeURIComponent(pid)}`, body);
+    let entry;
+    try {
+      ({ entry } = await call('PATCH', `/seasons/${sid()}/entries/${encodeURIComponent(pid)}`, body));
+    } catch (err) {
+      draw(); // put the checkbox or field back the way it was
+      throw err;
+    }
     const i = S.setup.entries.findIndex((x) => x.playerId === pid);
     S.setup.entries[i] = entry;
     draw();

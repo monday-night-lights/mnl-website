@@ -1,5 +1,5 @@
 // Stars of the week: one ballot per game night. Plain JavaScript, no build step.
-import { teamLogo } from './teams.js';
+import { teamLogo, playerAvatar } from './teams.js';
 
 const ICONS = ['\u2B50', '\u2B50\u2B50', '\u2B50\u2B50\u2B50'];
 const RANK = ['1st star', '2nd star', '3rd star'];
@@ -8,6 +8,18 @@ const RANK = ['1st star', '2nd star', '3rd star'];
  * Players who took part in a night, grouped by team (in the order the teams played).
  * Each team lists its drafted players in draft order, subs after them, goalies last.
  */
+/** "2G 1A · 2 PIM · SO": goals and assists for skaters (goalies only if they have some), PIM and shutouts only when there are any. */
+export function statLine(c) {
+  const t = c.stats;
+  if (!t) return '';
+  const bits = [];
+  if (!c.goalie || t.g || t.a) bits.push(`${t.g}G ${t.a}A`);
+  if (c.goalie) bits.push(`${t.ga} GA`);
+  if (t.pim) bits.push(`${t.pim} PIM`);
+  if (t.so) bits.push(t.so > 1 ? `${t.so} SO` : 'SO');
+  return bits.join(' \u00B7 ');
+}
+
 export function starCandidates(players, rosters = [], teamIds = []) {
   const draft = new Map();
   for (const r of rosters) {
@@ -15,10 +27,10 @@ export function starCandidates(players, rosters = [], teamIds = []) {
     const round = r.draftRound === 'G' ? 99 : Number(r.draftRound) || 0;
     if (round && !draft.has(key)) draft.set(key, [round, r.draftPick || 0]);
   }
-  const rank = (c) => draft.get(`${c.teamId}|${c.id}`) || [98, 0];
+  const rank = (c) => draft.get(`${c.teamId}|${c.playerId}`) || [98, 0];
   const goalie = (c) => (c.goalie ? 1 : 0);
   const order = (a, b) => goalie(a) - goalie(b) || rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1] || a.name.localeCompare(b.name);
-  const all = players.map((p) => ({ id: p.playerId, name: p.displayName, teamId: p.teamId, goalie: p.role === 'GOALIE' }));
+  const all = players.map((p) => ({ id: p.pickId || p.playerId, playerId: p.playerId, name: p.displayName, teamId: p.teamId, goalie: p.role === 'GOALIE', stats: p.stats }));
   return teamIds.map((teamId) => ({ teamId, players: all.filter((c) => c.teamId === teamId).sort(order) }));
 }
 
@@ -42,9 +54,10 @@ export async function pageStars(ctx, seasonId, date) {
   ]);
   const teamName = (id) => (teamData.teams.find((t) => t.id === id) || {}).name || id;
   const teamOf = Object.fromEntries(detail.players.map((p) => [p.playerId, p.teamId]));
+  const starTeam = (s) => s.teamId || teamOf[s.playerId];
 
   const result = night.stars
-    ? `<div class="st-podium">${night.stars.map((s, i) => `<div class="st-star"><div class="st-icons" aria-label="${RANK[i]}">${ICONS[i]}</div><div class="st-rank">${RANK[i]}</div>${teamOf[s.playerId] ? teamLogo(teamOf[s.playerId], '', season.id) : ''}<a class="st-name" href="#/player/${esc(s.playerId)}">${esc(s.displayName)}</a><div class="muted st-pts">${s.points} pts${teamOf[s.playerId] ? ` &middot; ${esc(teamName(teamOf[s.playerId]))}` : ''}</div></div>`).join('')}</div>`
+    ? `<div class="st-podium">${night.stars.map((s, i) => `<div class="st-star"><div class="st-icons" aria-label="${RANK[i]}">${ICONS[i]}</div><div class="st-rank">${RANK[i]}</div>${starTeam(s) ? teamLogo(starTeam(s), '', season.id) : ''}<a class="st-name" href="#/player/${esc(s.playerId)}">${esc(s.displayName)}</a><div class="muted st-pts">${s.points} pts${starTeam(s) ? ` &middot; ${esc(teamName(starTeam(s)))}` : ''}</div></div>`).join('')}</div>`
     : `<div class="st-wait"><b>${night.voteCount} of ${night.minVotes} votes</b><div class="muted">${night.open ? `The stars are shown once ${night.minVotes} players have voted.` : 'Voting closed before enough players voted, so there are no stars for this week.'}</div></div>`;
 
   app.innerHTML = `${head(picker)}<div class="st-sub"></div>${result}<div class="st-vote" id="st-vote"></div>`;
@@ -74,10 +87,16 @@ async function wireVote(ctx, season, date, detail, rosters, teamName, rerender) 
   } catch { return; }
 
   const groups = starCandidates(detail.players, rosters, detail.teamIds)
-    .map((t) => ({ ...t, players: t.players.filter((c) => c.id !== who.player.id) })).filter((t) => t.players.length);
+    .map((t) => ({ ...t, players: t.players.filter((c) => c.playerId !== who.player.id) })).filter((t) => t.players.length);
   const byId = new Map(groups.flatMap((t) => t.players.map((c) => [c.id, c])));
   const picks = [0, 1, 2].map((i) => (mine && byId.has(mine[i]) ? mine[i] : ''));
-  const label = (c) => `<span>${esc(c.name)}${c.goalie ? ' <span class="tag">G</span>' : ''}</span>`;
+  // Jersey numbers from the roster: "Andy Femminineo - #25", with the player's badge or photo to the left.
+  const jerseyOf = {};
+  for (const r of rosters) if (r.jersey) jerseyOf[`${r.teamId}|${r.playerId}`] = r.jersey;
+  const label = (c) => {
+    const jersey = jerseyOf[`${c.teamId}|${c.playerId}`];
+    return `<span class="st-who">${playerAvatar({ playerId: c.playerId, name: c.name, jersey, teamId: c.teamId, seasonId: season.id, size: 'sm' }, esc)}<span class="st-line"><span class="st-nm">${esc(c.name)}${jersey ? ` <span class="jn">#${esc(jersey)}</span>` : ''}${c.goalie ? ' <span class="tag">G</span>' : ''}</span>${statLine(c) ? `<small class="muted st-stat">${esc(statLine(c))}</small>` : ''}</span></span>`;
+  };
 
   const draw = () => {
     box.innerHTML = `<h2>${mine ? 'Change your vote' : 'Cast your vote'}</h2>

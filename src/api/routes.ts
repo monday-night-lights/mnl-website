@@ -12,7 +12,7 @@ import type {
   SkateNight,
   StatLine,
 } from '../model/types.js';
-import { PREFERRED_POSITIONS, SKATE_DAYS, SKILL_LEVELS } from '../model/types.js';
+import { PREFERRED_POSITIONS, SKATE_DAYS } from '../model/types.js';
 import { keys, prefixes } from '../model/keys.js';
 import { scoreFromLines } from '../engine/scores.js';
 import { aggregatePlayerStats, skaterOrder, type PlayerStats } from '../engine/player-stats.js';
@@ -42,6 +42,8 @@ import { cleanPlay } from './validate.js';
 import { seasonSetupRoutes } from './season-setup.js';
 import { draftRoutes } from './draft.js';
 import { tradeRoutes } from './trades.js';
+import { awardRoutes } from './awards.js';
+import { teamStyleRoutes } from './team-styles.js';
 
 type Params = Record<string, string>;
 type Handler = (event: HttpEvent, params: Params) => Promise<HttpResult>;
@@ -84,6 +86,7 @@ const seasonPlayersRoute: Handler = async (event, { id }) => {
     for (const t of totals) if (t.gs > 0) goalies.add(t.playerId);
     const byId = new Map(players.map((p) => [p.id, p]));
     const rows = stats
+      .filter((s) => byId.get(s.playerId)?.hidden !== true)
       .map((s) => ({ ...s, displayName: byId.get(s.playerId)?.displayName ?? s.playerId, isGoalie: goalies.has(s.playerId) }))
       .sort((a, b) => skaterOrder(a.rostered, b.rostered));
     return rows;
@@ -100,14 +103,16 @@ const seasonGamesRoute: Handler = async (_e, { id }) => {
 const seasonRostersRoute: Handler = async (_e, { id }) => {
   await getSeason(id!);
   const data = await cached(`season:${id}:rosters`, READ_CACHE_SECONDS * 1000, async () => {
-    const [stints, players, entries] = await Promise.all([
+    const [stints, players, entries, seasonTeams] = await Promise.all([
       query<RosterStint>(`SEASON#${id}`, { prefix: prefixes.stints }),
       loadPlayers(),
       query<SeasonEntry>(`SEASON#${id}`, { prefix: prefixes.entries }),
+      query<SeasonTeam>(`SEASON#${id}`, { prefix: prefixes.teams }),
     ]);
     const salary = new Map(entries.filter((e) => e.salary !== undefined).map((e) => [e.playerId, e.salary]));
     const names = new Map(players.map((p) => [p.id, p.displayName]));
-    return stints.map((s) => ({
+    const gms = Object.fromEntries(seasonTeams.filter((t) => t.gmPlayerIds?.length).map((t) => [t.teamId, t.gmPlayerIds]));
+    const rosters = stints.map((s) => ({
       teamId: s.teamId,
       playerId: s.playerId,
       displayName: names.get(s.playerId) ?? s.playerId,
@@ -119,21 +124,60 @@ const seasonRostersRoute: Handler = async (_e, { id }) => {
       startDate: s.startDate,
       endDate: s.endDate,
     }));
+    return { rosters, gms };
   });
-  return respond(200, { rosters: data }, READ_CACHE_SECONDS);
+  return respond(200, data, READ_CACHE_SECONDS);
 };
 
+/** Everyone who has been on a team's roster in any season (that is, drafted). Everyone else is a sub. */
+const rosteredPlayerIds = () =>
+  cached('players:rostered', 60_000, async () => {
+    const seasons = await listSeasons();
+    const all = await Promise.all(seasons.map((s) => query<RosterStint>(`SEASON#${s.id}`, { prefix: prefixes.stints })));
+    return new Set(all.flat().map((st) => st.playerId));
+  });
+
+/** Everyone on a roster in the newest public season (by start date). */
+const activePlayerIds = () =>
+  cached('players:active', 60_000, async () => {
+    const seasons = (await listSeasons()).filter((s) => !s.unlisted);
+    const current = [...seasons].sort((a, b) => ((a.startDate ?? '') < (b.startDate ?? '') ? 1 : -1))[0];
+    if (!current) return new Set<string>();
+    return new Set((await query<RosterStint>(`SEASON#${current.id}`, { prefix: prefixes.stints })).map((st) => st.playerId));
+  });
+
 const listPlayersRoute: Handler = async () => {
-  const players = await loadPlayers();
-  return respond(200, { players: players.map(publicPlayer).sort((a, b) => a.displayName.localeCompare(b.displayName)) }, 60);
+  const [players, rostered, active] = await Promise.all([loadPlayers(), rosteredPlayerIds(), activePlayerIds()]);
+  return respond(
+    200,
+    {
+      players: players
+        .filter((p) => !p.hidden)
+        .map((p) => ({ ...publicPlayer(p), rostered: rostered.has(p.id) && !p.subOnly, active: active.has(p.id) && !p.subOnly }))
+        .sort((a, b) => a.displayName.localeCompare(b.displayName)),
+    },
+    60,
+  );
 };
 
 type SeasonLine = { regular: PlayerStats[]; playoffs: PlayerStats[] };
 
+const PLAYER_CACHE_SECONDS = 30;
+
 const playerRoute: Handler = async (_e, { id }) => {
+  // One player page reads their whole partition (every game line); keep a short copy so repeat visits are instant.
+  const body = await cached(`player:${id}`, PLAYER_CACHE_SECONDS * 1000, () => buildPlayer(id!));
+  return respond(200, body, PLAYER_CACHE_SECONDS);
+};
+
+async function buildPlayer(id: string) {
   const items = await query<Record<string, unknown>>(`PLAYER#${id}`);
   const meta = items.find((i) => i.SK === 'META') as (Player & { SK: string }) | undefined;
   if (!meta) throw new HttpError(404, `No player ${id}`);
+  const awards = items
+    .filter((i) => String(i.SK).startsWith(prefixes.awards))
+    .sort((a, b) => (String(a.SK) < String(b.SK) ? 1 : -1)) // newest year first
+    .map((i) => strip(i));
   const lines = items.filter((i) => String(i.SK).startsWith(prefixes.lines)) as unknown as StatLine[];
   const totals = items.filter((i) => String(i.SK).startsWith(prefixes.totals)) as unknown as SeasonTotal[];
   const seasons = await listSeasons();
@@ -161,17 +205,14 @@ const playerRoute: Handler = async (_e, { id }) => {
     return { regular: pick('REGULAR'), playoffs: pick('PLAYOFF') };
   };
 
-  return respond(
-    200,
-    {
-      player: publicPlayer(strip(meta) as Player),
-      career: { FALL: career('FALL'), SPRING: career('SPRING') },
-      seasons: perSeason,
-      games: lines.sort((a, b) => (a.date < b.date ? 1 : -1)),
-    },
-    READ_CACHE_SECONDS,
-  );
-};
+  return {
+    player: publicPlayer(strip(meta) as Player),
+    career: { FALL: career('FALL'), SPRING: career('SPRING') },
+    seasons: perSeason,
+    awards,
+    games: lines.sort((a, b) => (a.date < b.date ? 1 : -1)),
+  };
+}
 
 async function loadGame(id: string) {
   const game = await getItem<Game>(keys.game(id));
@@ -237,6 +278,7 @@ async function saveGame(game: Game) {
   await putItem({ ...game, ...keys.game(game.id) });
   await putItem({ ...game, ...keys.seasonGame(game.seasonId, game.date, game.id) });
   forgetCached(`season:${game.seasonId}:`);
+  forgetCached('player:');
 }
 
 const startRoute: Handler = async (event, { id }) => {
@@ -349,6 +391,7 @@ const finalizeRoute: Handler = async (event, { id }) => {
   const scored: Game = { ...done.game, ...scoreFromLines(done.game, done.statLines) };
   await saveGame(scored);
   forgetCached(`season:${game.seasonId}:`);
+  forgetCached('player:');
   return respond(200, { game: scored, statLines: done.statLines });
 };
 
@@ -407,6 +450,8 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
   if (typeof b.isAdmin === 'boolean' && b.isAdmin !== (cur.isAdmin === true) && caller.player?.id === id) {
     throw new HttpError(409, 'Ask another admin to change your own admin rights', 'OWN_ADMIN');
   }
+  if ('hidden' in b && typeof b.hidden !== 'boolean') throw new HttpError(400, 'hidden must be true or false');
+  if ('subOnly' in b && typeof b.subOnly !== 'boolean') throw new HttpError(400, 'subOnly must be true or false');
   const next: Player = {
     ...(strip(cur) as Player),
     displayName: text(b.displayName) ?? cur.displayName,
@@ -416,6 +461,10 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
     isAdmin: typeof b.isAdmin === 'boolean' ? b.isAdmin : cur.isAdmin,
   };
   if (!next.isAdmin) delete next.isAdmin;
+  if (typeof b.hidden === 'boolean') next.hidden = b.hidden;
+  if (!next.hidden) delete next.hidden;
+  if (typeof b.subOnly === 'boolean') next.subOnly = b.subOnly;
+  if (!next.subOnly) delete next.subOnly;
   if (next.isAdmin && !next.email) {
     throw new HttpError(422, 'Link an email to this player first; admin rights belong to the sign-in with that email', 'NEEDS_EMAIL');
   }
@@ -425,10 +474,11 @@ const patchPlayerRoute: Handler = async (event, { id }) => {
   }
   await putItem({ ...next, ...keys.playerDirectory(id!) });
   await putItem({ ...next, ...keys.player(id!) });
+  forgetCached('player:');
   forgetPlayers();
   // Linking an email also creates the login, so there is nothing for the player to set up.
   const login = next.email && next.email !== cur.email ? await ensureLogin(next.email) : undefined;
-  return respond(200, { login, player: { ...publicPlayer(next), hasEmail: Boolean(next.email), isAdmin: next.isAdmin === true } });
+  return respond(200, { login, player: { ...publicPlayer(next), hasEmail: Boolean(next.email), isAdmin: next.isAdmin === true, hidden: next.hidden === true, subOnly: next.subOnly === true } });
 };
 
 /**
@@ -454,7 +504,7 @@ const nicknamesRoute: Handler = async (event, { id }) => {
   let akas = [...(cur.akas ?? [])];
   if ('add' in b) {
     const t = clean(b.add, 'The nickname');
-    const known = [cur.displayName, cur.fullName ?? '', nickname ?? '', ...akas];
+    const known = [nickname ?? '', ...akas];
     if (!known.some((k) => k && same(k, t))) {
       if (akas.length >= 8) throw new HttpError(409, 'That player already has plenty of nicknames', 'TOO_MANY');
       akas.push(t);
@@ -484,6 +534,7 @@ const nicknamesRoute: Handler = async (event, { id }) => {
   else delete next.akas;
   await putItem({ ...next, ...keys.playerDirectory(id!) });
   await putItem({ ...next, ...keys.player(id!) });
+  forgetCached('player:');
   forgetPlayers();
   return respond(200, { nickname: next.nickname ?? null, akas: next.akas ?? [] });
 };
@@ -544,10 +595,10 @@ const patchMyProfileRoute: Handler = async (event) => {
       if (!Array.isArray(b.skateNights) || b.skateNights.length > 14) throw new HttpError(400, 'skateNights must be a list of at most 14 nights');
       const nights = (b.skateNights as Array<Record<string, unknown>>).map((n) => {
         if (!n || !(SKATE_DAYS as readonly unknown[]).includes(n.day)) throw new HttpError(400, `day must be one of ${SKATE_DAYS.join(', ')}`);
-        if (!empty(n.skill) && !(SKILL_LEVELS as readonly unknown[]).includes(n.skill)) throw new HttpError(400, `skill must be one of ${SKILL_LEVELS.join(', ')}`);
         const location = clip(n.location, 'location');
         const team = clip(n.team, 'team');
-        return { day: n.day as SkateNight['day'], ...(location ? { location } : {}), ...(team ? { team } : {}), ...(empty(n.skill) ? {} : { skill: n.skill as SkateNight['skill'] }) };
+        const skill = clip(n.skill, 'skill');
+        return { day: n.day as SkateNight['day'], ...(location ? { location } : {}), ...(team ? { team } : {}), ...(skill ? { skill } : {}) };
       });
       set('skateNights', nights.sort((x, y) => SKATE_DAYS.indexOf(x.day) - SKATE_DAYS.indexOf(y.day)));
     }
@@ -556,6 +607,7 @@ const patchMyProfileRoute: Handler = async (event) => {
   if (!Object.keys(profile).length) delete next.profile;
   await putItem({ ...next, ...keys.playerDirectory(next.id) });
   await putItem({ ...next, ...keys.player(next.id) });
+  forgetCached('player:');
   forgetPlayers();
   return respond(200, { player: publicPlayer(next) });
 };
@@ -566,7 +618,7 @@ const adminPlayersRoute: Handler = async (event) => {
   const players = await loadPlayers(0);
   return respond(200, {
     players: players
-      .map((p) => ({ ...publicPlayer(p), hasEmail: Boolean(p.email), isAdmin: p.isAdmin === true }))
+      .map((p) => ({ ...publicPlayer(p), hasEmail: Boolean(p.email), isAdmin: p.isAdmin === true, hidden: p.hidden === true, subOnly: p.subOnly === true }))
       .sort((a, b) => a.displayName.localeCompare(b.displayName)),
   });
 };
@@ -588,24 +640,45 @@ async function gameNight(seasonId: string, date: string) {
   const games = all.filter((g) => g.date === date && g.status === 'FINAL');
   if (!games.length) throw new HttpError(404, `No finished games on ${date}`);
   const names = new Map((await loadPlayers()).map((p) => [p.id, p.displayName]));
-  const players = new Map<string, { playerId: string; displayName: string; teamId: string; role: string }>();
+  // One entry per player per team: someone who played for their own team and then subbed
+  // for another team that night is two different candidates.
+  const entries = new Map<string, { playerId: string; displayName: string; teamId: string; role: string; stats?: { g: number; a: number; pim: number; so: number; ga: number } }>();
   for (const g of games) {
     const [lineups, lines] = await Promise.all([
       query<Lineup>(`GAME#${g.id}`, { prefix: prefixes.lineups }),
       query<StatLine>(`GAME#${g.id}`, { prefix: prefixes.lines }),
     ]);
-    for (const l of [...lineups, ...lines.filter((x) => x.gp)]) {
-      if (!players.has(l.playerId)) {
-        players.set(l.playerId, { playerId: l.playerId, displayName: names.get(l.playerId) ?? l.playerId, teamId: l.teamId, role: (l as Lineup).role ?? 'SKATER' });
+    // Only people who actually played: the stat lines once they exist, otherwise the lineup.
+    const played: Array<{ playerId: string; teamId: string; role?: string } & Partial<StatLine>> = lines.length ? lines.filter((x) => x.gp) : lineups;
+    for (const l of played) {
+      const key = `${l.playerId}@${l.teamId}`;
+      if (!entries.has(key)) {
+        entries.set(key, { playerId: l.playerId, displayName: names.get(l.playerId) ?? l.playerId, teamId: l.teamId, role: l.role ?? 'SKATER' });
+      }
+      // A player can play more than one game in a night: add their lines up.
+      if (lines.length && l.goals !== undefined) {
+        const e = entries.get(key)!;
+        const t = e.stats ?? { g: 0, a: 0, pim: 0, so: 0, ga: 0 };
+        t.g += l.goals; t.a += l.assists! + (l.assists2 ?? 0); t.pim += l.pim ?? 0; t.so += l.so ?? 0; t.ga += l.ga ?? 0;
+        e.stats = t;
       }
     }
   }
-  return { games, players: [...players.values()], open: votingOpen(all, date) };
+  const teamsPer = new Map<string, number>();
+  for (const e of entries.values()) teamsPer.set(e.playerId, (teamsPer.get(e.playerId) ?? 0) + 1);
+  // The ballot id is the plain player id, or player@team when they played for more than one team.
+  const players = [...entries.values()].map((e) => ({ ...e, pickId: (teamsPer.get(e.playerId) ?? 0) > 1 ? `${e.playerId}@${e.teamId}` : e.playerId }));
+  return { games, players, open: votingOpen(all, date) };
 }
 
 const withNames = async (stars: ReturnType<typeof threeStars>['stars']) => {
   const names = new Map((await loadPlayers()).map((p) => [p.id, p.displayName]));
-  return stars?.map((s) => ({ ...s, displayName: names.get(s.playerId) ?? s.playerId })) ?? null;
+  return (
+    stars?.map((s) => {
+      const [playerId, teamId] = s.playerId.split('@');
+      return { ...s, playerId: playerId!, ...(teamId ? { teamId } : {}), displayName: names.get(playerId!) ?? playerId! };
+    }) ?? null
+  );
 };
 
 /** Every game night with finished games, newest first, with the stars once enough people have voted. */
@@ -649,8 +722,8 @@ const castStarVoteRoute: Handler = async (event, { id, date }) => {
   }
   const ids = picks as string[];
   if (new Set(ids).size !== 3) throw new HttpError(400, 'Pick three different players');
-  if (ids.includes(c.player.id)) throw new HttpError(400, 'You cannot vote for yourself', 'SELF_VOTE');
-  const played = new Set(night.players.map((p) => p.playerId));
+  if (ids.some((p) => p.split('@')[0] === c.player!.id)) throw new HttpError(400, 'You cannot vote for yourself', 'SELF_VOTE');
+  const played = new Set(night.players.map((p) => p.pickId));
   if (ids.some((p) => !played.has(p))) throw new HttpError(400, 'You can only pick players who played that night');
   const vote = { seasonId: id!, date: date!, voterId: c.player.id, picks: ids, votedAt: new Date().toISOString() };
   await putItem({ ...vote, ...keys.starVote(id!, date!, c.player.id) });
@@ -692,6 +765,8 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ...seasonSetupRoutes,
   ...draftRoutes,
   ...tradeRoutes,
+  ...awardRoutes,
+  ...teamStyleRoutes,
 ];
 
 export function match(method: string, path: string): { handler: Handler; params: Params } | 'METHOD' | undefined {

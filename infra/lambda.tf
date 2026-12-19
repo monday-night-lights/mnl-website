@@ -30,10 +30,13 @@ resource "aws_iam_role_policy" "api" {
         Resource = aws_dynamodb_table.main.arn
       },
       {
-        # Player photos: players/<id>.jpg in the site bucket.
+        # Player photos (players/<id>.jpg) and uploaded team logos (team-logos/*.png) in the site bucket.
         Effect   = "Allow"
         Action   = ["s3:PutObject", "s3:DeleteObject"]
-        Resource = "${aws_s3_bucket.site.arn}/players/*"
+        Resource = [
+          "${aws_s3_bucket.site.arn}/players/*",
+          "${aws_s3_bucket.site.arn}/team-logos/*",
+        ]
       },
       {
         # Linking a player's email in People creates their login.
@@ -61,7 +64,7 @@ resource "aws_lambda_function" "api" {
   runtime          = "nodejs22.x"
   architectures    = ["arm64"]
   handler          = "index.handler"
-  memory_size      = 256
+  memory_size      = 512
   timeout          = 15
   filename         = data.archive_file.api.output_path
   source_code_hash = data.archive_file.api.output_base64sha256

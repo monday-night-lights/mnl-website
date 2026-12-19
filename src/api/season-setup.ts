@@ -132,8 +132,8 @@ const setTeamsRoute: Handler = async (event, { id }) => {
   await adminSeason(id!);
   const b = parseBody(event);
   if (!Array.isArray(b.teams)) throw new HttpError(400, 'teams must be a list, in draft order');
-  const entries = (b.teams as Array<string | { teamId: string; gmPlayerId?: string | null }>).map((t) =>
-    typeof t === 'string' ? { teamId: t } : { teamId: t.teamId, gmPlayerId: t.gmPlayerId ?? undefined },
+  const entries = (b.teams as Array<string | { teamId: string; gmPlayerIds?: string[] }>).map((t) =>
+    typeof t === 'string' ? { teamId: t } : { teamId: t.teamId, gmPlayerIds: t.gmPlayerIds },
   );
   const ids = entries.map((e) => e.teamId);
   if (new Set(ids).size !== ids.length) throw new HttpError(400, 'A team is listed twice');
@@ -154,7 +154,7 @@ const setTeamsRoute: Handler = async (event, { id }) => {
       seasonId: id!,
       teamId: e.teamId,
       order: i + 1,
-      ...(e.gmPlayerId ? { gmPlayerId: e.gmPlayerId } : prev?.gmPlayerId && !('gmPlayerId' in e) ? { gmPlayerId: prev.gmPlayerId } : {}),
+      ...((e.gmPlayerIds ?? prev?.gmPlayerIds)?.length ? { gmPlayerIds: e.gmPlayerIds ?? prev!.gmPlayerIds } : {}),
     };
     return { ...st, ...keys.seasonTeam(id!, e.teamId) };
   });
@@ -357,6 +357,27 @@ const updateEntryRoute: Handler = async (event, { id, playerId }) => {
   return respond(200, { entry: setup.entries.find((e) => e.playerId === playerId) });
 };
 
+/** Set a team's GMs (up to two players) for the season. Done with the teams, before the draft. */
+const setGmsRoute: Handler = async (event, { id, teamId }) => {
+  await admin(event);
+  await adminSeason(id!);
+  const st = await getItem<SeasonTeam>(keys.seasonTeam(id!, teamId!));
+  if (!st) throw new HttpError(404, `${teamId} is not one of this season's teams`);
+  const raw = parseBody(event).gmPlayerIds;
+  if (!Array.isArray(raw) || raw.some((x) => typeof x !== 'string')) throw new HttpError(400, 'gmPlayerIds must be a list of player ids');
+  const ids = [...new Set(raw as string[])];
+  if (ids.length > 2) throw new HttpError(400, 'A team has two GMs at most');
+  const known = new Set((await loadPlayers()).map((p) => p.id));
+  const bad = ids.find((x) => !known.has(x));
+  if (bad) throw new HttpError(404, `No player ${bad}`);
+  const next = { ...(strip(st) as SeasonTeam) };
+  if (ids.length) next.gmPlayerIds = ids;
+  else delete next.gmPlayerIds;
+  await putItem({ ...next, ...keys.seasonTeam(id!, teamId!) });
+  forgetCached(`season:${id}:`);
+  return respond(200, { team: next });
+};
+
 const removeEntryRoute: Handler = async (event, { id, playerId }) => {
   await admin(event);
   await adminSeason(id!);
@@ -383,6 +404,7 @@ export const seasonSetupRoutes: Array<[string, string, Handler]> = [
   ['PATCH', '/seasons/:id', patchSeasonRoute],
   ['POST', '/teams', createTeamRoute],
   ['POST', '/seasons/:id/teams', setTeamsRoute],
+  ['PATCH', '/seasons/:id/teams/:teamId', setGmsRoute],
   ['GET', '/seasons/:id/setup', setupRoute],
   ['POST', '/seasons/:id/entries/import', importRoute],
   ['POST', '/seasons/:id/entries', addEntryRoute],

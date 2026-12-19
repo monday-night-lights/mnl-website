@@ -86,7 +86,8 @@ export interface TeamStyle {
 export interface SeasonTeam {
   seasonId: string;
   teamId: string;
-  gmPlayerId?: string;
+  /** The team's general managers this season (up to two; they draft and run the team). Set before the draft. */
+  gmPlayerIds?: string[];
   /** Display order used by the old sheet (1-7); optional. */
   order?: number;
 }

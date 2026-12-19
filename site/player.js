@@ -35,13 +35,16 @@ export async function pagePlayer(ctx, id) {
 
   // Current team, jersey and position from the latest season's roster.
   let stint = null;
+  let gms = {};
   if (latest) {
     const r = await api(`/seasons/${latest.seasonId}/rosters`).catch(() => ({ rosters: [] }));
+    gms = r.gms || {};
     const mine = (r.rosters || []).filter((x) => x.playerId === id);
     stint = mine.sort((a, b) => ((a.endDate || '9') < (b.endDate || '9') ? 1 : -1))[0] || null;
   }
   const lastRow = latest ? [...latest.regular, ...latest.playoffs].find((r) => r.teamId) : null;
   const teamId = stint?.teamId || lastRow?.teamId || '';
+  const isGm = Boolean(teamId && (gms[teamId] || []).includes(id));
   const isGoalie = stint ? stint.position === 'GOALIE' : data.games.some((g) => g.role === 'GOALIE');
 
   // ---- header ------------------------------------------------------------
@@ -66,9 +69,9 @@ export async function pagePlayer(ctx, id) {
     <div class="pp-photo">${playerAvatar({ playerId: id, name: p.displayName, jersey: stint?.jersey, teamId, seasonId: latest?.seasonId, size: 'lg' }, esc)}
       ${canPhoto ? '<button type="button" class="pp-photo-btn" data-photo-pick>Change photo</button><button type="button" class="pp-photo-btn alt" data-photo-remove>Remove</button><input type="file" accept="image/*" hidden data-photo-file>' : ''}</div>
     <div class="pp-id">
-      <h1>${esc(p.displayName)}</h1>
+      <div class="pp-title"><h1>${esc(p.displayName)}${stint?.jersey ? ` <span class="pp-num">#${esc(stint.jersey)}</span>` : ''}</h1>${teamId ? `<a class="pp-team" href="#/team/${esc(latest.seasonId)}/${esc(teamId)}" aria-label="${esc(team(teamId))}" title="${esc(team(teamId))}">${teamLogo(teamId, 'tl-row', latest.seasonId)}</a>` : ''}</div>
       <div class="pp-nick" data-nick></div>
-      <div class="pp-sub">${teamId ? `<a href="#/team/${esc(latest.seasonId)}/${esc(teamId)}">${teamLogo(teamId, 'tl-row', latest.seasonId)}${esc(team(teamId))}</a>` : ''}${stint?.jersey ? `<span>#${esc(stint.jersey)}</span>` : ''}<span>${isGoalie ? 'Goalie' : 'Skater'}</span></div>
+      ${isGm || isGoalie ? `<div class="pp-sub">${isGm ? '<span class="pp-gm" title="General manager: drafts and runs the team">GM</span>' : ''}${isGoalie ? '<span>Goalie</span>' : ''}</div>` : ''}
       ${details.length ? `<dl class="pp-bio">${details.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
       ${aka.length ? `<p class="muted pp-aka">Also listed as ${esc(aka.join(', '))}</p>` : ''}
       ${own ? `<p class="pp-edit"><a href="#/signin">${details.length ? 'Edit your details' : 'Add your position, shoots, goal song and more'}</a></p>` : ''}

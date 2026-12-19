@@ -234,7 +234,7 @@ span.rank { color: var(--muted); display: inline-block; min-width: 20px; margin-
 
 /* Player page */
 .pl-av.lg { width: 84px; height: 84px; font-size: 32px; }
-.pp-head { display: flex; gap: 18px; align-items: center; margin: 4px 0 8px; }
+.pp-head { display: flex; gap: 18px; align-items: flex-start; margin: 4px 0 8px; }
 .pp-id { min-width: 0; }
 .pp-id h1 { margin: 0; }
 .pp-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 4px; color: var(--muted); font-weight: 600; }
@@ -461,3 +461,21 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
 .pf-x { background: none; border: 0; color: var(--muted); font-size: 22px; line-height: 1; padding: 4px 8px; cursor: pointer; }
 .pf-add { display: flex; gap: 8px; align-items: center; }
 .pf-photo .pp-photo { align-items: flex-start; }
+.pp-num { color: var(--muted); font-weight: 600; margin-left: 4px; }
+.pp-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.pp-title h1 { margin: 0; }
+.pp-team { display: inline-flex; align-items: center; font-weight: 700; font-size: 17px; }
+.pp-gm { background: var(--accent); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .06em; padding: 2px 8px; border-radius: 999px; }
+.pp-team .tl-row { width: 34px; height: 34px; }
+.pp-title { flex-wrap: nowrap; align-items: center; gap: 10px; }
+.pp-title h1 { min-width: 0; overflow-wrap: anywhere; }
+.pp-team { flex: none; }
+.pp-team .tl-row { width: 28px; height: 28px; }
+.pp-title h1 { white-space: nowrap; }
+@media (max-width: 480px) {
+  .pp-title { gap: 8px; }
+  .pp-title h1 { font-size: 20px; }
+  .pp-title .pp-num { font-size: .8em; margin-left: 2px; }
+  .pp-title { max-width: 100%; }
+  .pp-team .tl-row { width: 24px; height: 24px; }
+}

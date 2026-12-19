@@ -3,6 +3,8 @@
 import { authEnabled, currentUser, signIn, signOut } from './auth.js';
 import { me, call, forgetMe, API } from './api-auth.js';
 import { POSITIONS, DAYS } from './profile.js';
+import { playerAvatar } from './teams.js';
+import { wirePhoto } from './photo.js';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -68,6 +70,8 @@ async function drawProfile() {
   const night = (code) => saved.find((n) => n.day === code) || (!saved.length && code === 'MON' ? { day: 'MON', location: 'MNL', team: defaultTeam } : null);
   const picked = new Set(pr.positions || []);
   box.innerHTML = `<h2>Your details</h2><p class="muted">Shown on your public player page. All optional.</p>
+    <div class="pf-set pf-photo"><h2>Photo</h2><div class="pp-photo">${playerAvatar({ playerId: who.player.id, name: who.player.displayName, size: 'lg' }, esc)}
+      <button type="button" class="pp-photo-btn" data-photo-pick>Change photo</button><button type="button" class="pp-photo-btn alt" data-photo-remove>Remove</button><input type="file" accept="image/*" hidden data-photo-file></div></div>
     <form class="pf" id="pf">
       <div class="pf-set"><h2>Preferred positions</h2><div class="pf-chips">${POSITIONS.map((p) => `<label class="pf-chip"><input type="checkbox" name="pos" value="${p}"${picked.has(p) ? ' checked' : ''}><span>${p}</span></label>`).join('')}</div>
         <small class="muted">LW + RW shows as W, LW + C + RW as F, LD + RD as D, and all five skater spots as Any.</small></div>
@@ -83,6 +87,7 @@ async function drawProfile() {
         <div class="pf-add"><select id="pf-add-day" aria-label="Night to add"></select> <button type="button" class="btn" id="pf-add">+ Add a night</button></div></div>
       <p><button class="btn primary" type="submit">Save details</button> <a href="#/player/${esc(who.player.id)}">View my page</a></p>
     </form>`;
+  wirePhoto(box, who.player.id);
   const form = document.getElementById('pf');
   const nights = document.getElementById('pf-nights');
   const addDay = document.getElementById('pf-add-day');

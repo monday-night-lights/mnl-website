@@ -460,3 +460,4 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
 .pf-day { justify-content: space-between; }
 .pf-x { background: none; border: 0; color: var(--muted); font-size: 22px; line-height: 1; padding: 4px 8px; cursor: pointer; }
 .pf-add { display: flex; gap: 8px; align-items: center; }
+.pf-photo .pp-photo { align-items: flex-start; }

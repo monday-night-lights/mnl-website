@@ -163,16 +163,42 @@ export async function pageGame(ctx, gameId) {
     const whoRow = (l) => `<span class="bx-who">${badge(l.teamId, l.playerId, l.displayName)}<span>${who(l.playerId, l.displayName)}${jerseyOf[`${l.teamId}|${l.playerId}`] ? ` <span class="jn">#${esc(jerseyOf[`${l.teamId}|${l.playerId}`])}</span>` : ''}${sub(l)}</span></span>`;
     const nameOf = Object.fromEntries([...(data.lineups || []), ...lines].map((l) => [l.playerId, l.displayName]));
 
-    // Scoring summary from the play log, when this game has one.
+    // Scoring summary from the play log, laid out like a pro box score: period-by-period
+    // line score, then each period's goals with a running score.
     const goals = (data.plays || []).filter((p) => p.type === 'GOAL');
-    let running = { [g.awayTeamId]: 0, [g.homeTeamId]: 0 };
-    const sorted = [...goals].sort((a, b) => (a.period || 0) - (b.period || 0) || (b.time || '').localeCompare(a.time || '') || a.enteredAt.localeCompare(b.enteredAt));
-    const summary = sorted.map((p) => {
+    const abbr = (id) => { const w = tn(id).trim().split(/\s+/); return (w.length > 1 ? w.map((x) => x[0]).join('') : w[0].slice(0, 3)).toUpperCase(); };
+    const secs = (t) => { const [m, x] = String(t || '0:0').split(':'); return (+m || 0) * 60 + (+x || 0); };
+    const sorted = [...goals].sort((a, b) => (a.period || 0) - (b.period || 0) || secs(b.time) - secs(a.time) || a.enteredAt.localeCompare(b.enteredAt));
+    const periodsKnown = goals.length > 0 && goals.every((p) => p.period);
+    const lastPeriod = periodsKnown ? Math.max(3, ...goals.map((p) => p.period)) : 0;
+    const running = { [g.awayTeamId]: 0, [g.homeTeamId]: 0 };
+    const goalRows = sorted.map((p) => {
       running[p.teamId] = (running[p.teamId] || 0) + 1;
       const ast = [p.assistId, p.assist2Id].filter(Boolean).map((id) => who(id, nameOf[id] || id)).join(', ');
-      const when2 = [periodLabel(p.period), p.time].filter(Boolean).join(' ');
-      return `<tr><td class="l dim">${esc(when2)}</td><td class="l">${esc(tn(p.teamId))}</td><td class="l"><b>${who(p.scorerId, nameOf[p.scorerId] || p.scorerId)}</b>${p.emptyNet ? ' <span class="tag">EN</span>' : ''}${ast ? `<div class="muted">Assists: ${ast}</div>` : ''}</td><td>${running[g.awayTeamId]}-${running[g.homeTeamId]}</td></tr>`;
+      const lead = (id) => (p.teamId === id ? ' class="sc"' : '');
+      return { period: p.period || 0, html: `<div class="ss-goal"><span class="ss-time">${esc(p.time || '')}</span>${teamLogo(p.teamId, 'tl-card', g.seasonId)}
+        <div class="ss-who"><b>${who(p.scorerId, nameOf[p.scorerId] || p.scorerId)}</b>${p.emptyNet ? ' <span class="muted">(Empty Net)</span>' : ''}<div class="ss-ast">${ast ? `Assists: ${ast}` : 'Unassisted'}</div></div>
+        <span${lead(g.awayTeamId)}>${running[g.awayTeamId]}</span><span${lead(g.homeTeamId)}>${running[g.homeTeamId]}</span></div>` };
     });
+    const periodName = (n) => (n > 3 ? (n === 4 ? 'Overtime' : `${n - 3}OT`) : `${ordinal(n)} period`);
+    const periodBlocks = (() => {
+      if (!periodsKnown) return goalRows.length ? `<div class="ss-head"><span>Goals</span><span>${esc(abbr(g.awayTeamId))}</span><span>${esc(abbr(g.homeTeamId))}</span></div>${goalRows.map((r) => r.html).join('')}` : '';
+      let out = '';
+      for (let n = 1; n <= lastPeriod; n++) {
+        const inP = goalRows.filter((r) => r.period === n);
+        if (n > 3 && !inP.length) continue;
+        out += `<div class="ss-head"><span>${esc(periodName(n))}</span>${inP.length ? `<span>${esc(abbr(g.awayTeamId))}</span><span>${esc(abbr(g.homeTeamId))}</span>` : ''}</div>`;
+        out += inP.length ? inP.map((r) => r.html).join('') : '<div class="ss-none">No goals scored</div>';
+      }
+      return out;
+    })();
+    const lineScore = () => {
+      const cols = periodsKnown ? Array.from({ length: lastPeriod }, (_, i) => i + 1) : [];
+      const head = cols.map((n) => `<th>${n > 3 ? 'OT' : n}</th>`).join('');
+      const row = (id) => `<tr><td class="l"><span class="ss-team">${teamLogo(id, 'tl-row', g.seasonId)}${esc(tn(id))}</span></td>${cols.map((n) => `<td>${goals.filter((p) => p.teamId === id && p.period === n).length}</td>`).join('')}<td class="ss-t">${id === g.awayTeamId ? as ?? 0 : hs ?? 0}</td></tr>`;
+      return `<table class="ss-line"><thead><tr><th class="l">Scoring summary</th>${head}<th>T</th></tr></thead><tbody>${row(g.awayTeamId)}${row(g.homeTeamId)}</tbody></table>`;
+    };
+    const summaryHtml = goalRows.length ? `<div class="card ss">${lineScore()}${periodBlocks}</div>` : '';
 
     const sections = pairs.map((id) => {
       const { skaters, goalies } = boxLines(lines, id);
@@ -187,7 +213,7 @@ export async function pageGame(ctx, gameId) {
     const note = live ? '<p class="gm-live">Live. This page updates by itself every few seconds.</p>' : g.result === 'SO' ? '<p class="muted">Decided in a shootout. The shootout goal is not counted in the box score.</p>'
       : g.result === 'FORFEIT' ? '<p class="muted">This game was a forfeit.</p>' : '';
     app.innerHTML = `${nav}${scoreboard}${note}
-      ${summary.length ? `<h2>Scoring</h2><div class="card"><table><thead><tr><th class="l">When</th><th class="l">Team</th><th class="l">Goal</th><th>Score</th></tr></thead><tbody>${summary.join('')}</tbody></table></div>` : ''}
+      ${summaryHtml}
       ${sections ? `<h2>Box score</h2><div class="gm-sw">${tabsHtml(g, tn, esc)}<div class="gm-cols">${sections}</div></div><p class="muted">G goals, A assists (including second assists), PTS points, PIM penalty minutes. Goalie GA excludes empty-net goals.</p>` : (live ? '<p class="muted">Lineups have not been entered yet.</p>' : '<p class="muted pad">A detailed box score was not recorded for this game. The final score is above.</p>')}`;
     wireTabs(app);
     wireSort(app);

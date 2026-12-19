@@ -114,6 +114,21 @@ describe('stars of the week API', () => {
     expect((await call('GET', `${base}/${D}/my-vote`, 'dan@example.com')).body.picks).toEqual(['bob', 'ann', 'cat']);
   });
 
+  it('treats a player who played for two teams in one night as two candidates', async () => {
+    // zed plays for h in g1, then subs for a in g2.
+    for (const [gid, tid] of [['g1', 'h'], ['g2', 'a']] as const) {
+      const l = { gameId: gid, teamId: tid, playerId: 'zed', role: 'SKATER', isSub: tid === 'a' };
+      table.set(k(`GAME#${gid}`, `LINEUP#${tid}#zed`), { ...l, ...keys.lineup(gid, tid, 'zed') });
+    }
+    const r = await call('GET', `${base}/${D}`);
+    const zed = r.body.players.filter((p: { playerId: string }) => p.playerId === 'zed');
+    expect(zed.map((p: { teamId: string; pickId: string }) => [p.teamId, p.pickId]).sort()).toEqual([['a', 'zed@a'], ['h', 'zed@h']]);
+    const vote = (picks: string[]) => call('POST', `${base}/${D}/vote`, 'eve@example.com', { picks });
+    expect((await vote(['zed@a', 'zed@h', 'ann'])).status).toBe(200);
+    expect((await vote(['zed', 'ann', 'bob'])).status).toBe(400);
+    expect((await call('POST', `${base}/${D}/vote`, 'zed@example.com', { picks: ['zed@a', 'ann', 'bob'] })).body.code).toBe('SELF_VOTE');
+  });
+
   it('lists who can be voted for on a night', async () => {
     const r = await call('GET', `${base}/${D}`);
     expect(r.body.players.map((p: { playerId: string }) => p.playerId).sort()).toEqual(['ann', 'bob', 'cat', 'dan']);

@@ -2,7 +2,7 @@
 // Pages that need to know who you are (keeping score, People, later dues) call gate() first.
 import { authEnabled, currentUser, signIn, signOut } from './auth.js';
 import { me, call, forgetMe, API } from './api-auth.js';
-import { POSITIONS, DAYS, SKILLS } from './profile.js';
+import { POSITIONS, DAYS } from './profile.js';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -79,7 +79,7 @@ async function drawProfile() {
           const n = night(code);
           return `<div class="pf-night" data-day="${code}"><label class="pf-day"><input type="checkbox" name="night" value="${code}"${n ? ' checked' : ''}> ${name}</label>
             <div class="pf-night-f"${n ? '' : ' hidden'}><input name="loc-${code}" maxlength="40" placeholder="Location" value="${esc(n?.location || '')}"><input name="team-${code}" maxlength="40" placeholder="Team" value="${esc(n?.team || '')}">
-            <select name="skill-${code}"><option value="">Skill</option>${SKILLS.map((k) => `<option${n?.skill === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div></div>`;
+            <input name="skill-${code}" maxlength="40" placeholder="Skill (optional)" value="${esc(n?.skill || '')}"></div></div>`;
         }).join('')}</fieldset>
       <p><button class="btn primary" type="submit">Save details</button> <a href="#/player/${esc(who.player.id)}">View my page</a></p>
     </form>`;

@@ -127,13 +127,13 @@ export interface PlayerProfile {
 export const PREFERRED_POSITIONS = ['LW', 'C', 'RW', 'LD', 'RD', 'G'] as const;
 export type PreferredPosition = (typeof PREFERRED_POSITIONS)[number];
 export const SKATE_DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
-export const SKILL_LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'Elite'] as const;
 
 export interface SkateNight {
   day: (typeof SKATE_DAYS)[number];
   location?: string;
   team?: string;
-  skill?: (typeof SKILL_LEVELS)[number];
+  /** Free text, optional (for example "Intermediate" or "A/B"). */
+  skill?: string;
 }
 
 export type Position = 'SKATER' | 'GOALIE';

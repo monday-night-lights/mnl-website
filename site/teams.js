@@ -71,6 +71,8 @@ export const TEAM_COLORS = {
   'north-stars': { primary: '#0b6b3a', alternate: '#f5d000' },
   'golden-seals': { primary: '#0f8b8d', alternate: '#f5b800' },
   scouts: { primary: '#7a1f2b', alternate: '#f5c400' },
+  'mighty-ducks': { primary: '#00685f', alternate: '#111111' },
+  maroons: { primary: '#8a3548', alternate: '#ffffff' },
 };
 
 // Fall 2026 jerseys. Add a new entry (with from/to) when a team changes colors for a season.

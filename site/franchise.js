@@ -3,13 +3,6 @@
 
 import { teamLogo, primaryFile, logoSrc, EXTRA_LOGOS } from './teams.js';
 
-const SCOPES = [['fall', 'Fall'], ['spring', 'Spring'], ['all', 'All seasons']];
-const SCOPE_NOTE = {
-  fall: 'Totals, head to head records and leaders count Fall seasons, which roll into all-time stats.',
-  spring: 'Totals, head to head records and leaders count Spring seasons only.',
-  all: 'Totals, head to head records and leaders count Fall and Spring seasons together.',
-};
-
 /** "2024-fall" to "Fall 2024". */
 export const seasonName = (id) => {
   const m = /^(\d{4})-(spring|fall)/i.exec(id || '');
@@ -32,9 +25,15 @@ export const gmYears = (g) => (g.current ? `${g.from}\u2013Present` : g.to === g
 
 const recordText = (r) => `${r.w + r.otw}-${r.l + r.otl}`;
 
-export async function pageFranchise(ctx, teamId, scope = 'fall') {
+export async function pageFranchise(ctx, teamId) {
   const { app, api, esc, table, ordinal, pct, signed, n2, seasonPicker, teamSeasons, seasonsList } = ctx;
-  const h = await api(`/teams/${encodeURIComponent(teamId)}/history?scope=${scope}`);
+  // Spring teams play one season and never come back, so they have no franchise page: show that season.
+  const played = (await teamSeasons())[teamId] || [];
+  if (played.length && played.every((id) => /-spring$/i.test(id))) {
+    location.replace(`#/team/${played[played.length - 1]}/${teamId}`);
+    return;
+  }
+  const h = await api(`/teams/${encodeURIComponent(teamId)}/history`);
   const t = h.totals;
   const picker = await teamPicker({ seasonsList, teamSeasons, teamId, seasonPicker });
   const items = carouselItems(teamId);
@@ -82,23 +81,18 @@ export async function pageFranchise(ctx, teamId, scope = 'fall') {
   const L = h.leaders;
 
   app.innerHTML = `<h1 class="team-h">${teamLogo(teamId, 'tl-head')}${esc(h.team.name)}</h1>
-    <div class="bar">${picker}<span class="seg" id="fscope">${SCOPES.map(([k, n]) => `<button data-scope="${k}"${k === scope ? ' class="on"' : ''}>${n}</button>`).join('')}</span></div>
+    <div class="bar">${picker}</div>
     ${current.length ? `<p class="gm-line"><b>GM${current.length > 1 ? 's' : ''}:</b> ${current.map(gmLine).join(' &middot; ')}</p>` : ''}
-    ${items.length > 1 ? carousel(items, esc) : ''}
-    <p class="muted">${esc(SCOPE_NOTE[scope])}</p>
     <div class="stats">${tiles.map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
     ${t.titles.length ? `<p class="muted">Champions: ${t.titles.map(esc).join(', ')}</p>` : ''}
     ${t.playoffs.gp ? `<p class="muted">Playoff games: ${recordText(t.playoffs)} (${t.playoffs.gf}-${t.playoffs.ga} goals)</p>` : ''}
     <h2>Seasons</h2>${table(seasonHead, seasonRows)}
+    ${items.length > 1 ? carousel(items, esc) : ''}
     ${past.length ? `<p class="muted">Past GMs: ${past.map(gmLine).join(' &middot; ')}</p>` : ''}
     <h2>Record against every team</h2><p class="muted">Regular season, with the playoff game record at the right.</p>${table(h2hHead, h2hRows)}
     <h2>Franchise leaders</h2><p class="muted">Regular season, rostered players only. Goalie GAA needs ${h.leaders.minGoalieStarts} starts.</p>
     <div class="grid">${board('Points', L.skaters.points)}${board('Goals', L.skaters.goals)}${board('Assists', L.skaters.assists)}${board('Games played', L.skaters.gp)}${board('Penalty minutes', L.skaters.pim)}${board('Goalie wins', L.goalies.wins)}${board('Shutouts', L.goalies.shutouts)}${board('Goals against average', L.goalies.gaa, n2)}</div>`;
 
-  app.querySelector('#fscope').addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-scope]');
-    if (b && b.dataset.scope !== scope) pageFranchise(ctx, teamId, b.dataset.scope);
-  });
   wireCarousel(app);
 }
 
@@ -109,6 +103,7 @@ export async function teamPicker({ seasonsList, teamSeasons, teamId, seasonPicke
   const list = seasons.filter((s) => mine.has(s.id));
   const sel = list.find((s) => s.id === selected);
   const html = seasonPicker(list, sel || { id: '' }, `team-${teamId}`);
+  if (list.length && list.every((s) => s.type === 'SPRING')) return html;
   // seasonPicker draws the season groups; put the franchise option first.
   return html.replace(/(<select[^>]*>)/, `$1<option value=""${sel ? '' : ' selected'}>Franchise history</option>`);
 }

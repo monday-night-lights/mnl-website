@@ -2,12 +2,11 @@
  * Franchise history: everything a team has done across every public season.
  *
  *   GET /teams/seasons                    which seasons each team played in (for the season picker)
- *   GET /teams/:teamId/history?scope=     the franchise page: season by season results, totals,
+ *   GET /teams/:teamId/history            the franchise page: season by season results, totals,
  *                                         head to head records, GMs and franchise leaders
  *
- * `scope` is `fall` (the default, since Fall is the serious season and rolls into all-time stats),
- * `spring`, or `all`. It decides which seasons feed the totals, head to head records and leaders;
- * the season-by-season table always lists every season the team played.
+ * Fall and Spring teams never overlap (a Fall franchise never plays in Spring and every Spring team
+ * plays one season), so a team's history is just all the seasons it played.
  */
 import type { Award, Game, Season, SeasonTeam, SeasonTotal, StatLine } from '../model/types.js';
 import { LEAGUE_PK, prefixes } from '../model/keys.js';
@@ -22,8 +21,6 @@ type Params = Record<string, string>;
 type Handler = (event: HttpEvent, params: Params) => Promise<HttpResult>;
 
 const CACHE_SECONDS = 60;
-export type Scope = 'fall' | 'spring' | 'all';
-const inScope = (scope: Scope, type: string) => scope === 'all' || (scope === 'fall' ? type === 'FALL' : type === 'SPRING');
 
 interface SeasonData {
   season: Season;
@@ -167,7 +164,7 @@ function addGame(r: Record_, g: Game, teamId: string, goals: { home: number; awa
 
 const yearOf = (d: SeasonData) => d.season.year;
 
-async function buildHistory(teamId: string, scope: Scope) {
+async function buildHistory(teamId: string) {
   const [data, teams, players] = await Promise.all([allSeasons(), listTeams(), loadPlayers()]);
   const team = teams.find((t) => t.id === teamId);
   const mine = data.filter((d) => d.seasonTeams.some((t) => t.teamId === teamId)).sort((a, b) => a.season.year - b.season.year || (a.season.type < b.season.type ? -1 : 1));
@@ -203,7 +200,7 @@ async function buildHistory(teamId: string, scope: Scope) {
     };
   });
 
-  const scoped = mine.filter((d) => inScope(scope, d.season.type));
+  const scoped = mine;
 
   // Totals and head to head.
   const totals = { seasons: scoped.length, titles: [] as string[], finals: 0, playoffAppearances: 0, regular: emptyRecord(), playoffs: emptyRecord(), bestPlace: 0, firstYear: 0, lastYear: 0 };
@@ -261,7 +258,7 @@ async function buildHistory(teamId: string, scope: Scope) {
     .map(([id, g]) => ({ playerId: id, displayName: byPlayer.get(id)?.displayName ?? id, from: Math.min(...g.years), to: g.current ? null : Math.max(...g.years), current: g.current }))
     .sort((a, b) => Number(b.current) - Number(a.current) || a.from - b.from);
 
-  return { team: { id: teamId, name: names.get(teamId) ?? teamId }, scope, seasons, totals, headToHead, gms, leaders: leaders(scoped, teamId, byPlayer) };
+  return { team: { id: teamId, name: names.get(teamId) ?? teamId }, seasons, totals, headToHead, gms, leaders: leaders(scoped, teamId, byPlayer) };
 }
 
 const MIN_GOALIE_GS = 10;
@@ -309,9 +306,8 @@ function leaders(scoped: SeasonData[], teamId: string, byPlayer: Map<string, { d
 }
 
 const historyRoute: Handler = async (event, { teamId }) => {
-  const q = event.queryStringParameters?.scope;
-  const scope: Scope = q === 'spring' || q === 'all' ? q : 'fall';
-  const body = await cached(`franchise:${teamId}:${scope}`, CACHE_SECONDS * 1000, () => buildHistory(teamId!, scope));
+  void event;
+  const body = await cached(`franchise:${teamId}`, CACHE_SECONDS * 1000, () => buildHistory(teamId!));
   return respond(200, body, CACHE_SECONDS);
 };
 

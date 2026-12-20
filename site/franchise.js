@@ -43,13 +43,12 @@ export async function pageFranchise(ctx, teamId) {
 
   const tiles = [
     [t.seasons, 'Seasons'],
-    [t.titles.length, 'Titles'],
-    [t.finals, 'Finals'],
-    [t.playoffAppearances, 'Playoffs'],
+    [t.titles.length, 'Stanley Kegs'],
+    [t.finals, 'Finals Apps.'],
+    [t.presidentsTrophies, "Presidents Trophies"],
     [`${recordText(t.regular)}`, 'Record'],
     [t.regular.points, 'Points'],
     [`${t.regular.gf}-${t.regular.ga}`, 'Goals for-against'],
-    [t.bestPlace ? ordinal(t.bestPlace) : '–', 'Best finish'],
   ];
 
   const finishTag = (s) => {
@@ -68,32 +67,58 @@ export async function pageFranchise(ctx, teamId) {
   );
   const h2hHead = [{ t: 'Opponent', l: true }, 'GP', 'W', 'L', 'OTW', 'OTL', 'GF-GA', { t: 'Playoffs', title: 'Playoff game record' }];
 
-  const board = (title, rows, fmt = (v) => v, seasonsCount = false) =>
-    `<div class="card"><h3>${esc(title)}</h3><table><tbody>${
-      rows.length
-        ? rows
-            .map(
-              (r, i) => `<tr><td class="rank">${i + 1}</td><td class="l who"><a href="#/player/${esc(r.playerId)}">${esc(r.displayName)}</a> <span class="muted">${seasonsCount ? `${r.seasons} season${r.seasons === 1 ? '' : 's'}` : r.from === r.to ? r.from : `${r.from}\u2013${r.to}`}</span></td><td><b>${fmt(r.value)}</b></td></tr>`,
-            )
-            .join('')
-        : '<tr><td class="l muted">Nothing recorded yet</td></tr>'
-    }</tbody></table></div>`;
   const L = h.leaders;
 
   app.innerHTML = `<h1 class="team-h">${teamLogo(teamId, 'tl-head')}${esc(h.team.name)}</h1>
     <div class="bar">${picker}</div>
     ${current.length ? `<p class="gm-line"><b>GM${current.length > 1 ? 's' : ''}:</b> ${current.map(gmLine).join(' &middot; ')}</p>` : ''}
     <div class="stats">${tiles.map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
-    ${t.titles.length ? `<p class="muted">Champions: ${t.titles.map(esc).join(', ')}</p>` : ''}
+    ${t.titles.length ? `<p class="muted">Stanley Kegs: ${t.titles.map(esc).join(', ')}</p>` : ''}
     ${t.playoffs.gp ? `<p class="muted">Playoff games: ${recordText(t.playoffs)} (${t.playoffs.gf}-${t.playoffs.ga} goals)</p>` : ''}
     <h2>Seasons</h2>${table(seasonHead, seasonRows)}
     ${items.length > 1 ? carousel(items, esc) : ''}
     ${past.length ? `<p class="muted">Past GMs: ${past.map(gmLine).join(' &middot; ')}</p>` : ''}
     <h2>Record against every team</h2><p class="muted">Regular season, with the playoff game record at the right.</p>${table(h2hHead, h2hRows)}
     <h2>Franchise leaders</h2><p class="muted">Regular season, rostered players only. Seasons that did not track games played count as full attendance. Goalie GAA needs ${h.leaders.minGoalieStarts} starts.</p>
-    <div class="grid">${board('Points', L.skaters.points)}${board('Goals', L.skaters.goals)}${board('Assists', L.skaters.assists)}${board('Games played', L.skaters.gp, (v) => v, true)}${board('Penalty minutes', L.skaters.pim)}${board('Goalie wins', L.goalies.wins)}${board('Shutouts', L.goalies.shutouts)}${board('Goals against average', L.goalies.gaa, n2)}</div>`;
+    <div id="lead"></div>`;
+  drawLeaders(app.querySelector('#lead'), L, esc, n2);
 
   wireCarousel(app);
+}
+
+const CHIPS = [
+  ['PTS', 'Points', (L) => L.skaters.points],
+  ['G', 'Goals', (L) => L.skaters.goals],
+  ['A', 'Assists', (L) => L.skaters.assists],
+  ['GP', 'Games played', (L) => L.skaters.gp, 'seasons'],
+  ['PIM', 'Penalty minutes', (L) => L.skaters.pim],
+  ['W', 'Goalie wins', (L) => L.goalies.wins],
+  ['SO', 'Shutouts', (L) => L.goalies.shutouts],
+  ['GAA', 'Goals against average', (L) => L.goalies.gaa, '', 'n2'],
+];
+
+/** One leaders card; the chips switch the stat, like the stats page. */
+function drawLeaders(box, L, esc, n2) {
+  let on = 0;
+  const draw = () => {
+    const [, title, pick, sub, fmt] = CHIPS[on];
+    const rows = pick(L);
+    box.innerHTML = `<div class="sx-chips lead-chips" role="group" aria-label="Choose the stat">${CHIPS.map(([c], i) => `<button type="button" data-i="${i}" class="${i === on ? 'on' : ''}">${c}</button>`).join('')}</div>
+      <div class="card"><h3>${esc(title)}</h3>${
+        rows.length
+          ? `<table><tbody>${rows
+              .map((r, i) => `<tr><td class="rank">${i + 1}</td><td class="l who"><a href="#/player/${esc(r.playerId)}">${esc(r.displayName)}</a>${sub === 'seasons' ? ` <span class="muted">${r.seasons} season${r.seasons === 1 ? '' : 's'}</span>` : ''}</td><td><b>${fmt === 'n2' ? n2(r.value) : r.value}</b></td></tr>`)
+              .join('')}</tbody></table>`
+          : '<p class="muted pad">Nobody yet.</p>'
+      }</div>`;
+  };
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-i]');
+    if (!b) return;
+    on = Number(b.dataset.i);
+    draw();
+  });
+  draw();
 }
 
 /** Season picker for a team page: "Franchise history" first, then only the seasons this team played. */

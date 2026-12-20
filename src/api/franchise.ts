@@ -203,7 +203,7 @@ async function buildHistory(teamId: string) {
   const scoped = mine;
 
   // Totals and head to head.
-  const totals = { seasons: scoped.length, titles: [] as string[], finals: 0, playoffAppearances: 0, regular: emptyRecord(), playoffs: emptyRecord(), bestPlace: 0, firstYear: 0, lastYear: 0 };
+  const totals = { seasons: scoped.length, titles: [] as string[], finals: 0, presidentsTrophies: 0, regular: emptyRecord(), playoffs: emptyRecord(), firstYear: 0, lastYear: 0 };
   const h2h = new Map<string, { regular: Record_; playoffs: Record_ }>();
   for (const d of scoped) {
     const row = d.standings.find((r) => r.teamId === teamId)!;
@@ -216,11 +216,11 @@ async function buildHistory(teamId: string) {
     totals.regular.points += row.points;
     totals.regular.gf += row.gf;
     totals.regular.ga += row.ga;
-    if (!totals.bestPlace || place < totals.bestPlace) totals.bestPlace = place;
+    // Presidents Trophy: first place in a regular season that is finished.
+    if (place === 1 && !d.standings.some((r) => r.gamesRemaining > 0)) totals.presidentsTrophies++;
     const f = d.playoff.finish.get(teamId);
     if (f === 'Champion') totals.titles.push(d.season.name);
     if (f === 'Champion' || f === 'Runner-up') totals.finals++;
-    if (f && f !== 'Missed playoffs') totals.playoffAppearances++;
 
     const byGame = new Map<string, StatLine[]>();
     for (const l of d.lines) (byGame.get(l.gameId) ?? byGame.set(l.gameId, []).get(l.gameId)!).push(l);

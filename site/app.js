@@ -372,6 +372,18 @@ function closeMenu() {
   nb.setAttribute('aria-label', 'Open menu');
 }
 
+// Grey placeholder shapes shown while a page's data loads, shaped like the page that is coming.
+const bars = (n, cls = '') => Array.from({ length: n }, () => `<div class="skel ${cls}"></div>`).join('');
+function skeleton(page) {
+  const head = '<div class="skel sk-title"></div>';
+  if (page === 'player') return `<div class="sk-player"><div class="skel sk-avatar"></div><div class="sk-lines"><div class="skel sk-title"></div><div class="skel sk-sub"></div></div></div><div class="sk-tiles">${bars(4, 'sk-tile')}</div>${bars(8, 'sk-row')}`;
+  if (page === 'game') return `${head}<div class="skel sk-score"></div>${bars(6, 'sk-row')}`;
+  if (page === 'home') return `<div class="skel sk-hero"></div><div class="sk-tiles">${bars(3, 'sk-tile')}</div>${bars(5, 'sk-row')}`;
+  if (page === 'team') return `${head}${bars(10, 'sk-row')}`;
+  return `${head}${bars(10, 'sk-row')}`; // standings, stats, schedule, players and the rest are tables
+}
+const SKELETON_PAGES = new Set(['home', 'game', 'standings', 'stats', 'leaders', 'schedule', 'team', 'players', 'player', 'history', 'trades', 'draft', 'stars']);
+
 async function route() {
   closeMenu();
   leave();
@@ -380,6 +392,8 @@ async function route() {
   document.body.classList.toggle('is-home', page === 'home');
   document.querySelectorAll('#nav a').forEach((el) => el.classList.toggle('on', el.dataset.nav === (page === 'team' ? 'standings' : page === 'leaders' ? 'stats' : page === 'game' ? 'schedule' : page === 'player' ? 'players' : page)));
   window.scrollTo(0, 0);
+  // Show placeholders only if the page is not ready almost instantly, so cached pages do not flash.
+  const skelTimer = SKELETON_PAGES.has(page) ? setTimeout(() => { app.innerHTML = `<div class="sk-page" aria-hidden="true">${skeleton(page)}</div>`; }, 120) : 0;
   try {
     await stylesReady;
     if (page === 'home') await pageHome({ app, api, fresh, esc, clock, longDate, shortDate, byPlayer, streak, signed, seasonsData });
@@ -399,7 +413,9 @@ async function route() {
     else if (page === 'awards') await pageAwards({ app, api, esc, shortDate }, a);
     else if (page === 'admin') (a === 'seasons' ? await pageSeasons(b) : a === 'awards' ? await pageAwardsAdmin() : a === 'teams' ? await pageTeamStyles() : await pageAdmin());
     else notFound();
+    clearTimeout(skelTimer);
   } catch (e) {
+    clearTimeout(skelTimer);
     app.innerHTML = `<div class="err"><b>Could not load this page.</b><br>${esc(e.message)}<br><a href="">Try again</a></div>`;
   }
 }

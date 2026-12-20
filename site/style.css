@@ -535,3 +535,7 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
 .stats.awards.small .stat { padding: 10px 8px; }
 .stats.awards.small .stat b { font-size: 17px; white-space: nowrap; }
 .stats.awards.small .stat span { font-size: 11px; letter-spacing: 0; }
+.stats.awards .stat.gms { flex: 2 1 0; }
+.stat.gms span { display: block; margin-bottom: 4px; }
+.gm-row { font-size: 15px; line-height: 1.5; }
+.gm-row .muted { font-size: 13px; }

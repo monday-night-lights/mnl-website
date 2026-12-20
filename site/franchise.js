@@ -42,13 +42,8 @@ export async function pageFranchise(ctx, teamId) {
   const gmLine = (g) => `<a href="#/player/${esc(g.playerId)}">${esc(g.displayName)}</a> <span class="muted">${esc(gmYears(g))}</span>`;
 
   const yrs = (a) => (a.length ? [...a].sort().join(', ') : '');
+  const diff = (r) => `${r.gf - r.ga > 0 ? '+' : ''}${r.gf - r.ga} goal differential`;
   const award = (n, label, years) => `<div class="stat"><b>${n}</b><span>${label}</span>${years ? `<small class="stat-yrs">${esc(years)}</small>` : ''}</div>`;
-  const tiles = [
-    [t.seasons, 'Seasons'],
-    [recordText(t.regular), 'Record'],
-    [t.regular.points, 'Points'],
-    [`${t.regular.gf}-${t.regular.ga}`, 'GF-GA'],
-  ];
 
   const finishTag = (s) => {
     if (!s.finish) return s.inProgress ? '<span class="muted">In progress</span>' : '<span class="muted">–</span>';
@@ -70,10 +65,11 @@ export async function pageFranchise(ctx, teamId) {
 
   app.innerHTML = `<h1 class="team-h">${teamLogo(teamId, 'tl-head')}${esc(h.team.name)}</h1>
     <div class="bar">${picker}</div>
-    ${current.length ? `<p class="gm-line"><b>GM${current.length > 1 ? 's' : ''}:</b> ${current.map(gmLine).join(' &middot; ')}</p>` : ''}
+    <div class="stats awards"><div class="stat"><b>${t.seasons}</b><span>Seasons</span></div>
+      <div class="stat gms"><span>Current GM${current.length === 1 ? '' : 's'}</span>${current.length ? current.map((g) => `<div class="gm-row">${gmLine(g)}</div>`).join('') : '<div class="gm-row muted">Not set yet</div>'}</div></div>
     <div class="stats awards">${award(t.titleYears.length, 'Stanley Kegs', yrs(t.titleYears))}${award(t.finalYears.length, 'Finals Apps.', yrs(t.finalYears))}${award(t.presidentsYears.length, 'Presidents Trophies', yrs(t.presidentsYears))}</div>
-    <div class="stats awards small">${tiles.map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
-    ${t.playoffs.gp ? `<p class="muted">Playoff games: ${recordText(t.playoffs)} (${t.playoffs.gf}-${t.playoffs.ga} goals)</p>` : ''}
+    <div class="stats awards">${award(recordText(t.regular), 'Regular season record')}${award(`${t.regular.gf}-${t.regular.ga}`, 'Regular season goals', diff(t.regular))}</div>
+    <div class="stats awards">${award(t.playoffs.gp ? recordText(t.playoffs) : '–', 'Playoff record')}${award(t.playoffs.gp ? `${t.playoffs.gf}-${t.playoffs.ga}` : '–', 'Playoff goals', t.playoffs.gp ? diff(t.playoffs) : '')}</div>
     <h2>Seasons</h2>${table(seasonHead, seasonRows)}
     ${items.length > 1 ? `<h2>Logos and pictures</h2>${carousel(items, esc)}` : ''}
     ${past.length ? `<p class="muted">Past GMs: ${past.map(gmLine).join(' &middot; ')}</p>` : ''}

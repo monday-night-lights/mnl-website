@@ -266,7 +266,11 @@ const TOP = 5;
 
 function leaders(scoped: SeasonData[], teamId: string, byPlayer: Map<string, { displayName: string; hidden?: boolean }>) {
   const lines = scoped.flatMap((d) => d.lines.filter((l) => l.teamId === teamId));
-  const totals = scoped.flatMap((d) => d.totals.filter((t) => t.teamId === teamId));
+  // Early seasons (totals only) never tracked games played: count everyone on the roster as playing every team game.
+  const totals = scoped.flatMap((d) => {
+    const teamGp = d.standings.find((r) => r.teamId === teamId)?.gp ?? 0;
+    return d.totals.filter((t) => t.teamId === teamId).map((t) => (t.gp === 0 && !t.isSub && t.gameType === 'REGULAR' && t.gs === 0 ? { ...t, gp: teamGp } : t));
+  });
   const goalies = new Set<string>();
   for (const l of lines) if (l.role === 'GOALIE') goalies.add(l.playerId);
   for (const t of totals) if (t.gs > 0) goalies.add(t.playerId);

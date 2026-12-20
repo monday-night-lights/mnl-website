@@ -68,12 +68,12 @@ export async function pageFranchise(ctx, teamId) {
   );
   const h2hHead = [{ t: 'Opponent', l: true }, 'GP', 'W', 'L', 'OTW', 'OTL', 'GF-GA', { t: 'Playoffs', title: 'Playoff game record' }];
 
-  const board = (title, rows, fmt = (v) => v) =>
+  const board = (title, rows, fmt = (v) => v, seasonsCount = false) =>
     `<div class="card"><h3>${esc(title)}</h3><table><tbody>${
       rows.length
         ? rows
             .map(
-              (r, i) => `<tr><td class="rank">${i + 1}</td><td class="l who"><a href="#/player/${esc(r.playerId)}">${esc(r.displayName)}</a> <span class="muted">${r.from === r.to ? r.from : `${r.from}\u2013${r.to}`}</span></td><td><b>${fmt(r.value)}</b></td></tr>`,
+              (r, i) => `<tr><td class="rank">${i + 1}</td><td class="l who"><a href="#/player/${esc(r.playerId)}">${esc(r.displayName)}</a> <span class="muted">${seasonsCount ? `${r.seasons} season${r.seasons === 1 ? '' : 's'}` : r.from === r.to ? r.from : `${r.from}\u2013${r.to}`}</span></td><td><b>${fmt(r.value)}</b></td></tr>`,
             )
             .join('')
         : '<tr><td class="l muted">Nothing recorded yet</td></tr>'
@@ -90,8 +90,8 @@ export async function pageFranchise(ctx, teamId) {
     ${items.length > 1 ? carousel(items, esc) : ''}
     ${past.length ? `<p class="muted">Past GMs: ${past.map(gmLine).join(' &middot; ')}</p>` : ''}
     <h2>Record against every team</h2><p class="muted">Regular season, with the playoff game record at the right.</p>${table(h2hHead, h2hRows)}
-    <h2>Franchise leaders</h2><p class="muted">Regular season, rostered players only. Goalie GAA needs ${h.leaders.minGoalieStarts} starts.</p>
-    <div class="grid">${board('Points', L.skaters.points)}${board('Goals', L.skaters.goals)}${board('Assists', L.skaters.assists)}${board('Games played', L.skaters.gp)}${board('Penalty minutes', L.skaters.pim)}${board('Goalie wins', L.goalies.wins)}${board('Shutouts', L.goalies.shutouts)}${board('Goals against average', L.goalies.gaa, n2)}</div>`;
+    <h2>Franchise leaders</h2><p class="muted">Regular season, rostered players only. Seasons that did not track games played count as full attendance. Goalie GAA needs ${h.leaders.minGoalieStarts} starts.</p>
+    <div class="grid">${board('Points', L.skaters.points)}${board('Goals', L.skaters.goals)}${board('Assists', L.skaters.assists)}${board('Games played', L.skaters.gp, (v) => v, true)}${board('Penalty minutes', L.skaters.pim)}${board('Goalie wins', L.goalies.wins)}${board('Shutouts', L.goalies.shutouts)}${board('Goals against average', L.goalies.gaa, n2)}</div>`;
 
   wireCarousel(app);
 }

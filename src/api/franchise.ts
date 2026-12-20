@@ -264,7 +264,7 @@ async function buildHistory(teamId: string) {
   return { team: { id: teamId, name: names.get(teamId) ?? teamId }, seasons, totals, headToHead, gms, leaders: leaders(scoped, teamId, byPlayer) };
 }
 
-const MIN_GOALIE_GS = 10;
+const MIN_GOALIE_GS = 5;
 const TOP = 5;
 
 function leaders(scoped: SeasonData[], teamId: string, byPlayer: Map<string, { displayName: string; hidden?: boolean }>) {

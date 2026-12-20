@@ -76,8 +76,7 @@ export async function pageFranchise(ctx, teamId) {
     ${items.length > 1 ? `<h2>Logos and pictures</h2>${carousel(items, esc)}` : ''}
     ${past.length ? `<p class="muted">Past GMs: ${past.map(gmLine).join(' &middot; ')}</p>` : ''}
     <h2>Record against every team</h2><p class="muted">Regular season, with the playoff game record at the right.</p>${table(h2hHead, h2hRows)}
-    <h2>Franchise leaders</h2><p class="muted">Regular season, rostered players only. Seasons that did not track games played count as full attendance. Goalie GAA needs ${h.leaders.minGoalieStarts} starts.</p>
-    <div id="lead"></div>`;
+    <h2>Franchise leaders</h2>    <div id="lead"></div>`;
   drawLeaders(app.querySelector('#lead'), L, esc, n2);
 
   wireCarousel(app);
@@ -104,7 +103,7 @@ function drawLeaders(box, L, esc, n2) {
       <div class="card"><h3>${esc(title)}</h3>${
         rows.length
           ? `<table><tbody>${rows
-              .map((r, i) => `<tr><td class="rank">${i + 1}</td><td class="l who"><a href="#/player/${esc(r.playerId)}">${esc(r.displayName)}</a></td><td><b>${fmt === 'n2' ? n2(r.value) : r.value}</b></td><td class="muted">${sub === 'gs' ? `${r.gs} GS` : `${r.gp} GP`}</td></tr>`)
+              .map((r, i) => `<tr><td class="rank">${i + 1}</td><td class="l who"><a href="#/player/${esc(r.playerId)}">${esc(r.displayName)}</a></td><td><b>${fmt === 'n2' ? n2(r.value) : r.value}</b></td><td class="muted">${r.seasons} ${r.seasons === 1 ? 'season' : 'seasons'} &middot; ${sub === 'gs' ? `${r.gs} GS` : `${r.gp} GP`}</td></tr>`)
               .join('')}</tbody></table>`
           : '<p class="muted pad">Nobody yet.</p>'
       }</div>`;

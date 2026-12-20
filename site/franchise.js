@@ -68,8 +68,10 @@ export async function pageFranchise(ctx, teamId) {
     <div class="stats awards"><div class="stat"><b>${t.seasons}</b><span>Seasons</span></div>
       <div class="stat gms"><span>Current GM${current.length === 1 ? '' : 's'}</span>${current.length ? current.map((g) => `<div class="gm-row">${gmLine(g)}</div>`).join('') : '<div class="gm-row muted">Not set yet</div>'}</div></div>
     <div class="stats awards">${award(t.titleYears.length, 'Stanley Kegs', yrs(t.titleYears))}${award(t.finalYears.length, 'Finals Apps.', yrs(t.finalYears))}${award(t.presidentsYears.length, 'Presidents Trophies', yrs(t.presidentsYears))}</div>
-    <div class="stats awards">${award(recordText(t.regular), 'Regular season record')}${award(`${t.regular.gf}-${t.regular.ga}`, 'Regular season goals', diff(t.regular))}</div>
-    <div class="stats awards">${award(t.playoffs.gp ? recordText(t.playoffs) : '–', 'Playoff record')}${award(t.playoffs.gp ? `${t.playoffs.gf}-${t.playoffs.ga}` : '–', 'Playoff goals', t.playoffs.gp ? diff(t.playoffs) : '')}</div>
+    <p class="sub-h">Regular Season</p>
+    <div class="stats awards">${award(recordText(t.regular), 'Record')}${award(`${t.regular.gf}-${t.regular.ga}`, 'Goals', diff(t.regular))}</div>
+    <p class="sub-h">Playoffs</p>
+    <div class="stats awards">${award(t.playoffs.gp ? recordText(t.playoffs) : '–', 'Record')}${award(t.playoffs.gp ? `${t.playoffs.gf}-${t.playoffs.ga}` : '–', 'Goals', t.playoffs.gp ? diff(t.playoffs) : '')}</div>
     <h2>Seasons</h2>${table(seasonHead, seasonRows)}
     ${items.length > 1 ? `<h2>Logos and pictures</h2>${carousel(items, esc)}` : ''}
     ${past.length ? `<p class="muted">Past GMs: ${past.map(gmLine).join(' &middot; ')}</p>` : ''}

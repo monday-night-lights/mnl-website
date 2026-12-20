@@ -539,3 +539,4 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
 .stat.gms span { display: block; margin-bottom: 4px; }
 .gm-row { font-size: 15px; line-height: 1.5; }
 .gm-row .muted { font-size: 13px; }
+.sub-h { margin: 14px 0 -4px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); opacity: .75; }

@@ -203,7 +203,7 @@ async function buildHistory(teamId: string) {
   const scoped = mine;
 
   // Totals and head to head.
-  const totals = { seasons: scoped.length, titles: [] as string[], finals: 0, presidentsTrophies: 0, regular: emptyRecord(), playoffs: emptyRecord(), firstYear: 0, lastYear: 0 };
+  const totals = { seasons: scoped.length, titles: [] as string[], titleYears: [] as number[], finalYears: [] as number[], presidentsYears: [] as number[], regular: emptyRecord(), playoffs: emptyRecord(), firstYear: 0, lastYear: 0 };
   const h2h = new Map<string, { regular: Record_; playoffs: Record_ }>();
   for (const d of scoped) {
     const row = d.standings.find((r) => r.teamId === teamId)!;
@@ -217,10 +217,13 @@ async function buildHistory(teamId: string) {
     totals.regular.gf += row.gf;
     totals.regular.ga += row.ga;
     // Presidents Trophy: first place in a regular season that is finished.
-    if (place === 1 && !d.standings.some((r) => r.gamesRemaining > 0)) totals.presidentsTrophies++;
+    if (place === 1 && !d.standings.some((r) => r.gamesRemaining > 0)) totals.presidentsYears.push(d.season.year);
     const f = d.playoff.finish.get(teamId);
-    if (f === 'Champion') totals.titles.push(d.season.name);
-    if (f === 'Champion' || f === 'Runner-up') totals.finals++;
+    if (f === 'Champion') {
+      totals.titles.push(d.season.name);
+      totals.titleYears.push(d.season.year);
+    }
+    if (f === 'Champion' || f === 'Runner-up') totals.finalYears.push(d.season.year);
 
     const byGame = new Map<string, StatLine[]>();
     for (const l of d.lines) (byGame.get(l.gameId) ?? byGame.set(l.gameId, []).get(l.gameId)!).push(l);
@@ -282,7 +285,7 @@ function leaders(scoped: SeasonData[], teamId: string, byPlayer: Map<string, { d
   const stats = aggregatePlayerStats(lines, { gameType: 'REGULAR', groupBy: 'player' }, totals)
     .filter((s) => byPlayer.get(s.playerId)?.hidden !== true)
     .map((s) => ({ playerId: s.playerId, displayName: byPlayer.get(s.playerId)?.displayName ?? s.playerId, years: [...(seasonsOf.get(s.playerId) ?? [])].sort(), t: s.rostered, isGoalie: goalies.has(s.playerId) }));
-  const row = (x: (typeof stats)[number], value: number) => ({ playerId: x.playerId, displayName: x.displayName, value, seasons: x.years.length, from: x.years[0], to: x.years[x.years.length - 1] });
+  const row = (x: (typeof stats)[number], value: number) => ({ playerId: x.playerId, displayName: x.displayName, value, gp: x.t.gp, gs: x.t.gs, seasons: x.years.length });
   const top = (list: typeof stats, pick: (t: (typeof stats)[number]['t']) => number, desc = true) =>
     list
       .map((x) => ({ x, v: pick(x.t) }))

@@ -41,14 +41,13 @@ export async function pageFranchise(ctx, teamId) {
   const past = h.gms.filter((g) => !g.current);
   const gmLine = (g) => `<a href="#/player/${esc(g.playerId)}">${esc(g.displayName)}</a> <span class="muted">${esc(gmYears(g))}</span>`;
 
+  const yrs = (a) => (a.length ? [...a].sort().join(', ') : '');
+  const award = (n, label, years) => `<div class="stat"><b>${n}</b><span>${label}</span>${years ? `<small class="stat-yrs">${esc(years)}</small>` : ''}</div>`;
   const tiles = [
     [t.seasons, 'Seasons'],
-    [t.titles.length, 'Stanley Kegs'],
-    [t.finals, 'Finals Apps.'],
-    [t.presidentsTrophies, "Presidents Trophies"],
-    [`${recordText(t.regular)}`, 'Record'],
+    [recordText(t.regular), 'Record'],
     [t.regular.points, 'Points'],
-    [`${t.regular.gf}-${t.regular.ga}`, 'Goals for-against'],
+    [`${t.regular.gf}-${t.regular.ga}`, 'GF-GA'],
   ];
 
   const finishTag = (s) => {
@@ -72,11 +71,11 @@ export async function pageFranchise(ctx, teamId) {
   app.innerHTML = `<h1 class="team-h">${teamLogo(teamId, 'tl-head')}${esc(h.team.name)}</h1>
     <div class="bar">${picker}</div>
     ${current.length ? `<p class="gm-line"><b>GM${current.length > 1 ? 's' : ''}:</b> ${current.map(gmLine).join(' &middot; ')}</p>` : ''}
-    <div class="stats">${tiles.map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
-    ${t.titles.length ? `<p class="muted">Stanley Kegs: ${t.titles.map(esc).join(', ')}</p>` : ''}
+    <div class="stats awards">${award(t.titleYears.length, 'Stanley Kegs', yrs(t.titleYears))}${award(t.finalYears.length, 'Finals Apps.', yrs(t.finalYears))}${award(t.presidentsYears.length, 'Presidents Trophies', yrs(t.presidentsYears))}</div>
+    <div class="stats awards small">${tiles.map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
     ${t.playoffs.gp ? `<p class="muted">Playoff games: ${recordText(t.playoffs)} (${t.playoffs.gf}-${t.playoffs.ga} goals)</p>` : ''}
     <h2>Seasons</h2>${table(seasonHead, seasonRows)}
-    ${items.length > 1 ? carousel(items, esc) : ''}
+    ${items.length > 1 ? `<h2>Logos and pictures</h2>${carousel(items, esc)}` : ''}
     ${past.length ? `<p class="muted">Past GMs: ${past.map(gmLine).join(' &middot; ')}</p>` : ''}
     <h2>Record against every team</h2><p class="muted">Regular season, with the playoff game record at the right.</p>${table(h2hHead, h2hRows)}
     <h2>Franchise leaders</h2><p class="muted">Regular season, rostered players only. Seasons that did not track games played count as full attendance. Goalie GAA needs ${h.leaders.minGoalieStarts} starts.</p>
@@ -87,14 +86,14 @@ export async function pageFranchise(ctx, teamId) {
 }
 
 const CHIPS = [
-  ['PTS', 'Points', (L) => L.skaters.points],
-  ['G', 'Goals', (L) => L.skaters.goals],
-  ['A', 'Assists', (L) => L.skaters.assists],
-  ['GP', 'Games played', (L) => L.skaters.gp, 'seasons'],
-  ['PIM', 'Penalty minutes', (L) => L.skaters.pim],
-  ['W', 'Goalie wins', (L) => L.goalies.wins],
-  ['SO', 'Shutouts', (L) => L.goalies.shutouts],
-  ['GAA', 'Goals against average', (L) => L.goalies.gaa, '', 'n2'],
+  ['PTS', 'Points', (L) => L.skaters.points, 'gp'],
+  ['G', 'Goals', (L) => L.skaters.goals, 'gp'],
+  ['A', 'Assists', (L) => L.skaters.assists, 'gp'],
+  ['GP', 'Games played', (L) => L.skaters.gp, 'gp'],
+  ['PIM', 'Penalty minutes', (L) => L.skaters.pim, 'gp'],
+  ['W', 'Goalie wins', (L) => L.goalies.wins, 'gs'],
+  ['SO', 'Shutouts', (L) => L.goalies.shutouts, 'gs'],
+  ['GAA', 'Goals against average', (L) => L.goalies.gaa, 'gs', 'n2'],
 ];
 
 /** One leaders card; the chips switch the stat, like the stats page. */
@@ -107,7 +106,7 @@ function drawLeaders(box, L, esc, n2) {
       <div class="card"><h3>${esc(title)}</h3>${
         rows.length
           ? `<table><tbody>${rows
-              .map((r, i) => `<tr><td class="rank">${i + 1}</td><td class="l who"><a href="#/player/${esc(r.playerId)}">${esc(r.displayName)}</a>${sub === 'seasons' ? ` <span class="muted">${r.seasons} season${r.seasons === 1 ? '' : 's'}</span>` : ''}</td><td><b>${fmt === 'n2' ? n2(r.value) : r.value}</b></td></tr>`)
+              .map((r, i) => `<tr><td class="rank">${i + 1}</td><td class="l who"><a href="#/player/${esc(r.playerId)}">${esc(r.displayName)}</a></td><td><b>${fmt === 'n2' ? n2(r.value) : r.value}</b></td><td class="muted">${sub === 'gs' ? `${r.gs} GS` : `${r.gp} GP`}</td></tr>`)
               .join('')}</tbody></table>`
           : '<p class="muted pad">Nobody yet.</p>'
       }</div>`;

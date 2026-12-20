@@ -18,6 +18,7 @@ import { pageSeasons } from './seasons.js';
 import { pageAwards } from './awards.js';
 import { pageAwardsAdmin } from './awards-admin.js';
 import { pageTeamStyles } from './team-admin.js';
+import { pageFranchise, teamPicker } from './franchise.js';
 
 const API = (window.MNL && window.MNL.apiUrl) || '';
 const stylesReady = loadTeamStyles(API);
@@ -88,6 +89,7 @@ async function pickSeason(id) {
   if (!seasons.length) return { seasons, season: null };
   return { seasons, season: seasons.find((s) => s.id === id) ?? seasons[0] };
 }
+const teamSeasons = () => api('/teams/seasons').then((r) => r.teamSeasons);
 const teamNames = async (seasonId) => {
   const { teams } = await api(`/seasons/${seasonId}/standings`);
   return Object.fromEntries(teams.map((t) => [t.id, t.name]));
@@ -212,6 +214,8 @@ async function pageSchedule(id, mode = {}) {
   show(upcoming.length ? 'up' : 'res');
 }
 
+const franchiseCtx = () => ({ app, api, esc, table, ordinal, pct, signed, n2, seasonPicker, teamSeasons, seasonsList: seasonsData });
+
 async function pageTeam(seasonId, teamId) {
   const { seasons, season } = await pickSeason(seasonId);
   if (!season) return empty();
@@ -222,6 +226,9 @@ async function pageTeam(seasonId, teamId) {
   ]);
   const names = Object.fromEntries(stand.teams.map((t) => [t.id, t.name]));
   if (!names[teamId]) return notFound();
+  // A team only has a page for the seasons it played in; otherwise show its franchise history.
+  if (!((await teamSeasons())[teamId] || []).includes(season.id)) return pageFranchise(franchiseCtx(), teamId);
+  const picker = await teamPicker({ seasonsList: seasonsData, teamSeasons, teamId, seasonPicker, selected: season.id });
   const pos = stand.standings.findIndex((r) => r.teamId === teamId);
   const row = stand.standings[pos];
 
@@ -250,7 +257,7 @@ async function pageTeam(seasonId, teamId) {
   };
 
   app.innerHTML = `<h1 class="team-h">${teamLogo(teamId, 'tl-head', season.id, 'jersey')}${esc(names[teamId])}</h1>
-    <div class="bar">${seasonPicker(seasons, season, `team-${teamId}`)}<a href="#/standings/${esc(season.id)}">All standings</a></div>
+    <div class="bar">${picker}<a href="#/standings/${esc(season.id)}">All standings</a></div>
     ${row ? `<div class="stats"><div class="stat"><b>${ordinal(pos + 1)}</b><span>Place</span></div><div class="stat"><b>${row.points}</b><span>Points</span></div><div class="stat"><b>${row.w + row.otw}-${row.l + row.otl}</b><span>Record</span></div><div class="stat"><b>${row.gf}-${row.ga}</b><span>Goals for-against</span></div><div class="stat"><b>${streak(row.streak)}</b><span>Streak</span></div></div>` : ''}
     <h2>Skaters</h2>${table(skHead, sk('rostered'))}
     ${gk('rostered').length ? `<h2>Goalies</h2>${table(gkHead, gk('rostered'))}` : ''}
@@ -402,7 +409,7 @@ async function route() {
     else if (page === 'standings') await pageStandings(a);
     else if (page === 'stats' || page === 'leaders') await pageStats({ app, api, esc, n2, pickSeason, seasonPicker, seasonNote, teamNames, byPlayer, empty }, a, { playoffs: [b, c].includes('playoffs'), subs: [b, c].includes('subs') });
     else if (page === 'schedule') await pageSchedule(a, { playoffs: b === 'playoffs' || c === 'playoffs', team: b === 'team' ? c : d });
-    else if (page === 'team') (a && b ? await pageTeam(a, b) : notFound());
+    else if (page === 'team') (a && b ? await pageTeam(a, b) : a ? await pageFranchise(franchiseCtx(), a) : notFound());
     else if (page === 'players') await pagePlayers();
     else if (page === 'player') (a ? await pagePlayer({ app, api, esc, n2, shortDate, seasonsData, teamNames, forget }, a) : notFound());
     else if (page === 'history') await pageHistory();
@@ -425,7 +432,7 @@ document.addEventListener('change', (e) => {
   if (sel.matches('select[data-season]')) {
     const page = sel.dataset.season;
     const tail = location.hash.replace(/^#\/?/, '').split('/').slice(2).join('/');
-    location.hash = page.startsWith('team-') ? `#/team/${sel.value}/${page.slice(5)}` : `#/${page}/${sel.value}${tail && page !== 'standings' ? `/${tail}` : ''}`;
+    location.hash = page.startsWith('team-') ? (sel.value ? `#/team/${sel.value}/${page.slice(5)}` : `#/team/${page.slice(5)}`) : `#/${page}/${sel.value}${tail && page !== 'standings' ? `/${tail}` : ''}`;
   } else if (sel.matches('select[data-team-filter]')) {
     location.hash = sel.dataset.teamFilter + (sel.value ? `/team/${sel.value}` : '');
   }

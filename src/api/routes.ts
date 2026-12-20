@@ -44,6 +44,7 @@ import { draftRoutes } from './draft.js';
 import { tradeRoutes } from './trades.js';
 import { awardRoutes } from './awards.js';
 import { teamStyleRoutes } from './team-styles.js';
+import { franchiseRoutes } from './franchise.js';
 
 type Params = Record<string, string>;
 type Handler = (event: HttpEvent, params: Params) => Promise<HttpResult>;
@@ -767,6 +768,7 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ...tradeRoutes,
   ...awardRoutes,
   ...teamStyleRoutes,
+  ...franchiseRoutes,
 ];
 
 export function match(method: string, path: string): { handler: Handler; params: Params } | 'METHOD' | undefined {

@@ -18,13 +18,18 @@ export async function pageTeamStyles() {
     app.innerHTML = '<div class="sk"><h1>Team logos and colors</h1><div class="note">Only admins can open this page.</div></div>';
     return;
   }
-  const [{ styles, teams }, { seasons }] = await Promise.all([call('GET', '/team-styles', undefined, { signedIn: false }), call('GET', '/seasons', undefined, { signedIn: false })]);
-  S = { styles, teams, seasons: [...seasons].sort((a, b) => (a.id < b.id ? 1 : -1)), form: null };
+  const [{ styles, teams }, { seasons }, { teamSeasons }] = await Promise.all([
+    call('GET', '/team-styles', undefined, { signedIn: false }),
+    call('GET', '/seasons', undefined, { signedIn: false }),
+    call('GET', '/teams/seasons', undefined, { signedIn: false }),
+  ]);
+  S = { styles, teams, teamSeasons, seasons: [...seasons].sort((a, b) => (a.id < b.id ? 1 : -1)), form: null };
   draw();
 }
 
-const seasonSelect = (name, value, blank) =>
-  `<select class="field" name="${name}"><option value="">${blank}</option>${S.seasons.map((s) => `<option value="${esc(s.id)}"${s.id === value ? ' selected' : ''}>${esc(s.name || seasonName(s.id))}</option>`).join('')}</select>`;
+// Only the seasons this team played in (a value already saved stays listed so it is not lost).
+const seasonSelect = (teamId, name, value, blank) =>
+  `<select class="field" name="${name}"><option value="">${blank}</option>${S.seasons.filter((s) => s.id === value || (S.teamSeasons?.[teamId] ?? []).includes(s.id)).map((s) => `<option value="${esc(s.id)}"${s.id === value ? ' selected' : ''}>${esc(s.name || seasonName(s.id))}</option>`).join('')}</select>`;
 
 function formHtml(f) {
   const cur = f.id ? S.styles.find((s) => s.id === f.id) : null;
@@ -39,8 +44,8 @@ function formHtml(f) {
          <input class="field" name="label" placeholder="Label, like Home jersey" maxlength="60" value="${esc(cur?.label || '')}">
          <input type="file" name="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"> ${cur?.logo ? `<img src="${esc(logoSrc(cur.logo))}" alt="" style="height:40px">` : ''}</div>
          <small class="muted">${f.id ? 'Leave the file empty to keep the current image. ' : ''}A transparent PNG looks best. Big images are shrunk automatically.</small>`}
-    <div class="bar" style="margin-top:8px"><label>From ${seasonSelect('from', cur?.from, kind === 'primary' ? 'All time' : 'The start')}</label>
-      <label>Through ${seasonSelect('to', cur?.to, 'Still current')}</label></div>
+    <div class="bar" style="margin-top:8px"><label>From ${seasonSelect(f.teamId, 'from', cur?.from, kind === 'primary' ? 'All time' : 'The start')}</label>
+      <label>Through ${seasonSelect(f.teamId, 'to', cur?.to, 'Still current')}</label></div>
     <div class="bar" style="margin-top:8px"><button class="btn small primary" type="submit">Save</button> <button class="btn small" type="button" data-ts-cancel>Cancel</button></div>
   </form>`;
 }

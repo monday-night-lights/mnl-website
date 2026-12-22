@@ -20,6 +20,7 @@ import { scoreFromLines } from '../../engine/scores.js';
 import { computeStandings, type StandingsRow } from '../../engine/standings.js';
 import { parseCsvObjects } from '../../util/csv.js';
 import { gameId, importGameLog, sheetDate, slug, to24h, type GameLogRow, type ScheduleRow } from '../sheet-game-log.js';
+import { draftOrderFromPicks } from './draft-order.js';
 import { normalizeLog, parseSubName, scheduleRows, type LogIssue } from './gamelogs.js';
 import { PLAYOFF_WEEK, parseSchedule, teamKey, type ScheduleGame } from './schedule.js';
 import { HISTORY_SEASONS, seasonFor, type SeasonSource } from './seasons.js';
@@ -530,12 +531,34 @@ export function importHistory(opts: HistoryOptions): HistoryImport {
     seasons.push(importFall2026(opts.currentDir, players));
     players.season = undefined;
   }
+  applyDraftOrders(seasons, join(opts.dataDir, 'draft-picks.json'));
   const teams = new Map<string, Team>();
   for (const s of seasons) for (const t of s.teams) teams.set(t.id, t);
   const people = [...players.players.values()];
   const namesFile = join(opts.dataDir, 'names.csv');
   if (opts.names !== false && existsSync(namesFile)) applyNames(people, parseCsvObjects(readFileSync(namesFile, 'utf8')));
   return { seasons, players: people, teams: [...teams.values()] };
+}
+
+/**
+ * data/history/draft-picks.json: who made the first picks of each older snake draft, which gives the draft order.
+ * Seasons listed under "auction" had no draft order. Seasons that already have an order (Fall 2026) are left alone.
+ */
+function applyDraftOrders(seasons: SeasonImport[], file: string): void {
+  if (!existsSync(file)) return;
+  const data = JSON.parse(readFileSync(file, 'utf8')) as { auction?: string[]; picks?: Record<string, string[]> };
+  for (const s of seasons) {
+    if (data.auction?.includes(s.season.id)) s.season.auction = true;
+    const picks = data.picks?.[s.season.id];
+    if (!picks || s.draftPosition) continue;
+    const names = Object.fromEntries(s.teams.map((t) => [t.name, t.id]));
+    const order = draftOrderFromPicks(picks, Object.keys(names));
+    if (!order) {
+      s.report.issues.push('Draft order could not be worked out: the teams in data/history/draft-picks.json do not match the season\'s teams.');
+      continue;
+    }
+    s.draftPosition = Object.fromEntries(Object.entries(order).map(([name, place]) => [names[name]!, place]));
+  }
 }
 
 /**

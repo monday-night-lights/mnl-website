@@ -188,3 +188,29 @@ describe('setupWarnings', () => {
     expect(setupWarnings(fall, teams, entries, stints, [{}])).toEqual(['1 player not on a team']);
   });
 });
+
+describe('draftOrderFromPicks', () => {
+  it('reads a clean snake draft', async () => {
+    const { draftOrderFromPicks } = await import('../src/import/history/draft-order.js');
+    const order = draftOrderFromPicks(['A', 'B', 'C', 'C', 'B', 'A'], ['A', 'B', 'C']);
+    expect(order).toEqual({ A: 1, B: 2, C: 3 });
+  });
+  it('sees through a traded first-round pick', async () => {
+    const { draftOrderFromPicks } = await import('../src/import/history/draft-order.js');
+    // B traded its round 1 pick to A, so A picks twice in a row; round 2 and 3 show B still holds slot 2.
+    const order = draftOrderFromPicks(['A', 'A', 'C', 'C', 'B', 'A', 'A', 'B', 'C'], ['A', 'B', 'C']);
+    expect(order).toEqual({ A: 1, B: 2, C: 3 });
+  });
+  it('gives up when a team name is not in the season', async () => {
+    const { draftOrderFromPicks } = await import('../src/import/history/draft-order.js');
+    expect(draftOrderFromPicks(['A', 'Z'], ['A', 'B'])).toBeUndefined();
+  });
+});
+
+it('skips the draft order warning for auction seasons', async () => {
+  const { setupWarnings } = await import('../src/api/season-setup.js');
+  const auction = { id: '2026-spring', name: 'Spring 2026', type: 'SPRING', year: 2026, startDate: '2026-04-06', auction: true, gamesPerTeam: 8, playoffTeams: 4 } as never;
+  const teams = [{ seasonId: 'x', teamId: 'a', gmPlayerIds: ['p'] }] as never;
+  const roster = [{ playerId: 'p', teamId: 'a', isSub: false }] as never;
+  expect(setupWarnings(auction, teams, [], [], [{}], roster)).toEqual([]);
+});

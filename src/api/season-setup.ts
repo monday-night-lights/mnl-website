@@ -77,7 +77,7 @@ export function setupWarnings(
     const min = minGms(season);
     const short = seasonTeams.filter((t) => (t.gmPlayerIds?.length ?? 0) < min).length;
     if (short) out.push(`${short} of ${seasonTeams.length} teams need ${min === 2 ? '2 GMs' : 'a GM'}`);
-    if (seasonTeams.some((t) => t.order == null)) out.push('No draft order');
+    if (!season.auction && seasonTeams.some((t) => t.order == null)) out.push('No draft order');
   }
   // Seasons before 2021 have no roster stints, but their season totals still say who played for which team.
   const onTeam = new Set([...stints.map((x) => x.playerId), ...totals.filter((t) => !t.isSub && t.teamId).map((t) => t.playerId)]);

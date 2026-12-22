@@ -79,3 +79,20 @@ left alone, so an email linked to a player or a game scored live is never
 replaced. Nothing is ever deleted. It uses your AWS login (`AWS_PROFILE` or the
 default profile) and needs permission to read and write table
 `mnl-website-league`.
+
+## Draft order
+
+Each season sheet has a "Draft Results" tab (round, pick, player, team). `data/history/draft-picks.json`
+keeps the team that made each of the first rounds' picks, in pick order. The importer works out each
+team's place in the snake order from them. Because teams trade picks before a draft, it gives every
+team the slot where it owns the most of that slot's picks across the rounds. Spring 2026 was an auction
+(salaries, no order), so it is listed under `auction` and has no draft order; the Seasons admin page
+does not warn about it.
+
+Records already in the table are not changed by `load:history`, so a separate step fills the order in
+without touching GMs or anything else entered by hand:
+
+```bash
+npm run apply:draft-orders              # dry run
+npm run apply:draft-orders -- --apply   # write it
+```

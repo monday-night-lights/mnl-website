@@ -44,7 +44,7 @@ const adminSeasonsRoute: Handler = async (event) => {
   await admin(event);
   const seasons = await listSeasons();
   const year = new Date().getFullYear();
-  // Only seasons still being prepared are checked: hidden ones and this year's or later. Old imports legitimately lack GMs and rosters.
+  // Only seasons still being prepared are checked: hidden ones and this year's or later that still have games to play. Old imports legitimately lack GMs and rosters.
   const rows = await Promise.all(
     seasons.map(async (s) => {
       if (!s.unlisted && s.year < year) return strip(s);
@@ -54,6 +54,8 @@ const adminSeasonsRoute: Handler = async (event) => {
         query<RosterStint>(`SEASON#${s.id}`, { prefix: prefixes.stints }),
         seasonGames(s.id),
       ]);
+      // A published season whose games are all played is finished, so there is nothing left to set up.
+      if (!s.unlisted && games.length && games.every((g) => g.status === 'FINAL')) return strip(s);
       return { ...strip(s), warnings: setupWarnings(s, seasonTeams, entries, stints, games) };
     }),
   );

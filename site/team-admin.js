@@ -53,15 +53,32 @@ function formHtml(f) {
 function draw() {
   app.innerHTML = `<div class="sk" style="max-width:900px"><h1>Team logos and colors</h1>
     <p class="muted">Logos and colors can be set for all time or for particular seasons. A jersey logo or colors with seasons only show in those seasons; the main logo is the fallback everywhere else.</p>
-    ${S.teams.map((t) => {
+    ${groups().map((g) => `<h2 class="muted" style="margin:28px 0 0;font-size:14px;text-transform:uppercase;letter-spacing:.06em">${esc(g.title)}</h2>${g.teams.map(teamBlock).join('')}`).join('')}</div>`;
+}
+
+/** Fall teams first (the long-running franchises), then the one-season Spring teams, newest first. */
+function groups() {
+  const played = (t) => S.teamSeasons?.[t.id] ?? [];
+  const spring = (t) => played(t).length > 0 && played(t).every((id) => id.endsWith('-spring'));
+  const latest = (t) => [...played(t)].sort().at(-1) ?? '';
+  const fall = S.teams.filter((t) => !spring(t)).sort((a, b) => a.name.localeCompare(b.name));
+  const sp = S.teams.filter(spring).sort((a, b) => (latest(a) < latest(b) ? 1 : -1));
+  return [{ title: 'Fall teams', teams: fall }, ...(sp.length ? [{ title: 'Spring teams', teams: sp }] : [])];
+}
+
+const spanText = (t) => {
+  const ids = S.teamSeasons?.[t.id] ?? [];
+  return ids.length === 1 ? ` <small class="muted">${esc(seasonName(ids[0]))}</small>` : '';
+};
+
+function teamBlock(t) {
       const rows = S.styles.filter((s) => s.teamId === t.id).sort((a, b) => (a.kind === 'colors') - (b.kind === 'colors') || (a.from || '').localeCompare(b.from || ''));
       const f = S.form?.teamId === t.id ? S.form : null;
-      return `<h2>${esc(t.name)}</h2><div class="card"><table><tbody>${rows.map((s) => `<tr>
+      return `<h2>${esc(t.name)}${spanText(t)}</h2><div class="card"><table><tbody>${rows.map((s) => `<tr>
         <td style="width:70px">${s.kind === 'colors' ? `<span style="display:inline-block;width:26px;height:26px;border-radius:50%;background:${esc(s.primary || '#888')};border:2px solid ${esc(s.alternate || '#888')}"></span>` : `<img src="${esc(logoSrc(s.logo))}" alt="" style="height:44px;max-width:64px;object-fit:contain">`}</td>
         <td class="l"><b>${KIND[s.kind]}</b>${s.label ? ` <span class="muted">${esc(s.label)}</span>` : ''}<br><small class="muted">${esc(span(s))}</small></td>
         <td class="table-actions"><button class="btn small" data-ts-edit="${esc(t.id)}|${esc(s.id)}">Change</button> <button class="btn small danger" data-ts-del="${esc(t.id)}|${esc(s.id)}">Delete</button></td></tr>`).join('') || '<tr><td class="muted">Nothing yet. The built-in main logo is used.</td></tr>'}</tbody></table></div>
       ${f ? formHtml(f) : `<div class="bar" style="margin-top:8px"><button class="btn small" data-ts-add="${esc(t.id)}">Add a logo</button> <button class="btn small" data-ts-addc="${esc(t.id)}">Add colors</button></div>`}`;
-    }).join('')}</div>`;
 }
 
 /** Shrink to at most `max` pixels on the long side and return a PNG data URL (keeps transparency). */

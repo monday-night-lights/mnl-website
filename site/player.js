@@ -162,7 +162,7 @@ export async function pagePlayer(ctx, id) {
   const logSeasons = data.seasons.filter((s) => data.games.some((g) => g.seasonId === s.seasonId));
   let logId = logSeasons[0]?.seasonId;
   function logTable() {
-    const lines = data.games.filter((g) => g.seasonId === logId && (st.po || g.gameType === 'REGULAR'));
+    const lines = data.games.filter((g) => g.seasonId === logId);
     // Mark the first game for a new team: the next older rostered game was with someone else.
     const rostered = lines.filter((x) => !x.isSub);
     const tradedFrom = {};
@@ -198,8 +198,6 @@ export async function pagePlayer(ctx, id) {
     else st[name] = b.dataset.v === '1';
     document.getElementById('pp-ctl').innerHTML = controls();
     document.getElementById('pp-seasons').innerHTML = seasonTables();
-    const sel = document.getElementById('pp-log');
-    if (sel) document.getElementById('pp-logt').innerHTML = logTable();
   });
   const sel = document.getElementById('pp-log');
   if (sel) sel.addEventListener('change', () => { logId = sel.value; document.getElementById('pp-logt').innerHTML = logTable(); });

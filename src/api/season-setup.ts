@@ -87,12 +87,6 @@ export function setupWarnings(
     const un = [...pool].filter((id) => !onTeam.has(id)).length;
     if (un === pool.size) out.push('No rosters yet (draft not done)');
     else if (un) out.push(`${un} player${un === 1 ? '' : 's'} not on a team`);
-    // Jersey numbers are only kept on roster stints, so older totals-only seasons can't be checked.
-    if (stints.length) {
-      const numbered = new Set(stints.filter((x) => x.jersey).map((x) => x.playerId));
-      const noNum = [...new Set(stints.map((x) => x.playerId))].filter((id) => !numbered.has(id)).length;
-      if (noNum) out.push(`${noNum} player${noNum === 1 ? '' : 's'} without a jersey number`);
-    }
   }
   if (!games.length) out.push('No schedule');
   return out;

@@ -180,11 +180,11 @@ describe('setupWarnings', () => {
     const totals = [{ playerId: 'p', teamId: 'a', isSub: false }, { playerId: 's', teamId: null, isSub: true }] as never;
     expect(setupWarnings(fall, teams, [], [], [{}], totals)).toEqual([]);
   });
-  it('flags players without a team or jersey number', async () => {
+  it('flags players not on a team', async () => {
     const { setupWarnings } = await import('../src/api/season-setup.js');
     const teams = [{ seasonId: 'x', teamId: 'a', order: 1, gmPlayerIds: ['p', 'q'] }] as never;
     const entries = [{ playerId: 'p' }, { playerId: 'q' }, { playerId: 'r' }] as never;
     const stints = [{ playerId: 'p', teamId: 'a', endDate: null, jersey: '9' }, { playerId: 'q', teamId: 'a', endDate: null }] as never;
-    expect(setupWarnings(fall, teams, entries, stints, [{}])).toEqual(['1 player not on a team', '1 player without a jersey number']);
+    expect(setupWarnings(fall, teams, entries, stints, [{}])).toEqual(['1 player not on a team']);
   });
 });

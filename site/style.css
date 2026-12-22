@@ -364,6 +364,9 @@ span.rank { color: var(--muted); display: inline-block; min-width: 20px; margin-
 .st-panel-h { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); font-weight: 700; }
 .st-panel-h button { background: none; border: 0; font-size: 22px; line-height: 1; cursor: pointer; color: var(--muted); }
 .st-list { overflow-y: auto; }
+.ss-warn { background: none; border: 0; padding: 0 4px; margin-left: 4px; font-size: 16px; line-height: 1; cursor: pointer; color: #f59e0b; vertical-align: middle; }
+.ss-warn-list { margin: 0; padding: 14px 16px 12px 34px; }
+.ss-warn-list li { padding: 2px 0; }
 .st-head { position: sticky; top: 0; display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: #19253d; font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
 .st-head .tl-row { margin: 0; }
 .st-opt { display: flex; align-items: center; justify-content: space-between; width: 100%; box-sizing: border-box; padding: 12px 20px; background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; font: inherit; cursor: pointer; }

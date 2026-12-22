@@ -36,8 +36,7 @@ async function drawList() {
         <label class="muted">First game night <input class="field" data-ss-new-start type="date" style="width:auto"></label>
         <button class="btn primary" data-ss="create">Create season</button></div></div>
     <div class="card"><table><tbody>${seasons.map((s) => `<tr>
-      <td class="l"><b>${esc(s.name)}</b> ${s.unlisted ? '<span class="tag">Hidden</span>' : ''}
-        ${s.warnings?.length ? `<div class="warn" style="color:#b45309;font-size:.85em;margin-top:4px">&#9888; Missing: ${s.warnings.map(esc).join(' &middot; ')}</div>` : ''}</td>
+      <td class="l"><b>${esc(s.name)}</b> ${s.unlisted ? '<span class="tag">Hidden</span>' : ''}${s.warnings?.length ? ` <button type="button" class="ss-warn" data-warn="${esc(s.id)}" title="Setup is incomplete" aria-label="Setup is incomplete for ${esc(s.name)}">&#9888;</button>` : ''}</td>
       <td class="table-actions"><a class="btn small" href="#/admin/seasons/${esc(s.id)}">${s.unlisted ? 'Set up' : 'Open'}</a></td></tr>`).join('')}</tbody></table></div>`);
 }
 
@@ -327,4 +326,21 @@ document.addEventListener('input', (e) => {
     el.focus();
     el.setSelectionRange(pos, pos);
   }
+});
+
+// A warning icon on a season row opens a small dialog listing what is still missing.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-warn]');
+  if (!b || !S?.seasons) return;
+  const s = S.seasons.find((x) => x.id === b.dataset.warn);
+  if (!s) return;
+  const modal = document.createElement('div');
+  modal.className = 'st-modal';
+  modal.innerHTML = `<div class="st-panel" role="dialog" aria-label="Missing for ${esc(s.name)}"><div class="st-panel-h"><span>&#9888; ${esc(s.name)} still needs</span><button type="button" aria-label="Close">&times;</button></div><ul class="ss-warn-list">${(s.warnings || []).map((w) => `<li>${esc(w)}</li>`).join('')}</ul><div style="padding:0 16px 16px"><a class="btn small" href="#/admin/seasons/${esc(s.id)}">Open season</a></div></div>`;
+  const close = () => { modal.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  modal.addEventListener('click', (ev) => { if (ev.target === modal || ev.target.closest('a')) close(); });
+  modal.querySelector('.st-panel-h button').addEventListener('click', close);
+  document.body.append(modal);
 });

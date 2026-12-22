@@ -36,7 +36,8 @@ async function drawList() {
         <label class="muted">First game night <input class="field" data-ss-new-start type="date" style="width:auto"></label>
         <button class="btn primary" data-ss="create">Create season</button></div></div>
     <div class="card"><table><tbody>${seasons.map((s) => `<tr>
-      <td class="l"><b>${esc(s.name)}</b> ${s.unlisted ? '<span class="tag">Hidden</span>' : ''}</td>
+      <td class="l"><b>${esc(s.name)}</b> ${s.unlisted ? '<span class="tag">Hidden</span>' : ''}
+        ${s.warnings?.length ? `<div class="warn" style="color:#b45309;font-size:.85em;margin-top:4px">&#9888; Missing: ${s.warnings.map(esc).join(' &middot; ')}</div>` : ''}</td>
       <td class="table-actions"><a class="btn small" href="#/admin/seasons/${esc(s.id)}">${s.unlisted ? 'Set up' : 'Open'}</a></td></tr>`).join('')}</tbody></table></div>`);
 }
 

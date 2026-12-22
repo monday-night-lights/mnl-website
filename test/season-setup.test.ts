@@ -161,19 +161,23 @@ describe('draft results and imported seasons', () => {
 });
 
 describe('setupWarnings', () => {
-  const season = { id: '2027-spring', name: 'Spring 2027', type: 'SPRING', year: 2027, gamesPerTeam: 8, playoffTeams: 4 } as never;
+  const spring = { id: '2027-spring', name: 'Spring 2027', type: 'SPRING', year: 2027, gamesPerTeam: 8, playoffTeams: 4 } as never;
+  const fall = { id: '2027-fall', name: 'Fall 2027', type: 'FALL', year: 2027, gamesPerTeam: 18, playoffTeams: 6, startDate: '2027-09-01' } as never;
   it('lists everything missing on an empty season', async () => {
     const { setupWarnings } = await import('../src/api/season-setup.js');
-    expect(setupWarnings(season, [], [], [], [])).toEqual(['No start date', 'No teams', 'No player list', 'No schedule']);
+    expect(setupWarnings(spring, [], [], [], [])).toEqual(['No start date', 'No teams', 'No player list', 'No schedule']);
   });
-  it('flags missing GMs and draft order, and is quiet when complete', async () => {
+  it('needs 2 GMs in the Fall and 1 in the Spring', async () => {
     const { setupWarnings } = await import('../src/api/season-setup.js');
-    const full = { ...(season as object), startDate: '2027-04-05' } as never;
-    const teams = [{ seasonId: 'x', teamId: 'a', order: 1 }, { seasonId: 'x', teamId: 'b' }] as never;
-    expect(setupWarnings(full, teams, [], [], [{}])).toEqual(['No GMs', 'No draft order', 'No player list']);
-    const ok = [{ seasonId: 'x', teamId: 'a', order: 1, gmPlayerIds: ['p'] }] as never;
-    const entries = [{ playerId: 'p' }] as never;
-    const stints = [{ playerId: 'p', endDate: null }] as never;
-    expect(setupWarnings(full, ok, entries, stints, [{}])).toEqual([]);
+    const one = [{ seasonId: 'x', teamId: 'a', order: 1, gmPlayerIds: ['p'] }] as never;
+    expect(setupWarnings(fall, one, [], [], [{}], { totalsOnly: true })).toEqual(['1 of 1 teams need 2 GMs']);
+    expect(setupWarnings({ ...(spring as object), startDate: '2027-04-05' } as never, one, [], [], [{}], { totalsOnly: true })).toEqual([]);
+  });
+  it('flags players without a team or jersey number', async () => {
+    const { setupWarnings } = await import('../src/api/season-setup.js');
+    const teams = [{ seasonId: 'x', teamId: 'a', order: 1, gmPlayerIds: ['p', 'q'] }] as never;
+    const entries = [{ playerId: 'p' }, { playerId: 'q' }, { playerId: 'r' }] as never;
+    const stints = [{ playerId: 'p', teamId: 'a', endDate: null, jersey: '9' }, { playerId: 'q', teamId: 'a', endDate: null }] as never;
+    expect(setupWarnings(fall, teams, entries, stints, [{}])).toEqual(['1 player not on a team', '1 player without a jersey number']);
   });
 });

@@ -77,7 +77,7 @@ export function setupWarnings(
     const min = minGms(season);
     const short = seasonTeams.filter((t) => (t.gmPlayerIds?.length ?? 0) < min).length;
     if (short) out.push(`${short} of ${seasonTeams.length} teams need ${min === 2 ? '2 GMs' : 'a GM'}`);
-    if (seasonTeams.some((t) => t.order == null)) out.push('No draft order');
+    if (!season.auction && seasonTeams.some((t) => t.order == null)) out.push('No draft order');
   }
   // Seasons before 2021 have no roster stints, but their season totals still say who played for which team.
   const onTeam = new Set([...stints.map((x) => x.playerId), ...totals.filter((t) => !t.isSub && t.teamId).map((t) => t.playerId)]);
@@ -87,12 +87,6 @@ export function setupWarnings(
     const un = [...pool].filter((id) => !onTeam.has(id)).length;
     if (un === pool.size) out.push('No rosters yet (draft not done)');
     else if (un) out.push(`${un} player${un === 1 ? '' : 's'} not on a team`);
-    // Jersey numbers are only kept on roster stints, so older totals-only seasons can't be checked.
-    if (stints.length) {
-      const numbered = new Set(stints.filter((x) => x.jersey).map((x) => x.playerId));
-      const noNum = [...new Set(stints.map((x) => x.playerId))].filter((id) => !numbered.has(id)).length;
-      if (noNum) out.push(`${noNum} player${noNum === 1 ? '' : 's'} without a jersey number`);
-    }
   }
   if (!games.length) out.push('No schedule');
   return out;

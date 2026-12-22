@@ -36,7 +36,8 @@ async function drawList() {
         <label class="muted">First game night <input class="field" data-ss-new-start type="date" style="width:auto"></label>
         <button class="btn primary" data-ss="create">Create season</button></div></div>
     <div class="card"><table><tbody>${seasons.map((s) => `<tr>
-      <td class="l"><b>${esc(s.name)}</b> ${s.unlisted ? '<span class="tag">Hidden</span>' : ''}${s.warnings?.length ? ` <button type="button" class="ss-warn" data-warn="${esc(s.id)}" title="Setup is incomplete" aria-label="Setup is incomplete for ${esc(s.name)}">&#9888;</button>` : ''}</td>
+      <td class="l"><b>${esc(s.name)}</b> ${s.unlisted ? '<span class="tag">Hidden</span>' : ''}</td>
+      <td class="ss-warn-cell">${s.warnings?.length ? `<button type="button" class="ss-warn" data-warn="${esc(s.id)}" title="Setup is incomplete" aria-label="Setup is incomplete for ${esc(s.name)}">&#9888;</button>` : ''}</td>
       <td class="table-actions"><a class="btn small" href="#/admin/seasons/${esc(s.id)}">${s.unlisted ? 'Set up' : 'Open'}</a></td></tr>`).join('')}</tbody></table></div>`);
 }
 
@@ -328,19 +329,29 @@ document.addEventListener('input', (e) => {
   }
 });
 
-// A warning icon on a season row opens a small dialog listing what is still missing.
+// A warning icon on a season row opens a small popout under it listing what is still missing.
+const closeWarn = () => document.querySelector('.ss-pop')?.remove();
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-warn]');
-  if (!b || !S?.seasons) return;
+  if (!b) {
+    if (!e.target.closest('.ss-pop')) closeWarn();
+    return;
+  }
+  const open = document.querySelector('.ss-pop');
+  const same = open?.dataset.for === b.dataset.warn;
+  closeWarn();
+  if (same || !S?.seasons) return;
   const s = S.seasons.find((x) => x.id === b.dataset.warn);
   if (!s) return;
-  const modal = document.createElement('div');
-  modal.className = 'st-modal';
-  modal.innerHTML = `<div class="st-panel" role="dialog" aria-label="Missing for ${esc(s.name)}"><div class="st-panel-h"><span>&#9888; ${esc(s.name)} still needs</span><button type="button" aria-label="Close">&times;</button></div><ul class="ss-warn-list">${(s.warnings || []).map((w) => `<li>${esc(w)}</li>`).join('')}</ul><div style="padding:0 16px 16px"><a class="btn small" href="#/admin/seasons/${esc(s.id)}">Open season</a></div></div>`;
-  const close = () => { modal.remove(); document.removeEventListener('keydown', onKey); };
-  const onKey = (ev) => { if (ev.key === 'Escape') close(); };
-  document.addEventListener('keydown', onKey);
-  modal.addEventListener('click', (ev) => { if (ev.target === modal || ev.target.closest('a')) close(); });
-  modal.querySelector('.st-panel-h button').addEventListener('click', close);
-  document.body.append(modal);
+  const pop = document.createElement('div');
+  pop.className = 'ss-pop';
+  pop.dataset.for = s.id;
+  pop.setAttribute('role', 'dialog');
+  pop.innerHTML = `<b>${esc(s.name)} still needs</b><ul>${(s.warnings || []).map((w) => `<li>${esc(w)}</li>`).join('')}</ul><a href="#/admin/seasons/${esc(s.id)}">Open season</a>`;
+  document.body.append(pop);
+  const r = b.getBoundingClientRect();
+  const w = pop.offsetWidth;
+  pop.style.top = `${r.bottom + window.scrollY + 8}px`;
+  pop.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left + window.scrollX + r.width / 2 - w / 2))}px`;
 });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWarn(); });

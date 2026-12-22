@@ -32,7 +32,7 @@ Game-by-game stat lines exist for 10 of 19 seasons (11,413 lines). The other 9 h
 - A player who played for a team without being on its roster is a sub for that game, even if never drafted. Subs are kept apart from rostered stats. In the totals-only seasons the old sheets list subs under "Sub" with no team, so those subs have no team.
 - Scores come from each sheet's Schedule tab. A "(SO)" or "(OT)" mark sets the result; the shootout goal is not counted in GF/GA. Scrimmages, drop-ins, all-star games and placeholder rows are left out.
 - Game logs are the source for stat lines wherever they exist. A leftover copy of another season's playoff log (several sheets have one) is detected by its dates and left out.
-- Standings are recomputed with the league tiebreakers where the data allows. Draft order is not imported yet, so a final tie that depends on draft position falls back to team name.
+- Standings are recomputed with the league tiebreakers where the data allows. Draft order comes from `data/history/draft-picks.json` (see docs/history-import.md), so a final tie that depends on draft position uses it.
 
 ## By season
 

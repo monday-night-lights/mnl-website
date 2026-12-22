@@ -51,6 +51,8 @@ export interface Season {
   points: PointsRules;
   /** Hidden from the public site while the commissioner sets up rosters. Cleared to publish. */
   unlisted?: boolean;
+  /** Players were bought at an auction (with salaries) instead of drafted in order, so there is no draft order. */
+  auction?: boolean;
 }
 
 // ---------------------------------------------------------------------------

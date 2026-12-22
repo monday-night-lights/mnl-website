@@ -14,7 +14,7 @@ import { forgetPlayers, loadPlayers, requireAdmin, requireCaller } from './auth.
 import { batchWrite, getItem, putItem, query, strip } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
 import { slug } from './ids.js';
-import { forgetCached, getSeason, listSeasons, listTeams, seasonGames } from './read.js';
+import { forgetCached, getSeason, listSeasons, listTeams, seasonGames, seasonTotals } from './read.js';
 
 type Params = Record<string, string>;
 type Handler = (event: HttpEvent, params: Params) => Promise<HttpResult>;
@@ -43,24 +43,23 @@ async function saveSeason(s: Season) {
 const adminSeasonsRoute: Handler = async (event) => {
   await admin(event);
   const seasons = await listSeasons();
-  const year = new Date().getFullYear();
-  // Only seasons still being prepared are checked: hidden ones and this year's or later that still have games to play. Old imports legitimately lack GMs and rosters.
   const rows = await Promise.all(
     seasons.map(async (s) => {
-      if (!s.unlisted && s.year < year) return strip(s);
-      const [seasonTeams, entries, stints, games] = await Promise.all([
+      const [seasonTeams, entries, stints, games, totals] = await Promise.all([
         query<SeasonTeam>(`SEASON#${s.id}`, { prefix: prefixes.teams }),
         query<SeasonEntry>(`SEASON#${s.id}`, { prefix: prefixes.entries }),
         query<RosterStint>(`SEASON#${s.id}`, { prefix: prefixes.stints }),
         seasonGames(s.id),
+        seasonTotals(s.id),
       ]);
-      // A published season whose games are all played is finished, so there is nothing left to set up.
-      if (!s.unlisted && games.length && games.every((g) => g.status === 'FINAL')) return strip(s);
-      return { ...strip(s), warnings: setupWarnings(s, seasonTeams, entries, stints, games) };
+      return { ...strip(s), warnings: setupWarnings(s, seasonTeams, entries, stints, games, totals) };
     }),
   );
   return respond(200, { seasons: rows });
 };
+
+/** Fewest GMs a team may have: two in the Fall, one in the Spring. */
+export const minGms = (season: Pick<Season, 'type'>) => (season.type === 'FALL' ? 2 : 1);
 
 /** What is still missing before a season can start. Empty when everything key is filled in. */
 export function setupWarnings(
@@ -69,21 +68,31 @@ export function setupWarnings(
   entries: SeasonEntry[],
   stints: RosterStint[],
   games: unknown[],
+  totals: Array<Pick<SeasonTotal, 'playerId' | 'teamId' | 'isSub'>> = [],
 ): string[] {
   const out: string[] = [];
   if (!season.startDate) out.push('No start date');
   if (!seasonTeams.length) out.push('No teams');
   else {
-    const noGm = seasonTeams.filter((t) => !t.gmPlayerIds?.length).length;
-    if (noGm) out.push(noGm === seasonTeams.length ? 'No GMs' : `${noGm} of ${seasonTeams.length} teams have no GM`);
+    const min = minGms(season);
+    const short = seasonTeams.filter((t) => (t.gmPlayerIds?.length ?? 0) < min).length;
+    if (short) out.push(`${short} of ${seasonTeams.length} teams need ${min === 2 ? '2 GMs' : 'a GM'}`);
     if (seasonTeams.some((t) => t.order == null)) out.push('No draft order');
   }
-  if (!entries.length) out.push('No player list');
-  else if (seasonTeams.length) {
-    const open = new Set(stints.filter((s) => s.endDate === null).map((s) => s.playerId));
-    const un = entries.filter((e) => !open.has(e.playerId)).length;
-    if (un === entries.length) out.push('No rosters yet (draft not done)');
-    else if (un) out.push(`${un} players not on a team`);
+  // Seasons before 2021 have no roster stints, but their season totals still say who played for which team.
+  const onTeam = new Set([...stints.map((x) => x.playerId), ...totals.filter((t) => !t.isSub && t.teamId).map((t) => t.playerId)]);
+  const pool = new Set([...entries.map((e) => e.playerId), ...onTeam]);
+  if (!pool.size) out.push('No player list');
+  else {
+    const un = [...pool].filter((id) => !onTeam.has(id)).length;
+    if (un === pool.size) out.push('No rosters yet (draft not done)');
+    else if (un) out.push(`${un} player${un === 1 ? '' : 's'} not on a team`);
+    // Jersey numbers are only kept on roster stints, so older totals-only seasons can't be checked.
+    if (stints.length) {
+      const numbered = new Set(stints.filter((x) => x.jersey).map((x) => x.playerId));
+      const noNum = [...new Set(stints.map((x) => x.playerId))].filter((id) => !numbered.has(id)).length;
+      if (noNum) out.push(`${noNum} player${noNum === 1 ? '' : 's'} without a jersey number`);
+    }
   }
   if (!games.length) out.push('No schedule');
   return out;

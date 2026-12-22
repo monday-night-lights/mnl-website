@@ -159,3 +159,21 @@ describe('draft results and imported seasons', () => {
     expect((await call('PATCH', '/seasons/2026-fall/entries/ann', boss, { salary: 12 })).body.entry.salary).toBe(12);
   });
 });
+
+describe('setupWarnings', () => {
+  const season = { id: '2027-spring', name: 'Spring 2027', type: 'SPRING', year: 2027, gamesPerTeam: 8, playoffTeams: 4 } as never;
+  it('lists everything missing on an empty season', async () => {
+    const { setupWarnings } = await import('../src/api/season-setup.js');
+    expect(setupWarnings(season, [], [], [], [])).toEqual(['No start date', 'No teams', 'No player list', 'No schedule']);
+  });
+  it('flags missing GMs and draft order, and is quiet when complete', async () => {
+    const { setupWarnings } = await import('../src/api/season-setup.js');
+    const full = { ...(season as object), startDate: '2027-04-05' } as never;
+    const teams = [{ seasonId: 'x', teamId: 'a', order: 1 }, { seasonId: 'x', teamId: 'b' }] as never;
+    expect(setupWarnings(full, teams, [], [], [{}])).toEqual(['No GMs', 'No draft order', 'No player list']);
+    const ok = [{ seasonId: 'x', teamId: 'a', order: 1, gmPlayerIds: ['p'] }] as never;
+    const entries = [{ playerId: 'p' }] as never;
+    const stints = [{ playerId: 'p', endDate: null }] as never;
+    expect(setupWarnings(full, ok, entries, stints, [{}])).toEqual([]);
+  });
+});

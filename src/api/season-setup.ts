@@ -42,8 +42,52 @@ async function saveSeason(s: Season) {
 
 const adminSeasonsRoute: Handler = async (event) => {
   await admin(event);
-  return respond(200, { seasons: (await listSeasons()).map(strip) });
+  const seasons = await listSeasons();
+  const year = new Date().getFullYear();
+  // Only seasons still being prepared are checked: hidden ones and this year's or later that still have games to play. Old imports legitimately lack GMs and rosters.
+  const rows = await Promise.all(
+    seasons.map(async (s) => {
+      if (!s.unlisted && s.year < year) return strip(s);
+      const [seasonTeams, entries, stints, games] = await Promise.all([
+        query<SeasonTeam>(`SEASON#${s.id}`, { prefix: prefixes.teams }),
+        query<SeasonEntry>(`SEASON#${s.id}`, { prefix: prefixes.entries }),
+        query<RosterStint>(`SEASON#${s.id}`, { prefix: prefixes.stints }),
+        seasonGames(s.id),
+      ]);
+      // A published season whose games are all played is finished, so there is nothing left to set up.
+      if (!s.unlisted && games.length && games.every((g) => g.status === 'FINAL')) return strip(s);
+      return { ...strip(s), warnings: setupWarnings(s, seasonTeams, entries, stints, games) };
+    }),
+  );
+  return respond(200, { seasons: rows });
 };
+
+/** What is still missing before a season can start. Empty when everything key is filled in. */
+export function setupWarnings(
+  season: Season,
+  seasonTeams: SeasonTeam[],
+  entries: SeasonEntry[],
+  stints: RosterStint[],
+  games: unknown[],
+): string[] {
+  const out: string[] = [];
+  if (!season.startDate) out.push('No start date');
+  if (!seasonTeams.length) out.push('No teams');
+  else {
+    const noGm = seasonTeams.filter((t) => !t.gmPlayerIds?.length).length;
+    if (noGm) out.push(noGm === seasonTeams.length ? 'No GMs' : `${noGm} of ${seasonTeams.length} teams have no GM`);
+    if (seasonTeams.some((t) => t.order == null)) out.push('No draft order');
+  }
+  if (!entries.length) out.push('No player list');
+  else if (seasonTeams.length) {
+    const open = new Set(stints.filter((s) => s.endDate === null).map((s) => s.playerId));
+    const un = entries.filter((e) => !open.has(e.playerId)).length;
+    if (un === entries.length) out.push('No rosters yet (draft not done)');
+    else if (un) out.push(`${un} players not on a team`);
+  }
+  if (!games.length) out.push('No schedule');
+  return out;
+}
 
 const createSeasonRoute: Handler = async (event) => {
   await admin(event);

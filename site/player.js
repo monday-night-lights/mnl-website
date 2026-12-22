@@ -20,11 +20,10 @@ export async function pagePlayer(ctx, id) {
   const p = data.player;
   data.seasons.sort((a, b) => seasonOrder(b.seasonId) - seasonOrder(a.seasonId)); // newest first; Fall follows Spring of the same year
   data.games.sort((a, b) => (a.date < b.date ? 1 : -1));
-  const teams = {};
   const latest = data.seasons[0];
-  // Start the roster read now so it runs alongside the team-name reads instead of after them.
+  // Team names come with the player data (one request), instead of one standings calculation per season played.
+  const teams = data.teams || {};
   const rosterReq = latest ? api(`/seasons/${latest.seasonId}/rosters`).catch(() => ({ rosters: [] })) : null;
-  await Promise.all([...new Set(data.seasons.map((s) => s.seasonId))].map((sid) => teamNames(sid).then((n) => Object.assign(teams, n)).catch(() => {})));
   const team = (t) => teams[t] || t || '';
   // First rostered game for each team in a season: puts a traded player's team rows in the order he played for them.
   const firstGame = {};

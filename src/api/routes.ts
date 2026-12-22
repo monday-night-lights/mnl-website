@@ -181,7 +181,7 @@ async function buildPlayer(id: string) {
     .map((i) => strip(i));
   const lines = items.filter((i) => String(i.SK).startsWith(prefixes.lines)) as unknown as StatLine[];
   const totals = items.filter((i) => String(i.SK).startsWith(prefixes.totals)) as unknown as SeasonTotal[];
-  const seasons = await listSeasons();
+  const [seasons, allTeams] = await Promise.all([listSeasons(), cached('teams:all', 5 * 60_000, listTeams)]);
   const bySeason = new Map(seasons.map((s) => [s.id, s]));
 
   const seasonIds = [...new Set([...lines.map((l) => l.seasonId), ...totals.map((t) => t.seasonId)])];
@@ -211,6 +211,7 @@ async function buildPlayer(id: string) {
     career: { FALL: career('FALL'), SPRING: career('SPRING') },
     seasons: perSeason,
     awards,
+    teams: Object.fromEntries(allTeams.map((t) => [t.id, t.name])),
     games: lines.sort((a, b) => (a.date < b.date ? 1 : -1)),
   };
 }

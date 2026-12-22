@@ -45,15 +45,14 @@ const adminSeasonsRoute: Handler = async (event) => {
   const seasons = await listSeasons();
   const rows = await Promise.all(
     seasons.map(async (s) => {
-      const [seasonTeams, entries, stints, games] = await Promise.all([
+      const [seasonTeams, entries, stints, games, totals] = await Promise.all([
         query<SeasonTeam>(`SEASON#${s.id}`, { prefix: prefixes.teams }),
         query<SeasonEntry>(`SEASON#${s.id}`, { prefix: prefixes.entries }),
         query<RosterStint>(`SEASON#${s.id}`, { prefix: prefixes.stints }),
         seasonGames(s.id),
+        seasonTotals(s.id),
       ]);
-      // Seasons before 2021 have season totals only, so there are no rosters to check.
-      const totalsOnly = !entries.length && !stints.length && (await seasonTotals(s.id)).length > 0;
-      return { ...strip(s), warnings: setupWarnings(s, seasonTeams, entries, stints, games, { totalsOnly }) };
+      return { ...strip(s), warnings: setupWarnings(s, seasonTeams, entries, stints, games, totals) };
     }),
   );
   return respond(200, { seasons: rows });
@@ -69,7 +68,7 @@ export function setupWarnings(
   entries: SeasonEntry[],
   stints: RosterStint[],
   games: unknown[],
-  opts: { totalsOnly?: boolean } = {},
+  totals: Array<Pick<SeasonTotal, 'playerId' | 'teamId' | 'isSub'>> = [],
 ): string[] {
   const out: string[] = [];
   if (!season.startDate) out.push('No start date');
@@ -80,16 +79,18 @@ export function setupWarnings(
     if (short) out.push(`${short} of ${seasonTeams.length} teams need ${min === 2 ? '2 GMs' : 'a GM'}`);
     if (seasonTeams.some((t) => t.order == null)) out.push('No draft order');
   }
-  if (!opts.totalsOnly) {
-    const onTeam = new Set(stints.map((s) => s.playerId));
-    const pool = new Set([...entries.map((e) => e.playerId), ...onTeam]);
-    if (!pool.size) out.push('No player list');
-    else {
-      const un = [...pool].filter((id) => !onTeam.has(id)).length;
-      if (un === pool.size) out.push('No rosters yet (draft not done)');
-      else if (un) out.push(`${un} player${un === 1 ? '' : 's'} not on a team`);
-      const numbered = new Set(stints.filter((s) => s.jersey).map((s) => s.playerId));
-      const noNum = [...onTeam].filter((id) => !numbered.has(id)).length;
+  // Seasons before 2021 have no roster stints, but their season totals still say who played for which team.
+  const onTeam = new Set([...stints.map((x) => x.playerId), ...totals.filter((t) => !t.isSub && t.teamId).map((t) => t.playerId)]);
+  const pool = new Set([...entries.map((e) => e.playerId), ...onTeam]);
+  if (!pool.size) out.push('No player list');
+  else {
+    const un = [...pool].filter((id) => !onTeam.has(id)).length;
+    if (un === pool.size) out.push('No rosters yet (draft not done)');
+    else if (un) out.push(`${un} player${un === 1 ? '' : 's'} not on a team`);
+    // Jersey numbers are only kept on roster stints, so older totals-only seasons can't be checked.
+    if (stints.length) {
+      const numbered = new Set(stints.filter((x) => x.jersey).map((x) => x.playerId));
+      const noNum = [...new Set(stints.map((x) => x.playerId))].filter((id) => !numbered.has(id)).length;
       if (noNum) out.push(`${noNum} player${noNum === 1 ? '' : 's'} without a jersey number`);
     }
   }

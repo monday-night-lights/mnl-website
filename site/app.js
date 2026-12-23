@@ -116,18 +116,21 @@ function pageHero({ kicker = '', title, sub = '', controls = '' }) {
 
 // Pages that start with a plain <h1> get the shared hero without each one being rewritten: the title and the
 // season/filter bar right under it move into it, and team pages take the team's color.
-const HERO_PAGES = new Set(['stats', 'leaders', 'schedule', 'team', 'players', 'history', 'trades', 'draft', 'awards', 'stars']);
+const HERO_PAGES = new Set(['stats', 'leaders', 'schedule', 'team', 'players', 'history', 'trades', 'draft', 'awards', 'stars', 'admin', 'signin', 'account']);
 function heroify(page, a, b) {
-  const h1 = app.firstElementChild;
+  let h1 = app.firstElementChild;
+  let sk = null;
+  if (h1?.classList.contains('sk') && h1.firstElementChild?.tagName === 'H1') { sk = h1; h1 = h1.firstElementChild; } // admin and account pages wrap their content in .sk
   if (!HERO_PAGES.has(page) || !h1 || h1.tagName !== 'H1' || app.querySelector('.ph')) return;
   const bar = h1.nextElementSibling?.classList.contains('bar') ? h1.nextElementSibling : null;
   const picked = bar?.querySelector('select[data-season] option:checked')?.textContent || '';
   const tid = page === 'team' ? b || a : '';
   const hero = document.createElement('div');
-  hero.className = `ph${tid ? ' ph-team' : ''}`;
+  hero.className = `ph${tid ? ' ph-team' : ''}${['admin', 'signin', 'account'].includes(page) ? ' ph-compact' : ''}`;
   if (tid) hero.style.setProperty('--tc', accentColor(tid, b ? a : ''));
   hero.innerHTML = `<div class="ph-in">${picked ? `<div class="kicker">${esc(picked)}</div>` : ''}<div class="ph-ctl"></div></div>`;
   const inner = hero.firstElementChild;
+  if (sk) inner.style.maxWidth = getComputedStyle(sk).maxWidth === 'none' ? '' : getComputedStyle(sk).maxWidth; // line up with the narrower admin column
   inner.insertBefore(h1, inner.lastElementChild);
   if (bar) { inner.lastElementChild.append(...bar.childNodes); bar.remove(); } else inner.lastElementChild.remove();
   app.prepend(hero);

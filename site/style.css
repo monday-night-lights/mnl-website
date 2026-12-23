@@ -608,3 +608,7 @@ body.has-hero main { padding-top: 0; }
 .gm-board .gm-back { margin: 0 0 14px; }
 .gm-board .gm-back a { color: #cfe0f2; font-weight: 600; }
 .gm-board .gm-back { text-align: left; }
+
+.ph-compact { padding: 20px 16px 16px; margin-bottom: 18px; }
+.ph-compact h1 { font-size: clamp(30px, 5vw, 42px); }
+.sk { margin-left: auto; margin-right: auto; }

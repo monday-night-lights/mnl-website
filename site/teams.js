@@ -52,11 +52,23 @@ export function extraLogos(teamId, seasonId, kind, extras = EXTRA_LOGOS) {
     .sort((a, b) => seasonOrder(b.from || '0000-spring') - seasonOrder(a.from || '0000-spring'));
 }
 
+// The season the site treats as current (the newest listed one); set by loadTeamStyles().
+let CURRENT_SEASON = '';
+export const setCurrentSeason = (id) => { CURRENT_SEASON = id || ''; };
+
+/** The team's current main logo: a Main logo whose seasons include the current season (newest start wins), if any. */
+export function currentLogo(teamId, extras = EXTRA_LOGOS, seasonId = CURRENT_SEASON) {
+  if (!seasonId) return undefined;
+  return extraLogos(teamId, seasonId, 'jersey', extras)[0];
+}
+
 /**
  * The file to show: the primary logo, or (for kind 'jersey' or 'alternate' with a season) that season's
  * extra logo of that kind, falling back to the primary.
  */
 export function logoFile(teamId, seasonId = '', kind = 'primary', extras = EXTRA_LOGOS) {
+  // No season given: the team's current main logo, else the all-time logo.
+  if (kind === 'primary' && !seasonId) return currentLogo(teamId, extras)?.file || primaryFile(teamId);
   if (kind === 'primary' || !seasonId) return primaryFile(teamId);
   const hit = extraLogos(teamId, seasonId, kind, extras)[0];
   return hit ? hit.file : primaryFile(teamId);
@@ -109,7 +121,9 @@ export function setTeamStyles(styles = []) {
 /** Fetch the team styles once, before the first page draws. Never blocks the site for long or fails it. */
 export async function loadTeamStyles(apiUrl) {
   try {
-    const r = await fetch(`${apiUrl}/team-styles`, { signal: AbortSignal.timeout(3000), cache: 'no-cache' });
+    const opts = { signal: AbortSignal.timeout(3000), cache: 'no-cache' };
+    const [r, sr] = await Promise.all([fetch(`${apiUrl}/team-styles`, opts), fetch(`${apiUrl}/seasons`, opts).catch(() => null)]);
+    if (sr?.ok) setCurrentSeason((await sr.json()).seasons?.[0]?.id);
     if (r.ok) setTeamStyles((await r.json()).styles);
   } catch {
     /* keep the built-in defaults */

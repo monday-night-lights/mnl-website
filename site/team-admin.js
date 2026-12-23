@@ -1,7 +1,7 @@
 // Commissioner screen: each team's logos and colors, for all time or for particular seasons.
 import { call } from './api-auth.js';
 import { gate, toast } from './account.js';
-import { logoSrc, primaryFile } from './teams.js';
+import { logoSrc, primaryFile, seasonOrder } from './teams.js';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -69,8 +69,11 @@ function drawList() {
 }
 
 const mainLogo = (teamId) => {
+  // A Main logo that covers the current (newest) season, else the all-time logo.
+  const cur = S.seasons[0]?.id;
   const mains = S.styles.filter((s) => s.teamId === teamId && isMain(s.kind) && s.logo);
-  return (mains.find((s) => !s.from && !s.to) ?? mains[0])?.logo ?? primaryFile(teamId);
+  const current = cur && mains.filter((s) => (s.from || s.to) && (!s.from || seasonOrder(s.from) <= seasonOrder(cur)) && (!s.to || seasonOrder(cur) <= seasonOrder(s.to))).sort((a, b) => seasonOrder(b.from || '') - seasonOrder(a.from || ''))[0];
+  return (current || mains.find((s) => !s.from && !s.to))?.logo ?? primaryFile(teamId);
 };
 
 /** Fall teams first (the long-running franchises), then the one-season Spring teams, newest first. */

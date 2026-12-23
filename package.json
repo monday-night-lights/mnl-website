@@ -18,6 +18,7 @@
     "link:emails": "tsx scripts/link-emails.ts",
     "create:logins": "tsx scripts/create-logins.ts",
     "load:history": "tsx scripts/load-history.ts",
+    "refresh:season-games": "tsx scripts/refresh-season-games.ts",
     "apply:draft-orders": "tsx scripts/apply-draft-orders.ts",
     "load:team-styles": "tsx scripts/load-team-styles.ts",
     "dev:site": "tsx scripts/dev-site.ts",

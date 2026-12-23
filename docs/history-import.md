@@ -96,3 +96,17 @@ without touching GMs or anything else entered by hand:
 npm run apply:draft-orders              # dry run
 npm run apply:draft-orders -- --apply   # write it
 ```
+
+## Refreshing Fall 2026 after the sheet changes
+
+When new games are entered in "MNL - Fall 2026", re-export the Game Log, Schedule, Stats and
+Standings tabs into `test/fixtures/fall-2026`, run the tests, then update the live table:
+
+```
+npm run refresh:season-games            # dry run: lists the games and lines that would change
+npm run refresh:season-games -- --apply # write them
+```
+
+It only touches the season's games, stat lines and totals, writes only what differs, and deletes
+stat lines that are no longer in the fixtures (for example a sub name that was corrected).
+Rosters, photos, emails and logos are left alone.

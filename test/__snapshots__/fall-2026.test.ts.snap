@@ -6,5 +6,7 @@ exports[`Fall 2026 data-entry audit > lists the slips found in the sheet 1`] = `
   "not-on-roster 9/28 Americans JFemm: sub name matches no rostered player; the sheet drops these stats",
   "not-on-roster 11/23 Scouts Rooks Jim: sub name matches no rostered player; the sheet drops these stats",
   "not-on-roster 12/7 Nordiques JFemm: sub name matches no rostered player; the sheet drops these stats",
+  "not-on-roster 12/14 Nordiques Hetes: sub name matches no rostered player; the sheet drops these stats",
+  "not-on-roster 12/14 Nordiques JFemm: sub name matches no rostered player; the sheet drops these stats",
 ]
 `;

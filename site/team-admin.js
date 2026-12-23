@@ -69,12 +69,11 @@ function drawList() {
 }
 
 const mainLogo = (teamId) => {
-  // The current main logo (no end season, newest start) if there is one, else the all-time logo.
+  // A Main logo that covers the current (newest) season, else the all-time logo.
+  const cur = S.seasons[0]?.id;
   const mains = S.styles.filter((s) => s.teamId === teamId && isMain(s.kind) && s.logo);
-  const current = mains
-    .filter((s) => (s.from || s.to) && !s.to)
-    .sort((a, b) => seasonOrder(b.from || '') - seasonOrder(a.from || ''))[0];
-  return (current ?? mains.find((s) => !s.from && !s.to))?.logo ?? primaryFile(teamId);
+  const current = cur && mains.filter((s) => (s.from || s.to) && (!s.from || seasonOrder(s.from) <= seasonOrder(cur)) && (!s.to || seasonOrder(cur) <= seasonOrder(s.to))).sort((a, b) => seasonOrder(b.from || '') - seasonOrder(a.from || ''))[0];
+  return (current || mains.find((s) => !s.from && !s.to))?.logo ?? primaryFile(teamId);
 };
 
 /** Fall teams first (the long-running franchises), then the one-season Spring teams, newest first. */

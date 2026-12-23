@@ -54,7 +54,7 @@ describe('matchup notes', () => {
 });
 
 // @ts-expect-error plain JavaScript module served to the browser
-import { extraLogos, logoFile, seasonOrder, SEASON_COLORS, TEAM_COLORS, setTeamStyles, teamColors, logoSrc, primaryFile } from '../site/teams.js';
+import { extraLogos, logoFile, seasonOrder, SEASON_COLORS, TEAM_COLORS, setTeamStyles, setCurrentSeason, teamColors, logoSrc, primaryFile } from '../site/teams.js';
 import { existsSync } from 'node:fs';
 import { teamStyleSeed } from '../src/import/team-styles-seed.js';
 
@@ -73,11 +73,15 @@ describe('team logos', () => {
     expect(logoFile('whalers', '2026-fall', 'primary', extras)).toBe('whalers.png');
     expect(logoFile('whalers', '', 'jersey', extras)).toBe('whalers.png');
   });
-  it('with no season, uses the current main logo, else the all-time logo', () => {
+  it('with no season, uses a main logo only if it covers the current season', () => {
     const cur = { whalers: [{ file: 'w-now.png', kind: 'jersey', from: '2024-fall' }, { file: 'w-old.png', kind: 'jersey', from: '2022-fall', to: '2024-spring' }] };
+    expect(logoFile('whalers', '', 'primary', cur)).toBe('whalers.png'); // no current season known
+    setCurrentSeason('2026-fall');
     expect(logoFile('whalers', '', 'primary', cur)).toBe('w-now.png');
+    expect(logoFile('whalers', '', 'primary', { whalers: [cur.whalers[1]] })).toBe('whalers.png');
+    expect(logoFile('whalers', '', 'primary', { whalers: [{ file: 'w-25.png', kind: 'jersey', from: '2025-fall', to: '2025-fall' }] })).toBe('whalers.png');
     expect(logoFile('whalers', '2026-fall', 'primary', cur)).toBe('whalers.png');
-    expect(logoFile('whalers', '', 'primary', { whalers: [{ file: 'w-old.png', kind: 'jersey', from: '2022-fall', to: '2024-spring' }] })).toBe('whalers.png');
+    setCurrentSeason('');
   });
   it('uses the newest extra of a kind that applies to the season, else the primary', () => {
     expect(logoFile('whalers', '2023-fall', 'jersey', extras)).toBe('whalers.png');

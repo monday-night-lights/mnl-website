@@ -48,7 +48,7 @@ async function drawList() {
 async function load() {
   const [setup, dir, all, tr] = await Promise.all([
     call('GET', `/seasons/${encodeURIComponent(S.id)}/setup`),
-    fetch((window.MNL && window.MNL.apiUrl) + '/players').then((r) => r.json()),
+    fetch((window.MNL && window.MNL.apiUrl) + '/players', { cache: 'no-cache' }).then((r) => r.json()),
     call('GET', '/admin/seasons'),
     call('GET', `/seasons/${encodeURIComponent(S.id)}/player-trades`, undefined, { signedIn: false }),
   ]);

@@ -29,11 +29,16 @@ const app = document.getElementById('app');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cache = new Map();
+// Changes saved on this device add a tag to page reads, so the browser's kept copies of the old data are skipped.
+const dataTag = (path) => {
+  const v = localStorage.getItem('mnl.dv');
+  return v ? `${path.includes('?') ? '&' : '?'}_v=${v}` : '';
+};
 function api(path) {
   if (!cache.has(path)) {
     cache.set(
       path,
-      fetch(API + path).then(async (r) => {
+      fetch(API + path + dataTag(path)).then(async (r) => {
         const body = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(body.error || `The league server answered ${r.status}`);
         return body;

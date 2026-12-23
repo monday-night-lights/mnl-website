@@ -1,6 +1,6 @@
 // Player page: header with avatar and details, season tiles, last five games, a season-by-season table with
 // switches, and a game log you can point at any season. Plain JavaScript, no build step.
-import { teamLogo, playerAvatar, seasonOrder } from './teams.js';
+import { teamLogo, playerAvatar, seasonOrder, accentColor } from './teams.js';
 import { currentUser } from './auth.js';
 import { me } from './api-auth.js';
 import { positionLabel, dayName } from './profile.js';
@@ -66,17 +66,20 @@ export async function pagePlayer(ctx, id) {
     isAdmin = w?.isAdmin === true;
     canPhoto = !own && w?.isAdmin === true; // players change their own photo on their account page
   }
-  const header = `<header class="pp-head">
+  document.body.classList.add('has-hero');
+  const tc = accentColor(teamId, latest?.seasonId);
+  const header = `<div class="ph ph-team" style="--tc:${tc}">${stint?.jersey ? `<span class="ph-mark" aria-hidden="true">${esc(stint.jersey)}</span>` : ''}<div class="ph-in"><header class="pp-head">
     <div class="pp-photo">${playerAvatar({ playerId: id, name: p.displayName, jersey: stint?.jersey, teamId, seasonId: latest?.seasonId, size: 'lg' }, esc)}
       ${canPhoto ? '<button type="button" class="pp-photo-btn" data-photo-pick>Change photo</button><button type="button" class="pp-photo-btn alt" data-photo-remove>Remove</button><input type="file" accept="image/*" hidden data-photo-file>' : ''}</div>
     <div class="pp-id">
+      ${teamId || pos ? `<div class="kicker">${esc([team(teamId), isGoalie ? 'Goalie' : pos].filter(Boolean).join(' · '))}</div>` : ''}
       <div class="pp-title"><h1>${esc(p.displayName)}${stint?.jersey ? ` <span class="pp-num">#${esc(stint.jersey)}</span>` : ''}</h1>${teamId ? `<a class="pp-team" href="#/team/${esc(latest.seasonId)}/${esc(teamId)}" aria-label="${esc(team(teamId))}" title="${esc(team(teamId))}">${teamLogo(teamId, 'tl-row', latest.seasonId)}</a>` : ''}</div>
       <div class="pp-nick" data-nick></div>
-      ${isGm || isGoalie ? `<div class="pp-sub">${isGm ? '<span class="pp-gm" title="General manager: drafts and runs the team">GM</span>' : ''}${isGoalie ? '<span>Goalie</span>' : ''}</div>` : ''}
+      ${isGm ? `<div class="pp-sub">${isGm ? '<span class="pp-gm" title="General manager: drafts and runs the team">GM</span>' : ''}</div>` : ''}
       ${details.length ? `<dl class="pp-bio">${details.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
       ${aka.length ? `<p class="muted pp-aka">Also listed as ${esc(aka.join(', '))}</p>` : ''}
       ${own ? `<p class="pp-edit"><a href="#/signin">${details.length ? 'Edit your details' : 'Add your position, shoots, goal song and more'}</a></p>` : ''}
-    </div></header>`;
+    </div></header></div></div>`;
   if (!data.seasons.length) {
     app.innerHTML = `${header}${awardsShelf(data.awards, shortDate)}<p class="muted">No stats recorded yet.</p>`;
     wirePhoto(app, id);

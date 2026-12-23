@@ -151,3 +151,10 @@ export function playerAvatar({ playerId, name, jersey, teamId, seasonId, size = 
   const c = teamColors(teamId, seasonId);
   return `<span class="pl-av ${size}" aria-hidden="true" style="background:${c.primary};color:${c.alternate}">${esc(jersey || (name || '?').slice(0, 1).toUpperCase())}<img src="players/${encodeURIComponent(playerId)}.jpg" alt="" loading="lazy" onerror="this.remove()"></span>`;
 }
+
+/** The brighter of a team's two colors, for edges and tints on dark backgrounds (Whalers navy would vanish). */
+export function accentColor(teamId, seasonId = '') {
+  const lum = (h) => { const n = parseInt(h.replace('#', '').padEnd(6, '0').slice(0, 6), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); };
+  const c = teamColors(teamId, seasonId);
+  return lum(c.primary) >= 70 || lum(c.primary) >= lum(c.alternate) ? c.primary : c.alternate;
+}

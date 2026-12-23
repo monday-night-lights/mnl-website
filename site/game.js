@@ -141,12 +141,13 @@ export async function pageGame(ctx, gameId) {
   };
   const today = new Date().toLocaleDateString('en-CA');
   const status = final ? resultWord(g) : live ? 'Live now' : g.date < today ? 'Score pending' : 'Upcoming';
-  const scoreboard = `<section class="gm-board">
+  const nav = `<p class="gm-back"><a href="${sel}">&larr; Schedule &amp; results</a></p>`;
+  document.body.classList.add('has-hero');
+  const scoreboard = `<section class="gm-board"><div class="gm-in">${nav}
     <div class="gm-meta"><span class="gm-status${live ? ' live' : ''}">${esc(status)}</span><span>${esc(label)}</span></div>
     <div class="gm-teams">${head(g.awayTeamId, as, final && g.winnerTeamId === g.awayTeamId)}<div class="gm-at">${final || live ? '' : 'at'}</div>${head(g.homeTeamId, hs, final && g.winnerTeamId === g.homeTeamId)}</div>
-    <div class="gm-when">${esc(when)}${where ? `<div>${esc(where)}</div>` : ''}</div></section>`;
+    <div class="gm-when">${esc(when)}${where ? `<div>${esc(where)}</div>` : ''}</div></div></section>`;
 
-  const nav = `<p class="gm-back"><a href="${sel}">&larr; Schedule &amp; results</a></p>`;
 
   // ------------------------------------------------------------------ box score
   if (final || live) {
@@ -212,7 +213,7 @@ export async function pageGame(ctx, gameId) {
 
     const note = live ? '<p class="gm-live">Live. This page updates by itself every few seconds.</p>' : g.result === 'SO' ? '<p class="muted">Decided in a shootout. The shootout goal is not counted in the box score.</p>'
       : g.result === 'FORFEIT' ? '<p class="muted">This game was a forfeit.</p>' : '';
-    app.innerHTML = `${nav}${scoreboard}${note}
+    app.innerHTML = `${scoreboard}${note}
       ${summaryHtml}
       ${sections ? `<h2>Box score</h2><div class="gm-sw">${tabsHtml(g, tn, esc)}<div class="gm-cols">${sections}</div></div>` : (live ? '<p class="muted">Lineups have not been entered yet.</p>' : '<p class="muted pad">A detailed box score was not recorded for this game. The final score is above.</p>')}`;
     wireTabs(app);
@@ -256,7 +257,7 @@ export async function pageGame(ctx, gameId) {
   const view = (id) => { const r = rankOf[id]; return { id, name: tn(id), rank: r ? r.rank : 99, points: r ? r.points : 0, streak: r ? r.streak || 0 : 0 }; };
   const notes = matchupNotes(view(g.awayTeamId), view(g.homeTeamId), { playoffTeams: season ? season.playoffTeams : 0, inSeason: rows.some((r) => r.gamesRemaining > 0), meeting: lastMeeting(games, g.awayTeamId, g.homeTeamId, g.date) });
   const watch4 = notes.length ? `<h2>What to watch</h2><div class="card gm-pad">${notes.map((n) => `<div class="gm-note"><b>${esc(n.tag)}.</b> ${esc(n.text)}</div>`).join('')}</div>` : '';
-  app.innerHTML = `${nav}${scoreboard}
+  app.innerHTML = `${scoreboard}
     ${stake ? `<p class="muted">${esc(stake)}</p>` : ''}
     ${watch4}
     <h2>Matchup</h2>${compare}

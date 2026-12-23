@@ -109,7 +109,7 @@ export function setTeamStyles(styles = []) {
 /** Fetch the team styles once, before the first page draws. Never blocks the site for long or fails it. */
 export async function loadTeamStyles(apiUrl) {
   try {
-    const r = await fetch(`${apiUrl}/team-styles`, { signal: AbortSignal.timeout(3000) });
+    const r = await fetch(`${apiUrl}/team-styles`, { signal: AbortSignal.timeout(3000), cache: 'no-cache' });
     if (r.ok) setTeamStyles((await r.json()).styles);
   } catch {
     /* keep the built-in defaults */

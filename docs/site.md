@@ -37,3 +37,9 @@ of it. Pushing to `main` publishes `site/` and clears the CloudFront cache.
 4. Add a DNS CNAME `beta` pointing to the `site_cloudfront_domain` value.
 
 `mnlhl.com` itself is not touched.
+
+## Caching and versions
+
+- Every deploy copies `site/` and tags each local file reference with the commit (`app.js?v=<commit>`, imports too) using `scripts/stamp-site.ts`, so a new deploy can never be mixed with files a browser kept. `/version.txt` shows which commit is live.
+- Site files are uploaded with `Cache-Control: no-cache`, and CloudFront is cleared on each deploy.
+- When you save a change on a device, the site adds a tag to its data reads (`mnl.dv` in local storage), so pages show the change right away instead of a copy the browser kept for up to a minute. Reads of the player list and team logos always check for a newer copy.

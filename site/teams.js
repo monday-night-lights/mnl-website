@@ -52,11 +52,20 @@ export function extraLogos(teamId, seasonId, kind, extras = EXTRA_LOGOS) {
     .sort((a, b) => seasonOrder(b.from || '0000-spring') - seasonOrder(a.from || '0000-spring'));
 }
 
+/** The team's current main logo: a Main logo that has no end season (newest start wins), if it has one. */
+export function currentLogo(teamId, extras = EXTRA_LOGOS) {
+  return (extras[teamId] || [])
+    .filter((l) => l.kind === 'jersey' && !l.to)
+    .sort((a, b) => seasonOrder(b.from || '0000-spring') - seasonOrder(a.from || '0000-spring'))[0];
+}
+
 /**
  * The file to show: the primary logo, or (for kind 'jersey' or 'alternate' with a season) that season's
  * extra logo of that kind, falling back to the primary.
  */
 export function logoFile(teamId, seasonId = '', kind = 'primary', extras = EXTRA_LOGOS) {
+  // No season given: the team's current main logo (one with no end season), else the all-time logo.
+  if (kind === 'primary' && !seasonId) return currentLogo(teamId, extras)?.file || primaryFile(teamId);
   if (kind === 'primary' || !seasonId) return primaryFile(teamId);
   const hit = extraLogos(teamId, seasonId, kind, extras)[0];
   return hit ? hit.file : primaryFile(teamId);

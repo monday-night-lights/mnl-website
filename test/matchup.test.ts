@@ -73,6 +73,12 @@ describe('team logos', () => {
     expect(logoFile('whalers', '2026-fall', 'primary', extras)).toBe('whalers.png');
     expect(logoFile('whalers', '', 'jersey', extras)).toBe('whalers.png');
   });
+  it('with no season, uses the current main logo, else the all-time logo', () => {
+    const cur = { whalers: [{ file: 'w-now.png', kind: 'jersey', from: '2024-fall' }, { file: 'w-old.png', kind: 'jersey', from: '2022-fall', to: '2024-spring' }] };
+    expect(logoFile('whalers', '', 'primary', cur)).toBe('w-now.png');
+    expect(logoFile('whalers', '2026-fall', 'primary', cur)).toBe('whalers.png');
+    expect(logoFile('whalers', '', 'primary', { whalers: [{ file: 'w-old.png', kind: 'jersey', from: '2022-fall', to: '2024-spring' }] })).toBe('whalers.png');
+  });
   it('uses the newest extra of a kind that applies to the season, else the primary', () => {
     expect(logoFile('whalers', '2023-fall', 'jersey', extras)).toBe('whalers.png');
     expect(logoFile('whalers', '2025-fall', 'jersey', extras)).toBe('w-jersey-2024.png');

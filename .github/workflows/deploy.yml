@@ -69,7 +69,11 @@ jobs:
           BUCKET=$(tofu output -raw site_bucket)
           DIST=$(tofu output -raw site_distribution_id)
           # config.js is written by OpenTofu with the API address; leave it alone.
-          aws s3 sync ../site "s3://${BUCKET}" --delete --exclude config.js --exclude "players/*" --exclude "team-logos/*"
+          EXCL=(--exclude config.js --exclude "players/*" --exclude "team-logos/*")
+          aws s3 sync ../site "s3://${BUCKET}" --delete "${EXCL[@]}"
+          # Upload everything again with no-cache so browsers check for a newer copy each visit (cheap, they get a 304).
+          # sync alone would leave unchanged files without it, and an update could sit in a browser's cache.
+          aws s3 cp ../site "s3://${BUCKET}" --recursive --cache-control "no-cache" "${EXCL[@]}"
           aws cloudfront create-invalidation --distribution-id "${DIST}" --paths "/*" > /dev/null
       - name: Show outputs
         working-directory: infra

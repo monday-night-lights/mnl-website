@@ -168,8 +168,10 @@ span.rank { color: var(--muted); display: inline-block; min-width: 20px; margin-
 .brand.has-logo .brand-text { display: none; }
 .nw { white-space: nowrap; }
 .burger { display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
-.burger .b-close, .top.open .burger .b-open { display: none; }
-.top.open .burger .b-close { display: inline; }
+.burger path { transform-box: view-box; transform-origin: 12px 12px; transition: transform .25s ease, opacity .25s ease; }
+.top.open .burger .b-t { transform: translateY(6px) rotate(45deg); }
+.top.open .burger .b-m { opacity: 0; }
+.top.open .burger .b-b { transform: translateY(-6px) rotate(-45deg); }
 .navbtn { display: none; margin-left: auto; width: 42px; height: 36px; padding: 0 !important; align-items: center; justify-content: center; font: inherit; font-weight: 600; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); border-radius: 6px; padding: 7px 14px; cursor: pointer; }
 .top .acct { margin-left: auto; position: relative; font-size: 14px; }
 .top .acct-in { color: #fff; font-weight: 600; padding: 7px 14px; border: 1px solid rgba(255,255,255,.35); border-radius: 6px; display: inline-block; }
@@ -198,8 +200,9 @@ span.rank { color: var(--muted); display: inline-block; min-width: 20px; margin-
   .acct-in-i { display: block; }
   .acct-name, .acct-caret { display: none; }
   .acct-btn { padding: 3px; }
-  .top nav { display: none; grid-area: 2 / 1 / 3 / 4; flex-direction: column; gap: 2px; padding-top: 10px; }
-  .top.open nav { display: flex; }
+  .top nav { display: flex; grid-area: 2 / 1 / 3 / 4; flex-direction: column; flex-wrap: nowrap; gap: 2px; max-height: 0; overflow: hidden; opacity: 0; visibility: hidden; transition: max-height .25s ease, opacity .25s ease, padding .25s ease, visibility 0s linear .25s; }
+  .top.open nav { max-height: 420px; opacity: 1; visibility: visible; padding-top: 10px; transition-delay: 0s; }
+  @media (prefers-reduced-motion: reduce) { .top nav, .burger path { transition: none; } }
   .top nav a { padding: 11px 12px; font-size: 17px; }
   .top.open { flex-wrap: wrap; }
 }

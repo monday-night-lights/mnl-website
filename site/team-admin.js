@@ -18,13 +18,18 @@ export async function pageTeamStyles() {
     app.innerHTML = '<div class="sk"><h1>Team logos and colors</h1><div class="note">Only admins can open this page.</div></div>';
     return;
   }
-  const [{ styles, teams }, { seasons }] = await Promise.all([call('GET', '/team-styles', undefined, { signedIn: false }), call('GET', '/seasons', undefined, { signedIn: false })]);
-  S = { styles, teams, seasons: [...seasons].sort((a, b) => (a.id < b.id ? 1 : -1)), form: null };
+  const [{ styles, teams }, { seasons }, { teamSeasons }] = await Promise.all([
+    call('GET', '/team-styles', undefined, { signedIn: false }),
+    call('GET', '/seasons', undefined, { signedIn: false }),
+    call('GET', '/teams/seasons', undefined, { signedIn: false }),
+  ]);
+  S = { styles, teams, teamSeasons, seasons: [...seasons].sort((a, b) => (a.id < b.id ? 1 : -1)), form: null };
   draw();
 }
 
-const seasonSelect = (name, value, blank) =>
-  `<select class="field" name="${name}"><option value="">${blank}</option>${S.seasons.map((s) => `<option value="${esc(s.id)}"${s.id === value ? ' selected' : ''}>${esc(s.name || seasonName(s.id))}</option>`).join('')}</select>`;
+// Only the seasons this team played in (a value already saved stays listed so it is not lost).
+const seasonSelect = (teamId, name, value, blank) =>
+  `<select class="field" name="${name}"><option value="">${blank}</option>${S.seasons.filter((s) => s.id === value || (S.teamSeasons?.[teamId] ?? []).includes(s.id)).map((s) => `<option value="${esc(s.id)}"${s.id === value ? ' selected' : ''}>${esc(s.name || seasonName(s.id))}</option>`).join('')}</select>`;
 
 function formHtml(f) {
   const cur = f.id ? S.styles.find((s) => s.id === f.id) : null;
@@ -39,8 +44,8 @@ function formHtml(f) {
          <input class="field" name="label" placeholder="Label, like Home jersey" maxlength="60" value="${esc(cur?.label || '')}">
          <input type="file" name="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"> ${cur?.logo ? `<img src="${esc(logoSrc(cur.logo))}" alt="" style="height:40px">` : ''}</div>
          <small class="muted">${f.id ? 'Leave the file empty to keep the current image. ' : ''}A transparent PNG looks best. Big images are shrunk automatically.</small>`}
-    <div class="bar" style="margin-top:8px"><label>From ${seasonSelect('from', cur?.from, kind === 'primary' ? 'All time' : 'The start')}</label>
-      <label>Through ${seasonSelect('to', cur?.to, 'Still current')}</label></div>
+    <div class="bar" style="margin-top:8px"><label>From ${seasonSelect(f.teamId, 'from', cur?.from, kind === 'primary' ? 'All time' : 'The start')}</label>
+      <label>Through ${seasonSelect(f.teamId, 'to', cur?.to, 'Still current')}</label></div>
     <div class="bar" style="margin-top:8px"><button class="btn small primary" type="submit">Save</button> <button class="btn small" type="button" data-ts-cancel>Cancel</button></div>
   </form>`;
 }
@@ -48,15 +53,32 @@ function formHtml(f) {
 function draw() {
   app.innerHTML = `<div class="sk" style="max-width:900px"><h1>Team logos and colors</h1>
     <p class="muted">Logos and colors can be set for all time or for particular seasons. A jersey logo or colors with seasons only show in those seasons; the main logo is the fallback everywhere else.</p>
-    ${S.teams.map((t) => {
+    ${groups().map((g) => `<h2 class="muted" style="margin:28px 0 0;font-size:14px;text-transform:uppercase;letter-spacing:.06em">${esc(g.title)}</h2>${g.teams.map(teamBlock).join('')}`).join('')}</div>`;
+}
+
+/** Fall teams first (the long-running franchises), then the one-season Spring teams, newest first. */
+function groups() {
+  const played = (t) => S.teamSeasons?.[t.id] ?? [];
+  const spring = (t) => played(t).length > 0 && played(t).every((id) => id.endsWith('-spring'));
+  const latest = (t) => [...played(t)].sort().at(-1) ?? '';
+  const fall = S.teams.filter((t) => !spring(t)).sort((a, b) => a.name.localeCompare(b.name));
+  const sp = S.teams.filter(spring).sort((a, b) => (latest(a) < latest(b) ? 1 : -1));
+  return [{ title: 'Fall teams', teams: fall }, ...(sp.length ? [{ title: 'Spring teams', teams: sp }] : [])];
+}
+
+const spanText = (t) => {
+  const ids = S.teamSeasons?.[t.id] ?? [];
+  return ids.length === 1 ? ` <small class="muted">${esc(seasonName(ids[0]))}</small>` : '';
+};
+
+function teamBlock(t) {
       const rows = S.styles.filter((s) => s.teamId === t.id).sort((a, b) => (a.kind === 'colors') - (b.kind === 'colors') || (a.from || '').localeCompare(b.from || ''));
       const f = S.form?.teamId === t.id ? S.form : null;
-      return `<h2>${esc(t.name)}</h2><div class="card"><table><tbody>${rows.map((s) => `<tr>
+      return `<h2>${esc(t.name)}${spanText(t)}</h2><div class="card"><table><tbody>${rows.map((s) => `<tr>
         <td style="width:70px">${s.kind === 'colors' ? `<span style="display:inline-block;width:26px;height:26px;border-radius:50%;background:${esc(s.primary || '#888')};border:2px solid ${esc(s.alternate || '#888')}"></span>` : `<img src="${esc(logoSrc(s.logo))}" alt="" style="height:44px;max-width:64px;object-fit:contain">`}</td>
         <td class="l"><b>${KIND[s.kind]}</b>${s.label ? ` <span class="muted">${esc(s.label)}</span>` : ''}<br><small class="muted">${esc(span(s))}</small></td>
         <td class="table-actions"><button class="btn small" data-ts-edit="${esc(t.id)}|${esc(s.id)}">Change</button> <button class="btn small danger" data-ts-del="${esc(t.id)}|${esc(s.id)}">Delete</button></td></tr>`).join('') || '<tr><td class="muted">Nothing yet. The built-in main logo is used.</td></tr>'}</tbody></table></div>
       ${f ? formHtml(f) : `<div class="bar" style="margin-top:8px"><button class="btn small" data-ts-add="${esc(t.id)}">Add a logo</button> <button class="btn small" data-ts-addc="${esc(t.id)}">Add colors</button></div>`}`;
-    }).join('')}</div>`;
 }
 
 /** Shrink to at most `max` pixels on the long side and return a PNG data URL (keeps transparency). */

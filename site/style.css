@@ -596,3 +596,8 @@ body.has-hero main { padding-top: 0; }
 .lb td.strong b { font-size: 24px; color: #fff; }
 .lb tr.cut td { border-top: 2px dashed #e03a3e; }
 @media (max-width: 640px) { .ph { padding: 26px 16px 20px; } .lb-name { font-size: 18px; } .lb .rank { font-size: 20px; } }
+
+.ph .ph-ctl .muted, .ph .ph-ctl a { color: #d5dbe6; align-self: center; }
+.ph h1.team-h { display: flex; align-items: center; margin-top: 8px; }
+.ph .tl-head { width: 72px; height: 72px; margin-right: 18px; flex: none; }
+.ph-ctl .seg { background: rgba(7,11,20,.7); border-color: #3a4660; }

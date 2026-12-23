@@ -114,6 +114,26 @@ function pageHero({ kicker = '', title, sub = '', controls = '' }) {
   return `<div class="ph"><div class="ph-in">${kicker ? `<div class="kicker">${kicker}</div>` : ''}<h1>${title}</h1>${sub ? `<p class="ph-sub">${sub}</p>` : ''}${controls ? `<div class="ph-ctl">${controls}</div>` : ''}</div></div>`;
 }
 
+// Pages that start with a plain <h1> get the shared hero without each one being rewritten: the title and the
+// season/filter bar right under it move into it, and team pages take the team's color.
+const HERO_PAGES = new Set(['stats', 'leaders', 'schedule', 'team', 'players', 'history', 'trades', 'draft', 'awards', 'stars']);
+function heroify(page, a, b) {
+  const h1 = app.firstElementChild;
+  if (!HERO_PAGES.has(page) || !h1 || h1.tagName !== 'H1' || app.querySelector('.ph')) return;
+  const bar = h1.nextElementSibling?.classList.contains('bar') ? h1.nextElementSibling : null;
+  const picked = bar?.querySelector('select[data-season] option:checked')?.textContent || '';
+  const tid = page === 'team' ? b || a : '';
+  const hero = document.createElement('div');
+  hero.className = `ph${tid ? ' ph-team' : ''}`;
+  if (tid) hero.style.setProperty('--tc', accentColor(tid, b ? a : ''));
+  hero.innerHTML = `<div class="ph-in">${picked ? `<div class="kicker">${esc(picked)}</div>` : ''}<div class="ph-ctl"></div></div>`;
+  const inner = hero.firstElementChild;
+  inner.insertBefore(h1, inner.lastElementChild);
+  if (bar) { inner.lastElementChild.append(...bar.childNodes); bar.remove(); } else inner.lastElementChild.remove();
+  app.prepend(hero);
+  document.body.classList.add('has-hero');
+}
+
 function seasonNote(season) {
   return season.type === 'SPRING'
     ? '<p class="muted">Spring seasons are tracked on their own and do not count toward all-time stats.</p>'
@@ -430,6 +450,7 @@ async function route() {
     else if (page === 'awards') await pageAwards({ app, api, esc, shortDate }, a);
     else if (page === 'admin') (a === 'seasons' ? await pageSeasons(b) : a === 'awards' ? await pageAwardsAdmin() : a === 'teams' ? await pageTeamStyles(b) : await pageAdmin());
     else notFound();
+    heroify(page, a, b);
     clearTimeout(skelTimer);
   } catch (e) {
     clearTimeout(skelTimer);

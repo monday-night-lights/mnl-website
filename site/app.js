@@ -6,7 +6,7 @@ import { pageStats } from './stats.js';
 import { pagePlayer } from './player.js';
 import { pageGame } from './game.js';
 import { pageStars } from './stars.js';
-import { teamLogo, playerAvatar, loadTeamStyles } from './teams.js';
+import { teamLogo, playerAvatar, loadTeamStyles, accentColor } from './teams.js';
 import { pageDraft } from './draft.js';
 import { pageTrades } from './trades.js';
 import { currentUser } from './auth.js';
@@ -109,6 +109,11 @@ function seasonPicker(seasons, current, page) {
   return `<select data-season="${esc(page)}" aria-label="Season">${group('FALL', 'Fall seasons')}${group('SPRING', 'Spring seasons')}</select>`;
 }
 
+// Page hero shared by the inner pages: kicker, big title, a line of detail, and the page's own controls.
+function pageHero({ kicker = '', title, sub = '', controls = '' }) {
+  return `<div class="ph"><div class="ph-in">${kicker ? `<div class="kicker">${kicker}</div>` : ''}<h1>${title}</h1>${sub ? `<p class="ph-sub">${sub}</p>` : ''}${controls ? `<div class="ph-ctl">${controls}</div>` : ''}</div></div>`;
+}
+
 function seasonNote(season) {
   return season.type === 'SPRING'
     ? '<p class="muted">Spring seasons are tracked on their own and do not count toward all-time stats.</p>'
@@ -134,9 +139,8 @@ async function pageStandings(id) {
   const live = rows.some((r) => r.gamesRemaining > 0);
   const magic = (r) => (r.playoffStatus === 'Clinched' ? '<span class="muted">x</span>' : r.playoffStatus === 'Eliminated' ? '<span class="muted">–</span>' : r.magicNumber == null ? '<span class="muted">–</span>' : `<b>${r.magicNumber}</b>`);
   const body = rows.map((r, i) => {
-    const cut = i === season.playoffTeams && live ? ' class="cut"' : '';
-    const status = r.playoffStatus === 'Clinched' ? 'good' : r.playoffStatus === 'Eliminated' ? 'bad' : '';
-    return `<tr${cut}><td class="l"><span class="rank">${i + 1}</span> <a href="#/team/${esc(season.id)}/${esc(r.teamId)}">${teamLogo(r.teamId, 'tl-row', season.id)}${esc(names[r.teamId] || r.teamId)}</a></td>
+        const status = r.playoffStatus === 'Clinched' ? 'good' : r.playoffStatus === 'Eliminated' ? 'bad' : '';
+    return `<tr class="${i === 0 ? 'first' : ''}${i === season.playoffTeams && live ? ' cut' : ''}" style="--tc:${accentColor(r.teamId, season.id)}"><td class="l"><span class="rank">${i + 1}</span> <a href="#/team/${esc(season.id)}/${esc(r.teamId)}">${teamLogo(r.teamId, 'tl-row', season.id)}<span class="lb-name">${esc(names[r.teamId] || r.teamId)}</span></a></td>
       <td class="strong"><b>${r.points}</b></td><td>${r.gp}</td><td>${r.w}</td><td>${r.l}</td><td>${r.otw}</td><td>${r.otl}</td>
       <td>${pct(r.pointsPct)}</td><td>${r.gf}</td><td>${r.ga}</td><td>${signed(r.gd)}</td><td>${streak(r.streak)}</td>
       ${live ? `<td title="${r.clinchPoints != null ? `Clinches at ${r.clinchPoints} points` : ''}">${magic(r)}</td><td><span class="tag ${status}">${esc(r.playoffStatus)}</span></td>` : ''}</tr>`;
@@ -147,10 +151,10 @@ async function pageStandings(id) {
     { t: 'P%', title: 'Points percentage' }, { t: 'GF' }, { t: 'GA' }, { t: 'GD' }, { t: 'Strk', title: 'Streak' },
     ...(live ? [{ t: 'Magic #', title: 'Clinch number: any combination of points this team earns and points its rivals fail to earn that adds up to this number clinches a playoff spot. x means clinched.' }, { t: 'Playoffs' }] : []),
   ];
-  app.innerHTML = `<h1>Standings</h1>
-    <div class="bar">${seasonPicker(seasons, season, 'standings')}<span class="muted">${esc(season.name)}${live ? ` · top ${season.playoffTeams} make the playoffs` : ''}</span></div>
+  document.body.classList.add('has-hero');
+  app.innerHTML = `${pageHero({ kicker: esc(season.name), title: 'Standings', sub: live ? `Top ${season.playoffTeams} make the playoffs` : 'Final standings', controls: seasonPicker(seasons, season, 'standings') })}
     ${seasonNote(season)}
-    ${table(head, body)}
+    <div class="lb">${table(head, body)}</div>
     <ul class="key">
       <li><b>3 pts</b> for a regulation win</li>
       <li><b>2 pts</b> for an overtime or shootout win</li>
@@ -402,6 +406,7 @@ async function route() {
   const parts = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/').filter(Boolean);
   const [page = 'home', a, b, c, d] = parts;
   document.body.classList.toggle('is-home', page === 'home');
+  document.body.classList.remove('has-hero'); // a page that draws a hero turns this back on
   document.querySelectorAll('#nav a').forEach((el) => el.classList.toggle('on', el.dataset.nav === (page === 'team' ? 'standings' : page === 'leaders' ? 'stats' : page === 'game' ? 'schedule' : page === 'player' ? 'players' : page)));
   window.scrollTo(0, 0);
   // Show placeholders only if the page is not ready almost instantly, so cached pages do not flash.

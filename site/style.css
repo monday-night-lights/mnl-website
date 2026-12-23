@@ -561,3 +561,38 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
 #app > * { animation: page-in .2s ease-out; }
 @keyframes page-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .acct-menu, #app > *, .top nav a, .navbtn, .acct-in, .acct-btn, .sx-chips button, .btn, tbody tr { animation: none !important; transition: none !important; } }
+
+/* ---- Inner page hero and leaderboard (shares the home page look) ---- */
+.ph, .kicker, .lb-name, .lb .rank, .lb td.strong b { font-family: Oswald, "Arial Narrow", Impact, system-ui, sans-serif; }
+body.has-hero { overflow-x: clip; }
+body.has-hero main { padding-top: 0; }
+.ph { position: relative; overflow: hidden; margin: 0 calc(50% - 50vw) 22px; padding: 28px 16px 22px; border-bottom: 3px solid #e03a3e; background: linear-gradient(180deg, rgba(11,18,32,.35), #0b1220), repeating-linear-gradient(115deg, #16233d 0 14px, #121c31 14px 28px); }
+.ph-in { position: relative; max-width: 1008px; margin: 0 auto; }
+.kicker { color: #ff6b6e; letter-spacing: .14em; font-size: 15px; font-weight: 500; text-transform: uppercase; }
+.ph h1 { font: 700 clamp(36px, 6vw, 60px)/1 Oswald, "Arial Narrow", Impact, system-ui, sans-serif; text-transform: uppercase; margin: 6px 0 0; color: #fff; }
+.ph-sub { margin: 10px 0 0; color: #d5dbe6; }
+.ph-ctl { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.ph-ctl select { background: rgba(7,11,20,.7); border-color: #3a4660; font-weight: 600; }
+/* Player and team headers take the team's color. */
+.ph-team { background: linear-gradient(120deg, color-mix(in srgb, var(--tc) 55%, #0b1220), #0b1220 70%); }
+.ph-mark { position: absolute; right: 4%; top: -34px; font: 700 clamp(150px, 26vw, 260px)/1 Oswald, Impact, sans-serif; color: rgba(255,255,255,.07); pointer-events: none; }
+.ph-team .pp-head { margin: 0; }
+.ph-team .pl-av.lg { box-shadow: 0 0 0 3px rgba(255,255,255,.85); }
+.ph-team .pp-id h1 { font-size: clamp(32px, 5.5vw, 52px); margin: 2px 0 0; }
+.ph-team .pp-num { color: #ff6b6e; font-weight: 600; }
+.ph-team .pp-bio dt, .ph-team .pp-sub, .ph-team .pp-nick, .ph-team .pp-aka { color: #c3cddd; }
+.ph-team .pp-bio dd { color: #fff; }
+/* Standings as a leaderboard: big rank, uppercase team name, big points, team-color edge, red playoff cut line. */
+.lb .card { border-top: 3px solid #e03a3e; border-radius: 4px 4px 10px 10px; }
+.lb th { font-family: Oswald, system-ui, sans-serif; font-weight: 500; font-size: 13px; background: #0f1a2e; }
+.lb td { font-size: 16px; padding-top: 11px; padding-bottom: 11px; }
+.lb tr td:first-child { box-shadow: inset 5px 0 0 var(--tc, transparent); padding-left: 14px; }
+.lb .rank { font-size: 24px; font-weight: 600; color: #5d6b86; min-width: 30px; margin-right: 8px; text-align: center; }
+.lb tr.first .rank { color: #ff6b6e; }
+.lb tr.first td { background: rgba(224,58,62,.12); }
+.lb-name { font-size: 21px; font-weight: 600; text-transform: uppercase; letter-spacing: .01em; color: #fff; }
+.lb td a:hover { text-decoration: none; }
+.lb td a:hover .lb-name { color: #ff6b6e; }
+.lb td.strong b { font-size: 24px; color: #fff; }
+.lb tr.cut td { border-top: 2px dashed #e03a3e; }
+@media (max-width: 640px) { .ph { padding: 26px 16px 20px; } .lb-name { font-size: 18px; } .lb .rank { font-size: 20px; } }

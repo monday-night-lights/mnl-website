@@ -1,18 +1,20 @@
 // Commissioner screen: each team's logos and colors, for all time or for particular seasons.
 import { call } from './api-auth.js';
 import { gate, toast } from './account.js';
-import { logoSrc } from './teams.js';
+import { logoSrc, primaryFile } from './teams.js';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const KIND = { primary: 'Main logo', jersey: 'Jersey logo', alternate: 'Alternate jersey', other: 'Other logo', colors: 'Colors' };
+// Logos are Main, Alternate or Other. A main logo with seasons is stored as kind 'jersey' (the logo for those seasons); with none it is the all-time 'primary'.
+const KIND = { primary: 'Main logo', jersey: 'Main logo', alternate: 'Alternate logo', other: 'Other logo', colors: 'Colors' };
+const isMain = (k) => k === 'primary' || k === 'jersey';
 const seasonName = (id) => (id ? id.replace(/^(\d{4})-(\w)(\w*)$/, (_, y, a, b) => `${a.toUpperCase()}${b} ${y}`) : '');
 const span = (st) => (st.from || st.to ? (st.from === st.to ? seasonName(st.from) : `${st.from ? seasonName(st.from) : 'The start'} to ${st.to ? seasonName(st.to) : 'now'}`) : 'All time');
 
 let S = null; // { teams, styles, seasons, form: { teamId, id?, colors? , image? } | null }
 
-export async function pageTeamStyles() {
-  const who = await gate('#/admin/teams', 'manage team logos');
+export async function pageTeamStyles(teamId) {
+  const who = await gate(teamId ? `#/admin/teams/${teamId}` : '#/admin/teams', 'manage team logos');
   if (!who) return;
   if (!who.isAdmin) {
     app.innerHTML = '<div class="sk"><h1>Team logos and colors</h1><div class="note">Only admins can open this page.</div></div>';
@@ -23,7 +25,7 @@ export async function pageTeamStyles() {
     call('GET', '/seasons', undefined, { signedIn: false }),
     call('GET', '/teams/seasons', undefined, { signedIn: false }),
   ]);
-  S = { styles, teams, teamSeasons, seasons: [...seasons].sort((a, b) => (a.id < b.id ? 1 : -1)), form: null };
+  S = { styles, teams, teamSeasons, teamId, seasons: [...seasons].sort((a, b) => (a.id < b.id ? 1 : -1)), form: null };
   draw();
 }
 
@@ -40,21 +42,36 @@ function formHtml(f) {
     ${isColors
       ? `<div class="bar" style="margin-top:8px"><label>Main color <input type="color" name="primary" value="${esc(cur?.primary || '#1b2a3a')}"></label>
          <label>Second color <input type="color" name="alternate" value="${esc(cur?.alternate || '#ffffff')}"></label></div>`
-      : `<div class="bar" style="margin-top:8px"><select class="field" name="kind">${['primary', 'jersey', 'alternate', 'other'].map((k) => `<option value="${k}"${k === kind ? ' selected' : ''}>${KIND[k]}</option>`).join('')}</select>
-         <input class="field" name="label" placeholder="Label, like Home jersey" maxlength="60" value="${esc(cur?.label || '')}">
+      : `<div class="bar" style="margin-top:8px"><select class="field" name="kind">${[['main', 'Main logo'], ['alternate', 'Alternate logo'], ['other', 'Other logo']].map(([k, n]) => `<option value="${k}"${(isMain(kind) ? 'main' : kind) === k ? ' selected' : ''}>${n}</option>`).join('')}</select>
+         <input class="field" name="label" placeholder="Label (optional)" maxlength="60" value="${esc(cur?.label || '')}">
          <input type="file" name="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"> ${cur?.logo ? `<img src="${esc(logoSrc(cur.logo))}" alt="" style="height:40px">` : ''}</div>
          <small class="muted">${f.id ? 'Leave the file empty to keep the current image. ' : ''}A transparent PNG looks best. Big images are shrunk automatically.</small>`}
-    <div class="bar" style="margin-top:8px"><label>From ${seasonSelect(f.teamId, 'from', cur?.from, kind === 'primary' ? 'All time' : 'The start')}</label>
+    <div class="bar" style="margin-top:8px"><label>From ${seasonSelect(f.teamId, 'from', cur?.from, isMain(kind) ? 'All time' : 'The start')}</label>
       <label>Through ${seasonSelect(f.teamId, 'to', cur?.to, 'Still current')}</label></div>
     <div class="bar" style="margin-top:8px"><button class="btn small primary" type="submit">Save</button> <button class="btn small" type="button" data-ts-cancel>Cancel</button></div>
   </form>`;
 }
 
 function draw() {
-  app.innerHTML = `<div class="sk" style="max-width:900px"><h1>Team logos and colors</h1>
-    <p class="muted">Logos and colors can be set for all time or for particular seasons. A jersey logo or colors with seasons only show in those seasons; the main logo is the fallback everywhere else.</p>
-    ${groups().map((g) => `<h2 class="muted" style="margin:28px 0 0;font-size:14px;text-transform:uppercase;letter-spacing:.06em">${esc(g.title)}</h2>${g.teams.map(teamBlock).join('')}`).join('')}</div>`;
+  if (S.teamId) return drawTeam(S.teams.find((t) => t.id === S.teamId));
+  drawList();
 }
+
+/** The list of teams: Fall teams first, then the one-season Spring teams, newest first. Click one to manage it. */
+function drawList() {
+  app.innerHTML = `<div class="sk" style="max-width:900px"><h1>Teams</h1>
+    <p class="muted">Pick a team to manage its logos and colors.</p>
+    ${groups().map((g) => `<h2 class="muted" style="margin:24px 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:.06em">${esc(g.title)}</h2>
+      <div class="card"><table><tbody>${g.teams.map((t) => `<tr>
+        <td style="width:56px"><img src="${esc(logoSrc(mainLogo(t.id)))}" alt="" style="height:36px;max-width:48px;object-fit:contain" onerror="this.style.visibility='hidden'"></td>
+        <td class="l"><b>${esc(t.name)}</b>${spanText(t)}</td>
+        <td class="table-actions"><a class="btn small" href="#/admin/teams/${esc(t.id)}">Edit</a></td></tr>`).join('')}</tbody></table></div>`).join('')}</div>`;
+}
+
+const mainLogo = (teamId) => {
+  const mains = S.styles.filter((s) => s.teamId === teamId && isMain(s.kind) && s.logo);
+  return (mains.find((s) => !s.from && !s.to) ?? mains[0])?.logo ?? primaryFile(teamId);
+};
 
 /** Fall teams first (the long-running franchises), then the one-season Spring teams, newest first. */
 function groups() {
@@ -71,14 +88,22 @@ const spanText = (t) => {
   return ids.length === 1 ? ` <small class="muted">${esc(seasonName(ids[0]))}</small>` : '';
 };
 
-function teamBlock(t) {
-      const rows = S.styles.filter((s) => s.teamId === t.id).sort((a, b) => (a.kind === 'colors') - (b.kind === 'colors') || (a.from || '').localeCompare(b.from || ''));
-      const f = S.form?.teamId === t.id ? S.form : null;
-      return `<h2>${esc(t.name)}${spanText(t)}</h2><div class="card"><table><tbody>${rows.map((s) => `<tr>
-        <td style="width:70px">${s.kind === 'colors' ? `<span style="display:inline-block;width:26px;height:26px;border-radius:50%;background:${esc(s.primary || '#888')};border:2px solid ${esc(s.alternate || '#888')}"></span>` : `<img src="${esc(logoSrc(s.logo))}" alt="" style="height:44px;max-width:64px;object-fit:contain">`}</td>
-        <td class="l"><b>${KIND[s.kind]}</b>${s.label ? ` <span class="muted">${esc(s.label)}</span>` : ''}<br><small class="muted">${esc(span(s))}</small></td>
-        <td class="table-actions"><button class="btn small" data-ts-edit="${esc(t.id)}|${esc(s.id)}">Change</button> <button class="btn small danger" data-ts-del="${esc(t.id)}|${esc(s.id)}">Delete</button></td></tr>`).join('') || '<tr><td class="muted">Nothing yet. The built-in main logo is used.</td></tr>'}</tbody></table></div>
-      ${f ? formHtml(f) : `<div class="bar" style="margin-top:8px"><button class="btn small" data-ts-add="${esc(t.id)}">Add a logo</button> <button class="btn small" data-ts-addc="${esc(t.id)}">Add colors</button></div>`}`;
+/** One team's page: its logos and colors. */
+function drawTeam(t) {
+  if (!t) {
+    app.innerHTML = '<div class="sk"><p><a href="#/admin/teams">&larr; All teams</a></p><div class="note">No such team.</div></div>';
+    return;
+  }
+  const rows = S.styles.filter((s) => s.teamId === t.id).sort((a, b) => (a.kind === 'colors') - (b.kind === 'colors') || (a.from || '').localeCompare(b.from || ''));
+  const f = S.form?.teamId === t.id ? S.form : null;
+  app.innerHTML = `<div class="sk" style="max-width:900px"><p><a href="#/admin/teams">&larr; All teams</a></p>
+    <h1>${esc(t.name)}${spanText(t)}</h1>
+    <p class="muted">Logos and colors can be set for all time or for particular seasons. The main logo with no seasons is the fallback everywhere else.</p>
+    <div class="card"><table><tbody>${rows.map((s) => `<tr>
+      <td style="width:70px">${s.kind === 'colors' ? `<span style="display:inline-block;width:26px;height:26px;border-radius:50%;background:${esc(s.primary || '#888')};border:2px solid ${esc(s.alternate || '#888')}"></span>` : `<img src="${esc(logoSrc(s.logo))}" alt="" style="height:44px;max-width:64px;object-fit:contain">`}</td>
+      <td class="l"><b>${KIND[s.kind]}</b>${s.kind === 'other' && s.label ? ` <span class="muted">${esc(s.label)}</span>` : ''}<br><small class="muted">${esc(span(s))}</small></td>
+      <td class="table-actions"><button class="btn small" data-ts-edit="${esc(t.id)}|${esc(s.id)}">Change</button> <button class="btn small danger" data-ts-del="${esc(t.id)}|${esc(s.id)}">Delete</button></td></tr>`).join('') || '<tr><td class="muted">Nothing yet. The built-in main logo is used.</td></tr>'}</tbody></table></div>
+    ${f ? formHtml(f) : `<div class="bar" style="margin-top:8px"><button class="btn small" data-ts-add="${esc(t.id)}">Add a logo</button> <button class="btn small" data-ts-addc="${esc(t.id)}">Add colors</button></div>`}</div>`;
 }
 
 /** Shrink to at most `max` pixels on the long side and return a PNG data URL (keeps transparency). */
@@ -138,7 +163,8 @@ document.addEventListener('submit', async (e) => {
   try {
     if (colors) Object.assign(body, { kind: 'colors', primary: v('primary'), alternate: v('alternate') });
     else {
-      Object.assign(body, { kind: v('kind'), label: v('label') || null });
+      const kind = v('kind') === 'main' ? (body.from || body.to ? 'jersey' : 'primary') : v('kind');
+      Object.assign(body, { kind, label: v('label') || null });
       const file = form.elements.file.files[0];
       if (file) body.image = await toPng(file);
       else if (!id) throw new Error('Choose a logo image first');

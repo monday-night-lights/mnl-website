@@ -345,7 +345,7 @@ async function drawAccount() {
   }
   const user = currentUser();
   if (!user) {
-    box.innerHTML = '<a class="acct-in" href="#/signin">Sign in</a>';
+    box.innerHTML = '<a class="acct-in" href="#/signin" aria-label="Sign in"><svg class="acct-in-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span class="acct-in-t">Sign in</span></a>';
     return;
   }
   const first = (user.name || user.email || '').split(/[ @]/)[0];

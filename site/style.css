@@ -612,3 +612,14 @@ body.has-hero main { padding-top: 0; }
 .ph-compact { padding: 20px 16px 16px; margin-bottom: 18px; }
 .ph-compact h1 { font-size: clamp(30px, 5vw, 42px); }
 .sk { margin-left: auto; margin-right: auto; }
+
+/* Mid widths (a phone turned sideways, small tablets): keep the header on one line by tightening it. */
+@media (min-width: 721px) and (max-width: 1000px) {
+  .top { flex-wrap: nowrap; gap: 0 14px; padding: 8px 14px; }
+  .brand-logo { height: 32px; }
+  .top nav { flex-wrap: nowrap; gap: 0; }
+  .top nav a { padding: 6px 8px; font-size: 15px; }
+  .acct-name, .acct-caret { display: none; }
+  .acct-btn { padding: 3px; }
+}
+@media (min-width: 721px) and (max-height: 500px) { .top { padding-top: 6px; padding-bottom: 6px; } }

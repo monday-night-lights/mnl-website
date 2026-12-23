@@ -96,10 +96,17 @@ function drawTeam(t) {
   }
   const rows = S.styles.filter((s) => s.teamId === t.id).sort((a, b) => (a.kind === 'colors') - (b.kind === 'colors') || (a.from || '').localeCompare(b.from || ''));
   const f = S.form?.teamId === t.id ? S.form : null;
+  // The team's original crest (the defunct NHL logo) is the all-time fallback until a main logo with no seasons replaces it. Teams with no built-in image drop this row.
+  const replaced = rows.some((s) => s.kind === 'primary' && s.logo && !s.from && !s.to);
+  const builtIn = replaced
+    ? ''
+    : `<tr><td style="width:70px"><img src="${esc(logoSrc(primaryFile(t.id)))}" alt="" style="height:44px;max-width:64px;object-fit:contain" onerror="this.closest('tr').remove()"></td>
+      <td class="l"><b>Main logo</b> <span class="muted">Original crest</span><br><small class="muted">All time (used wherever no other logo applies)</small></td>
+      <td class="table-actions"><small class="muted">Built in</small></td></tr>`;
   app.innerHTML = `<div class="sk" style="max-width:900px"><p><a href="#/admin/teams">&larr; All teams</a></p>
     <h1>${esc(t.name)}${spanText(t)}</h1>
     <p class="muted">Logos and colors can be set for all time or for particular seasons. The main logo with no seasons is the fallback everywhere else.</p>
-    <div class="card"><table><tbody>${rows.map((s) => `<tr>
+    <div class="card"><table><tbody>${builtIn}${rows.map((s) => `<tr>
       <td style="width:70px">${s.kind === 'colors' ? `<span style="display:inline-block;width:26px;height:26px;border-radius:50%;background:${esc(s.primary || '#888')};border:2px solid ${esc(s.alternate || '#888')}"></span>` : `<img src="${esc(logoSrc(s.logo))}" alt="" style="height:44px;max-width:64px;object-fit:contain">`}</td>
       <td class="l"><b>${KIND[s.kind]}</b>${s.kind === 'other' && s.label ? ` <span class="muted">${esc(s.label)}</span>` : ''}<br><small class="muted">${esc(span(s))}</small></td>
       <td class="table-actions"><button class="btn small" data-ts-edit="${esc(t.id)}|${esc(s.id)}">Change</button> <button class="btn small danger" data-ts-del="${esc(t.id)}|${esc(s.id)}">Delete</button></td></tr>`).join('') || '<tr><td class="muted">Nothing yet. The built-in main logo is used.</td></tr>'}</tbody></table></div>

@@ -420,6 +420,16 @@ function closeAcct() {
 
 const navPill = setupNavPill();
 
+// Fantasy is a Fall game: its link and pages exist only while the current season is a Fall season.
+const fantasyLive = () => seasonsData().then((seasons) => {
+  const current = [...seasons].sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? '') || b.year - a.year)[0];
+  return current?.type === 'FALL';
+}).catch(() => false);
+fantasyLive().then((on) => {
+  const link = document.querySelector('#nav a[data-nav="fantasy"]');
+  if (link && link.hidden === on) { link.hidden = !on; navPill.sync(); }
+});
+
 function closeMenu() {
   document.querySelector('.top').classList.remove('open');
   const nb = document.getElementById('navbtn');
@@ -456,7 +466,7 @@ async function route() {
     if (page === 'home') await pageHome({ app, api, fresh, esc, clock, longDate, shortDate, byPlayer, streak, signed, seasonsData });
     else if (page === 'game') (a ? await pageGame({ app, api, fresh, esc, clock, longDate, shortDate, streak, signed, n2, seasonsData }, a) : notFound());
     else if (page === 'stars') await pageStars({ app, api, fresh, esc, longDate, pickSeason, seasonPicker, empty }, a, b);
-    else if (page === 'fantasy') await pageFantasy({ app, api, fresh, esc, longDate, pickSeason, seasonPicker, empty }, a, b, c);
+    else if (page === 'fantasy') (await fantasyLive() ? await pageFantasy({ app, api, fresh, esc, longDate, pickSeason, seasonPicker, empty }, a, b, c) : notFound());
     else if (page === 'standings') await pageStandings(a);
     else if (page === 'stats' || page === 'leaders') await pageStats({ app, api, esc, n2, pickSeason, seasonPicker, seasonNote, teamNames, byPlayer, empty }, a, { playoffs: [b, c].includes('playoffs'), subs: [b, c].includes('subs') });
     else if (page === 'schedule') await pageSchedule(a, { playoffs: b === 'playoffs' || c === 'playoffs', team: b === 'team' ? c : d });

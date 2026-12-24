@@ -16,14 +16,18 @@ export async function pageFantasy(ctx, seasonId, b, c) {
   const { app, esc, api, pickSeason, seasonPicker, empty } = ctx;
   const pickem = b === 'pickem';
   const date = pickem ? c : b;
-  const { seasons, season } = await pickSeason(seasonId);
-  if (!season) return empty();
-  const tabs = `<span class="seg"><button type="button" data-go="#/fantasy/${esc(season.id)}"${pickem ? '' : ' class="on"'}>Daily</button><button type="button" data-go="#/fantasy/${esc(season.id)}/pickem"${pickem ? ' class="on"' : ''}>Pick'Em</button></span>`;
-  const head = (extra = '') => `<h1>Fantasy</h1><div class="bar">${seasonPicker(seasons, season, 'fantasy')}${tabs}${extra}</div>`;
-  if (season.type !== 'FALL') {
-    app.innerHTML = `${head()}<p class="muted">${pickem ? "Pick'Em" : 'Daily fantasy'} is played in Fall seasons only. Pick a Fall season above.</p>`;
+  const all = await pickSeason(seasonId);
+  // Fantasy only ever shows Fall seasons, so Spring never appears here.
+  const seasons = all.seasons.filter((s) => s.type === 'FALL');
+  let season = all.season;
+  if (!season || season.type !== 'FALL') {
+    season = seasons[0];
+    if (!season) return empty();
+    location.replace(`#/fantasy/${season.id}${b === 'pickem' ? '/pickem' : ''}`);
     return;
   }
+  const tabs = `<span class="seg"><button type="button" data-go="#/fantasy/${esc(season.id)}"${pickem ? '' : ' class="on"'}>Daily</button><button type="button" data-go="#/fantasy/${esc(season.id)}/pickem"${pickem ? ' class="on"' : ''}>Pick'Em</button></span>`;
+  const head = (extra = '') => `<h1>Fantasy</h1><div class="bar">${seasonPicker(seasons, season, 'fantasy')}${tabs}${extra}</div>`;
   const [{ games }, teamData] = await Promise.all([api(`/seasons/${season.id}/games`), api(`/seasons/${season.id}/standings`).catch(() => ({ teams: [] }))]);
   // Daily fantasy is regular season only; Pick'Em covers every game in the Fall season, playoffs too.
   const nights = [...new Set(games.filter((g) => pickem || g.type === 'REGULAR').map((g) => g.date))].sort();

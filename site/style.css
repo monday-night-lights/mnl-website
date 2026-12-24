@@ -660,3 +660,4 @@ body.has-hero main { padding-top: 0; }
 .pk-btn:disabled { cursor: default; opacity: .95; }
 .pk-team { display: flex; flex-direction: column; align-items: center; gap: 4px; line-height: 1.2; }
 .pk-team .tl-row { margin: 0; }
+#nav a[hidden] { display: none; }

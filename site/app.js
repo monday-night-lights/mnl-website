@@ -440,7 +440,7 @@ async function route() {
   const skelTimer = SKELETON_PAGES.has(page) ? setTimeout(() => { app.innerHTML = `<div class="sk-page" aria-hidden="true">${skeleton(page)}</div>`; }, 120) : 0;
   try {
     await stylesReady;
-    if (page === 'home') await pageHome({ app, api, fresh, esc, clock, longDate, shortDate, byPlayer, streak, signed, seasonsData, signedIn: Boolean(currentUser()) });
+    if (page === 'home') await pageHome({ app, api, fresh, esc, clock, longDate, shortDate, byPlayer, streak, signed, seasonsData });
     else if (page === 'game') (a ? await pageGame({ app, api, fresh, esc, clock, longDate, shortDate, streak, signed, n2, seasonsData }, a) : notFound());
     else if (page === 'stars') await pageStars({ app, api, fresh, esc, longDate, pickSeason, seasonPicker, empty }, a, b);
     else if (page === 'standings') await pageStandings(a);

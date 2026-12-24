@@ -184,7 +184,6 @@ export async function pageHome(ctx) {
     const view = (id) => { const r = rankOf[id]; return { id, name: tn(id), rank: r ? r.rank : 99, points: r ? r.points : 0, streak: r ? r.streak || 0 : 0 }; };
     const inSeason = rows.some((r) => r.gamesRemaining > 0);
     const notesFor = (g) => matchupNotes(view(g.awayTeamId), view(g.homeTeamId), { playoffTeams: season.playoffTeams, inSeason, meeting: lastMeeting(games, g.awayTeamId, g.homeTeamId, g.date) });
-    const user = ctx.signedIn;
     const card = (g) => {
       const final = g.status === 'FINAL';
       const live = g.status === 'LIVE';
@@ -195,8 +194,8 @@ export async function pageHome(ctx) {
         : g.date < todayIso ? `<span>${esc(shortDate(g.date))} · Pending</span>` : `<span class="hg-time">${esc(shortDate(g.date))}</span>`;
       const where = [g.time ? clock(g.time) : '', g.rink ? `${g.rink} rink` : ''].filter(Boolean).join(' · ');
       const notes = g.status === 'SCHEDULED' && g.date >= todayIso ? notesFor(g).slice(0, 2).map((n) => `<div><b>${esc(n.tag)}.</b> ${esc(n.text)}</div>`).join('') : '';
-      const cta = g.status !== 'FINAL' && g.time ? `<a class="hg-score" href="#/score/${esc(g.id)}" data-game="${esc(g.id)}" ${scoreWindowOpen(g) ? '' : 'hidden'}>${user ? 'Keep score' : 'Sign in to keep score'}</a>` : '';
-      return `<div class="hg-cell"><a class="hg-card${live ? ' is-live' : ''}" href="#/game/${esc(g.id)}">
+      const cta = g.status !== 'FINAL' && g.time ? `<a class="hg-score" href="#/score/${esc(g.id)}" data-game="${esc(g.id)}" ${scoreWindowOpen(g) ? '' : 'hidden'}>Keep score</a>` : '';
+      return `<div class="hg-cell${live ? ' is-live' : ''}"><a class="hg-card" href="#/game/${esc(g.id)}">
         <div class="hg-top"><span>${status}</span><span>${esc(where)}</span></div>
         ${line(g.awayTeamId, g.awayScore, final && g.winnerTeamId === g.awayTeamId)}
         ${line(g.homeTeamId, g.homeScore, final && g.winnerTeamId === g.homeTeamId)}

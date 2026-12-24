@@ -118,3 +118,18 @@ body.is-home main { width: 100%; }
 .hg-name { display: flex; align-items: center; }
 .hg-note > div + div { margin-top: 6px; }
 .hg-note b { color: #ff6b6e; font-weight: 600; }
+
+.hg-cell { position: relative; z-index: 0; display: flex; flex-direction: column; background: rgba(19,29,50,.92); border: 1px solid #2c3a5c; border-radius: 12px; overflow: hidden; }
+.hg-cell:hover, .hg-cell:has(.hg-card:hover) { border-color: #e03a3e; }
+.hg-cell.is-live { border-color: #7ee0a1; }
+.hg-cell .hg-card { flex: 1; background: none; border: 0; border-radius: 0; }
+.hg-score[hidden] { display: none; }
+.home a.hg-score:hover { color: #fff; filter: brightness(1.1); }
+
+@property --rb { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes rb-spin { to { --rb: 360deg; } }
+.hg-score { --rainbow: conic-gradient(from var(--rb), #ff3b3b, #ff9f1c, #ffe600, #3bdc6a, #19c3ff, #5b5bff, #c13bff, #ff3b3b);
+  position: absolute; right: 20px; bottom: 15px; color: #fff; font-size: 14px; font-weight: 700; line-height: 1; padding: 8px 14px; border-radius: 8px;
+  border: 2px solid transparent; background: linear-gradient(#e03a3e, #c42b2f) padding-box, var(--rainbow) border-box; animation: rb-spin 3s linear infinite; }
+.hg-score::before { content: ''; position: absolute; inset: -4px; z-index: -1; border-radius: 12px; background: var(--rainbow); filter: blur(8px); opacity: .6; }
+@media (prefers-reduced-motion: reduce) { .hg-score { animation-duration: 12s; } }

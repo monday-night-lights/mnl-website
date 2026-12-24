@@ -8,7 +8,7 @@ The score and goals come from the live scorekeeper, so nothing is typed twice.
 | Overlay page (OBS browser source) | `overlay.html#/scorebug` |
 | Last goal lower third (second browser source) | `overlay.html#/lower-third` |
 | One particular game | add `?game=<gameId>` |
-| Period and skaters on the ice | the **Stream** tab of the scorekeeper, with a live preview under the controls |
+| Period and skaters on the ice | the **Stream** tab of the scorekeeper, with a live preview above the controls |
 | Data it polls every second | `GET /broadcast/now` (public, read-only) |
 
 In OBS, add a Browser source with the overlay address, 1920 x 1080. The background is

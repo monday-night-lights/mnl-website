@@ -57,9 +57,9 @@
 @media (max-width: 640px) { .board .sc { font-size: 34px; } }
 
 /* Stream tab preview: the 750 x 128 scorebug (40px in from the overlay's corner) shrunk to the column. */
-.sk-preview { padding-top: 0; }
+.sk-preview { padding-top: 0; margin-bottom: 14px; }
 .bug-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: 770 / 148; margin-top: 6px; border-radius: 10px; background: #8aa0b0; }
 .bug-frame iframe { position: absolute; top: 0; left: 0; width: 800px; height: 200px; border: 0; pointer-events: none; color-scheme: normal; transform-origin: 0 0; }
 .lower-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: 940 / 200; margin-top: 8px; border-radius: 10px; background: #8aa0b0; }
-.lower-frame[hidden] { display: none; }
+.lower-frame::before { content: "Lower third is off"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #14202b; font-size: 13px; }
 .lower-frame iframe { position: absolute; top: 0; left: 0; width: 940px; height: 200px; border: 0; pointer-events: none; color-scheme: normal; transform-origin: 0 0; }

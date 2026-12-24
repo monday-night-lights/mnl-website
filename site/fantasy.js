@@ -17,25 +17,25 @@ export async function pageFantasy(ctx, seasonId, b, c) {
   const pickem = b === 'pickem';
   const date = pickem ? c : b;
   const all = await pickSeason(seasonId);
-  // Fantasy only ever shows Fall seasons, so Spring never appears here.
-  const seasons = all.seasons.filter((s) => s.type === 'FALL');
-  let season = all.season;
-  if (!season || season.type !== 'FALL') {
-    season = seasons[0];
-    if (!season) return empty();
-    location.replace(`#/fantasy/${season.id}${b === 'pickem' ? '/pickem' : ''}`);
-    return;
-  }
+  // Fantasy is a Fall game and only ever shows the latest Fall season: live while it runs, then its final
+  // results until the next Fall season starts. Spring never appears here.
+  const falls = all.seasons.filter((s) => s.type === 'FALL').sort((x, y) => (y.startDate ?? '').localeCompare(x.startDate ?? '') || y.year - x.year);
+  const season = falls[0];
+  if (!season) return empty();
+  const seasons = [season];
   const tabs = `<span class="seg"><button type="button" data-go="#/fantasy/${esc(season.id)}"${pickem ? '' : ' class="on"'}>Daily</button><button type="button" data-go="#/fantasy/${esc(season.id)}/pickem"${pickem ? ' class="on"' : ''}>Pick'Em</button></span>`;
   const head = (extra = '') => `<h1>Fantasy</h1><div class="bar">${seasonPicker(seasons, season, 'fantasy')}${tabs}${extra}</div>`;
   const [{ games }, teamData] = await Promise.all([api(`/seasons/${season.id}/games`), api(`/seasons/${season.id}/standings`).catch(() => ({ teams: [] }))]);
   // Daily fantasy is regular season only; Pick'Em covers every game in the Fall season, playoffs too.
   const nights = [...new Set(games.filter((g) => pickem || g.type === 'REGULAR').map((g) => g.date))].sort();
   if (!nights.length) {
-    app.innerHTML = `${head()}<p class="muted">No games are scheduled for ${esc(season.name)} yet.</p>`;
+    app.innerHTML = `${head()}<p class="muted">Fantasy opens once the ${esc(season.name)} schedule is published.</p>`;
     return;
   }
   const today = todayET();
+  // After the last game night this is the final results page, until the next Fall season is published.
+  const over = nights.every((n) => n < today);
+  const finalNote = over ? `<div class="note fa-status">Final results from ${esc(season.name)}. Fantasy returns with the next Fall season.</div>` : '';
   const night = nights.includes(date) ? date : nights.find((d) => d >= today) || nights[nights.length - 1];
   const picker = `<select class="pick" data-fa-night aria-label="Game night">${nights.map((n) => `<option value="${esc(n)}"${n === night ? ' selected' : ''}>${esc(ctx.longDate(n))}</option>`).join('')}</select>`;
   const teamName = (id) => (teamData.teams.find((t) => t.id === id) || {}).name || id;
@@ -47,7 +47,7 @@ export async function pageFantasy(ctx, seasonId, b, c) {
   const rerender = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
   const toNight = (e) => { location.hash = `#/fantasy/${season.id}${pickem ? '/pickem' : ''}/${e.target.value}`; };
   if (pickem) {
-    app.innerHTML = `${head(picker)}<div id="fa-play"></div><h2>Season standings</h2><div id="fa-table"></div>`;
+    app.innerHTML = `${head(picker)}${finalNote}<div id="fa-play"></div><h2>Season standings</h2><div id="fa-table"></div>`;
     app.querySelector('[data-fa-night]').addEventListener('change', toNight);
     await pickemView({ app, ctx, season, night, signedIn, teamName, call, toast, rerender });
     return;
@@ -59,7 +59,7 @@ export async function pageFantasy(ctx, seasonId, b, c) {
   const detail = await call('GET', `/seasons/${encodeURIComponent(season.id)}/fantasy/${night}`, undefined, { signedIn }).catch(() => call('GET', `/seasons/${encodeURIComponent(season.id)}/fantasy/${night}`, undefined, { signedIn: false }));
   const pr = table.prizes;
 
-  app.innerHTML = `${head(picker)}
+  app.innerHTML = `${head(picker)}${finalNote}
     <ul class="key fa-rules">
       <li>Every Monday pick <b>5 skaters and 1 goalie</b> from the teams playing. Picks close at <b>9pm Eastern</b>.</li>
       <li>You can use each skater <b>${detail.caps.skater} times</b> and each goalie <b>${detail.caps.goalie} times</b> all season.</li>

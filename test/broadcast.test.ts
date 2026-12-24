@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Game } from '../src/model/types.js';
-import { featuredGame, leagueDate, seriesWins } from '../src/api/broadcast.js';
+import type { Game, Play, StatLine } from '../src/model/types.js';
+import { featuredGame, leagueDate, runningTotal, seriesWins } from '../src/api/broadcast.js';
 
 const game = (id: string, date: string, status: Game['status'], more: Partial<Game> = {}): Game => ({
   id,
@@ -45,5 +45,16 @@ describe('seriesWins', () => {
     ];
     expect(seriesWins(g3, games)).toEqual({ home: 2, away: 0 });
     expect(seriesWins(game('r', '2026-10-05', 'LIVE'), games)).toBeNull();
+  });
+});
+
+describe('runningTotal', () => {
+  const line = (playerId: string, isSub: boolean, goals: number, assists: number, assists2: number) => ({ playerId, isSub, goals, assists, assists2 }) as StatLine;
+  const goal = (scorerId: string, assistId?: string, assist2Id?: string) => ({ type: 'GOAL', scorerId, assistId, assist2Id }) as Play;
+  it('adds tonight to earlier games, counting both assists and keeping sub stats apart', () => {
+    const earlier = [line('ann', false, 2, 1, 1), line('ann', true, 5, 5, 0), line('bo', false, 1, 0, 0)];
+    const plays = [goal('ann', 'bo'), goal('bo', 'cy', 'ann')];
+    expect(runningTotal('goals', 'ann', false, earlier, plays)).toBe(3);
+    expect(runningTotal('assists', 'ann', false, earlier, plays)).toBe(3);
   });
 });

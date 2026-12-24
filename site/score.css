@@ -60,3 +60,6 @@
 .sk-preview { padding-top: 0; }
 .bug-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: 770 / 148; margin-top: 6px; border-radius: 10px; background: #8aa0b0; }
 .bug-frame iframe { position: absolute; top: 0; left: 0; width: 800px; height: 200px; border: 0; pointer-events: none; color-scheme: normal; transform-origin: 0 0; }
+.lower-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: 940 / 200; margin-top: 8px; border-radius: 10px; background: #8aa0b0; }
+.lower-frame[hidden] { display: none; }
+.lower-frame iframe { position: absolute; top: 0; left: 0; width: 940px; height: 200px; border: 0; pointer-events: none; color-scheme: normal; transform-origin: 0 0; }

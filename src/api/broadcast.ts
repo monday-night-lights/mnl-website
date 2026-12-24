@@ -1,6 +1,6 @@
 // The stream overlay (docs/broadcast.md): one public read that the overlay polls, and the few
 // things a scorekeeper sets for it that are not plays.
-import type { Game, PlayEvent, Player } from '../model/types.js';
+import type { Game, Lineup, Play, PlayEvent, StatLine } from '../model/types.js';
 import { keys, prefixes } from '../model/keys.js';
 import { applyEvents, score } from '../engine/plays.js';
 import { loadPlayers, requireCaller } from './auth.js';
@@ -17,10 +17,12 @@ export interface StreamState {
   /** Skaters on the ice, not counting the goalie: 5 is full strength, 6 means the goalie is pulled. */
   homeSkaters: number;
   awaySkaters: number;
+  /** The lower third about the latest goal is on screen. */
+  lastGoal: boolean;
 }
 
-const DEFAULT_STATE: StreamState = { period: 1, homeSkaters: 5, awaySkaters: 5 };
-const LIMITS: Record<keyof StreamState, [number, number]> = { period: [1, 4], homeSkaters: [3, 6], awaySkaters: [3, 6] };
+const DEFAULT_STATE: StreamState = { period: 1, homeSkaters: 5, awaySkaters: 5, lastGoal: false };
+const LIMITS: Record<'period' | 'homeSkaters' | 'awaySkaters', [number, number]> = { period: [1, 4], homeSkaters: [3, 6], awaySkaters: [3, 6] };
 
 export async function streamState(gameId: string): Promise<StreamState> {
   const item = await getItem<StreamState>(keys.stream(gameId));
@@ -28,6 +30,7 @@ export async function streamState(gameId: string): Promise<StreamState> {
     period: item?.period ?? DEFAULT_STATE.period,
     homeSkaters: item?.homeSkaters ?? DEFAULT_STATE.homeSkaters,
     awaySkaters: item?.awaySkaters ?? DEFAULT_STATE.awaySkaters,
+    lastGoal: item?.lastGoal ?? DEFAULT_STATE.lastGoal,
   };
 }
 
@@ -59,6 +62,54 @@ export function seriesWins(game: Game, games: Game[]): { home: number; away: num
   return { home: wins(game.homeTeamId), away: wins(game.awayTeamId) };
 }
 
+/**
+ * A player's goals or assists in this game's kind of play (playoffs for a playoff game) this season,
+ * through this game. Sub and rostered stats stay apart, as everywhere else.
+ */
+export function runningTotal(stat: 'goals' | 'assists', playerId: string, isSub: boolean, earlier: StatLine[], plays: Play[]): number {
+  const before = earlier
+    .filter((l) => l.playerId === playerId && l.isSub === isSub)
+    .reduce((n, l) => n + (stat === 'goals' ? l.goals : l.assists + l.assists2), 0);
+  const tonight = plays.filter((p) => p.type === 'GOAL' && (stat === 'goals' ? p.scorerId === playerId : p.assistId === playerId || p.assist2Id === playerId));
+  return before + tonight.length;
+}
+
+/** Stat lines from the season's finished games of the same type, before this game. */
+function earlierLines(game: Game, games: Game[]): Promise<StatLine[]> {
+  // Under `season:<id>:` so saving any game in the season drops it.
+  return cached(`season:${game.seasonId}:stream-lines:${game.id}`, 60_000, async () => {
+    const before = games.filter((g) => g.id !== game.id && g.type === game.type && g.status === 'FINAL' && g.date <= game.date);
+    const lines = await Promise.all(before.map((g) => query<StatLine>(`GAME#${g.id}`, { prefix: prefixes.lines })));
+    return lines.flat();
+  });
+}
+
+/** What the lower third says about the latest goal entered. */
+async function goalCard(game: Game, games: Game[], plays: Play[]) {
+  const goal = plays.filter((p) => p.type === 'GOAL').at(-1);
+  if (!goal?.scorerId) return null;
+  const [lineups, earlier, players] = await Promise.all([
+    query<Lineup>(`GAME#${game.id}`, { prefix: prefixes.lineups }),
+    earlierLines(game, games),
+    loadPlayers(),
+  ]);
+  const person = (playerId: string, stat: 'goals' | 'assists') => {
+    const line = lineups.find((l) => l.playerId === playerId);
+    return {
+      id: playerId,
+      name: players.find((p) => p.id === playerId)?.displayName ?? playerId,
+      jersey: line?.jersey ?? null,
+      total: runningTotal(stat, playerId, line?.isSub ?? false, earlier, plays),
+    };
+  };
+  return {
+    id: goal.id,
+    teamId: goal.teamId,
+    scorer: person(goal.scorerId, 'goals'),
+    assists: [goal.assistId, goal.assist2Id].filter((a): a is string => !!a).map((a) => person(a, 'assists')),
+  };
+}
+
 const gamesOf = (seasonId: string) => cached(`season:${seasonId}:stream-games`, 5000, () => seasonGames(seasonId));
 
 async function pickGame(id: string | undefined): Promise<Game | undefined> {
@@ -86,9 +137,6 @@ const nowRoute: Handler = async (event) => {
     cached('stream:teams', 60_000, listTeams),
   ]);
   const plays = applyEvents(events);
-  const goalPlays = plays.filter((p) => p.type === 'GOAL');
-  const players: Player[] = goalPlays.length ? await loadPlayers() : [];
-  const playerName = (id?: string) => (id ? (players.find((p) => p.id === id)?.displayName ?? id) : undefined);
   const totals = score(game, plays);
   const wins = seriesWins(game, games);
   const team = (teamId: string, side: 'home' | 'away') => ({
@@ -103,27 +151,27 @@ const nowRoute: Handler = async (event) => {
     period: state.period,
     home: team(game.homeTeamId, 'home'),
     away: team(game.awayTeamId, 'away'),
-    goals: goalPlays.map((p) => ({
-      id: p.id,
-      teamId: p.teamId,
-      scorer: playerName(p.scorerId),
-      assists: [p.assistId, p.assist2Id].filter(Boolean).map((a) => playerName(a)),
-    })),
+    goals: plays.filter((p) => p.type === 'GOAL').map((p) => ({ id: p.id, teamId: p.teamId })),
+    lastGoal: state.lastGoal ? await goalCard(game, games, plays) : null,
   });
 };
 
-/** PUT /games/:id/stream: change the period or a team's skaters on ice. Any signed-in player, like scoring. */
+/** PUT /games/:id/stream: change the period, a team's skaters on ice, or the goal lower third. Any signed-in player, like scoring. */
 const setStreamRoute: Handler = async (event, { id }) => {
   await requireCaller(event);
   const game = await getItem<Game>(keys.game(id!));
   if (!game) throw new HttpError(404, `No game ${id}`);
   const body = parseBody(event);
   const next = await streamState(id!);
-  for (const [field, [min, max]] of Object.entries(LIMITS) as [keyof StreamState, [number, number]][]) {
+  for (const [field, [min, max]] of Object.entries(LIMITS) as [keyof typeof LIMITS, [number, number]][]) {
     const v = body[field];
     if (v === undefined) continue;
     if (!Number.isInteger(v) || (v as number) < min || (v as number) > max) throw new HttpError(400, `${field} must be ${min} to ${max}`);
     next[field] = v as number;
+  }
+  if (body.lastGoal !== undefined) {
+    if (typeof body.lastGoal !== 'boolean') throw new HttpError(400, 'lastGoal must be true or false');
+    next.lastGoal = body.lastGoal;
   }
   await putItem({ ...next, ...keys.stream(id!) });
   return respond(200, { stream: next });

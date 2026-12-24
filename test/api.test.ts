@@ -197,8 +197,12 @@ describe('stream overlay API', () => {
       period: 2,
       home: { id: 'whalers', score: 1, skaters: 5, seriesWins: null },
       away: { id: 'bruins', score: 0, skaters: 4 },
-      goals: [{ teamId: 'whalers', scorer: 'Ann', assists: [] }],
+      goals: [{ teamId: 'whalers' }],
+      lastGoal: null,
     });
+    await call('PUT', '/games/g1/stream', { lastGoal: true });
+    await call('POST', '/games/g1/events', { kind: 'ADD', play: { type: 'GOAL', teamId: 'whalers', scorerId: 'ann' } });
+    expect((await call('GET', '/broadcast/now', undefined, { game: 'g1' })).body.lastGoal).toMatchObject({ scorer: { name: 'Ann', total: 2 }, assists: [] });
     expect((await call('GET', '/games/g1')).body.stream).toMatchObject({ period: 2, awaySkaters: 4 });
 
     signedIn = false;

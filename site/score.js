@@ -154,26 +154,33 @@ function renderGame() {
   showPreview(S.tab === 'stream' && !!S.data.stream);
 }
 
-/** A live copy of the scorebug under the stream settings: the real overlay page, scaled to fit. */
+/** Live copies of the overlay under the stream settings: the real overlay pages, scaled to fit. */
 function showPreview(on) {
   let box = app.querySelector(':scope > .sk-preview');
   if (box && (!on || box.dataset.game !== S.gameId)) {
     box.remove();
     box = null;
   }
-  if (!on || box) return;
-  const overlay = `overlay.html#/scorebug?game=${encodeURIComponent(S.gameId)}`;
-  box = document.createElement('div');
-  box.className = 'sk sk-preview';
-  box.dataset.game = S.gameId;
-  box.innerHTML = `<label class="muted">On the stream now</label>
-    <div class="bug-frame"><iframe src="${esc(overlay)}" title="Scorebug preview" tabindex="-1"></iframe></div>
-    <p><a href="${esc(overlay)}" target="_blank" rel="noopener">Open the overlay on its own</a></p>`;
-  app.append(box);
-  const frame = box.querySelector('.bug-frame');
-  new ResizeObserver(() => {
-    frame.firstElementChild.style.transform = `scale(${frame.clientWidth / 770}) translate(-30px, -30px)`;
-  }).observe(frame);
+  if (!on) return;
+  const url = (view) => `overlay.html#/${view}?game=${encodeURIComponent(S.gameId)}`;
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'sk sk-preview';
+    box.dataset.game = S.gameId;
+    // [view, class, width of the part of the overlay that is shown, its offset]
+    const frames = [['scorebug', 'bug-frame', 770, 'translate(-30px, -30px)'], ['lower-third', 'lower-frame', 940, 'translate(0, 0)']];
+    box.innerHTML = `<label class="muted">On the stream now</label>
+      ${frames.map(([view, cls]) => `<div class="${cls}"><iframe src="${esc(url(view))}" title="${view} preview" tabindex="-1"></iframe></div>`).join('')}
+      <p class="muted">Open on its own: <a href="${esc(url('scorebug'))}" target="_blank" rel="noopener">scorebug</a> · <a href="${esc(url('lower-third'))}" target="_blank" rel="noopener">lower third</a></p>`;
+    app.append(box);
+    for (const [, cls, width, offset] of frames) {
+      const frame = box.querySelector(`.${cls}`);
+      new ResizeObserver(() => {
+        frame.firstElementChild.style.transform = `scale(${frame.clientWidth / width}) ${offset}`;
+      }).observe(frame);
+    }
+  }
+  box.querySelector('.lower-frame').hidden = !S.data.stream.lastGoal;
 }
 
 // Plays tab ---------------------------------------------------------------
@@ -267,7 +274,10 @@ function viewStream() {
     <label class="muted">Period</label><div class="chips">${[1, 2, 3, 4].map((p) => `<button class="chip${stream.period === p ? ' on' : ''}" data-stream="period" data-value="${p}">${p === 4 ? 'OT' : p}</button>`).join('')}</div>
     ${skaters(game.awayTeamId, 'awaySkaters')}${skaters(game.homeTeamId, 'homeSkaters')}
     <p class="muted">6 skaters against 5 shows as EN (goalie pulled).</p>
-    <p><button class="btn wide" data-act="even">Back to even strength</button></p>`;
+    <p><button class="btn wide" data-act="even">Back to even strength</button></p>
+    <label class="muted">Lower third</label>
+    <p><button class="btn wide${stream.lastGoal ? ' dark' : ' primary'}" data-act="lastgoal">${stream.lastGoal ? 'Hide last goal from the stream' : 'Show last goal on the stream'}</button></p>
+    ${S.data.plays.some((p) => p.type === 'GOAL') ? '' : '<p class="muted">No goals yet. Nothing shows until one is entered.</p>'}`;
 }
 
 /** Show the choice at once, then save it. */
@@ -455,6 +465,7 @@ document.addEventListener('click', async (e) => {
   }
   if (d.stream) return setStream({ [d.stream]: Number(d.value) });
   if (d.act === 'even') return setStream({ homeSkaters: 5, awaySkaters: 5 });
+  if (d.act === 'lastgoal') return setStream({ lastGoal: !S.data.stream.lastGoal });
   if (d.act === 'toggle') return setPlaying(d.team, d.player, d.pos === 'GOALIE' ? 'GOALIE' : 'SKATER');
   if (d.act === 'goalie') return makeGoalie(d.team, d.player, 'Goalie set');
   if (d.act === 'addsub') return openSheet({ kind: 'sub', teamId: d.team, query: '', goalie: false });

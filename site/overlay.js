@@ -1,9 +1,10 @@
 // Stream overlay for OBS (docs/broadcast.md). Public and read-only: it polls GET /broadcast/now
-// and draws the scorebug. The page is transparent, so it can sit on top of the video.
+// and draws one of the views below. The page is transparent, so it can sit on top of the video.
 //
 //   overlay.html#/scorebug               the game being played tonight
-//   overlay.html#/scorebug?game=<id>     one particular game
-import { loadTeamStyles, logoSrc, logoFile, primaryFile, teamColors } from './teams.js';
+//   overlay.html#/lower-third            the latest goal, while the scorekeeper has it switched on
+//   add ?game=<id> to either             one particular game
+import { loadTeamStyles, logoSrc, logoFile, primaryFile, teamColors, playerAvatar } from './teams.js';
 
 const API = (window.MNL && window.MNL.apiUrl) || '';
 const POLL_MS = 1000;
@@ -112,6 +113,41 @@ function draw({ game, period, home, away, goals }) {
   }
 }
 
+// Lower third: slides in while the scorekeeper has "last goal" switched on.
+let card = null; // the element, kept so it can slide back out
+let cardShown = '';
+
+function drawLowerThird({ game, home, away, lastGoal }) {
+  if (!card) {
+    card = document.createElement('div');
+    card.className = 'lower';
+    root.append(card);
+  }
+  if (!game || !lastGoal) {
+    card.classList.remove('visible');
+    cardShown = '';
+    return;
+  }
+  const next = JSON.stringify(lastGoal);
+  if (next !== cardShown) {
+    cardShown = next;
+    const team = lastGoal.teamId === home.id ? home : away;
+    const { scorer, assists } = lastGoal;
+    const colors = teamColors(team.id, game.seasonId);
+    card.innerHTML = `<div class="lower-photo" style="background:${esc(colors.primary)}">${playerAvatar({ playerId: scorer.id, name: scorer.name, jersey: scorer.jersey, teamId: team.id, seasonId: game.seasonId }, esc).replace(' loading="lazy"', '')}</div>
+      <div class="lower-text">
+        <div class="lower-name" style="background:${esc(colors.primary)}"><span>${esc(scorer.name)} (${scorer.total})</span>
+          <img alt="" src="${esc(logoSrc(logoFile(team.id, game.seasonId)))}" onerror="this.remove()"></div>
+        <div class="lower-assists"><b>Goal</b><span>${assists.length ? `Assists: ${assists.map((a) => `${esc(a.name)} (${a.total})`).join(', ')}` : 'Unassisted'}</span></div>
+      </div>`;
+    // Long names get smaller type rather than being cut off.
+    for (const el of card.querySelectorAll('.lower-name span, .lower-assists span')) {
+      for (let size = parseFloat(getComputedStyle(el).fontSize); el.scrollWidth > el.clientWidth && size > 18; ) el.style.fontSize = `${--size}px`;
+    }
+  }
+  card.classList.add('visible');
+}
+
 function options() {
   const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
   return { view: path || 'scorebug', game: new URLSearchParams(query).get('game') };
@@ -120,10 +156,10 @@ function options() {
 async function poll() {
   const { view, game } = options();
   try {
-    if (view === 'scorebug') {
+    if (view === 'scorebug' || view === 'lower-third') {
       const r = await fetch(`${API}/broadcast/now${game ? `?game=${encodeURIComponent(game)}` : ''}`, { cache: 'no-store' });
       // On an error keep what is on screen: a blank or wrong board on the stream is worse than a late one.
-      if (r.ok) draw(await r.json());
+      if (r.ok) (view === 'scorebug' ? draw : drawLowerThird)(await r.json());
     }
   } catch {
     /* try again next time */

@@ -55,3 +55,8 @@
 .acct a:hover, .acct button:hover { text-decoration: underline; }
 .table-actions { white-space: nowrap; }
 @media (max-width: 640px) { .board .sc { font-size: 34px; } }
+
+/* Stream tab preview: the 750 x 128 scorebug (40px in from the overlay's corner) shrunk to the column. */
+.sk-preview { padding-top: 0; }
+.bug-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: 770 / 148; margin-top: 6px; border-radius: 10px; background: #8aa0b0; }
+.bug-frame iframe { position: absolute; top: 0; left: 0; width: 800px; height: 200px; border: 0; pointer-events: none; color-scheme: normal; transform-origin: 0 0; }

@@ -138,13 +138,42 @@ function renderGame() {
   const status = final ? `Final${game.result && game.result !== 'REG' ? ` (${game.result})` : ''}` : game.status === 'LIVE' ? 'Live' : 'Not started';
   const tabs = ['plays', 'lineups', 'stream', 'finish'];
   const tabNames = { plays: 'Plays', lineups: 'Lineups', stream: 'Stream', finish: final ? 'Result' : 'Finish' };
-  app.innerHTML = `<div class="sk">
+  // Only the controls are redrawn; the stream preview beside them must stay put or it would reload on every change.
+  let main = app.querySelector(':scope > .sk:not(.sk-preview)');
+  if (!main) {
+    app.innerHTML = '<div class="sk"></div>';
+    main = app.firstElementChild;
+  }
+  main.innerHTML = `
     <p><a href="#/score">‹ All games</a></p>
     ${S.offline ? '<div class="netbad">Connection lost. Retrying…</div>' : ''}
     <div class="board"><div class="row"><div class="tm">${esc(tname(away))}</div><div class="sc">${score.away} – ${score.home}</div><div class="tm">${esc(tname(home))}</div></div>
       <div class="sub">${esc(shortDate(game.date))}${game.time ? ` · ${esc(clock(game.time))}` : ''} · ${status}</div></div>
     <div class="tabs">${tabs.map((t) => `<button class="btn${S.tab === t ? ' on' : ''}" data-tab="${t}">${tabNames[t]}</button>`).join('')}</div>
-    ${S.tab === 'plays' ? viewPlays(plays, possibleDuplicates, final) : S.tab === 'lineups' ? viewLineups(final) : S.tab === 'stream' ? viewStream() : viewFinish(final)}</div>`;
+    ${S.tab === 'plays' ? viewPlays(plays, possibleDuplicates, final) : S.tab === 'lineups' ? viewLineups(final) : S.tab === 'stream' ? viewStream() : viewFinish(final)}`;
+  showPreview(S.tab === 'stream' && !!S.data.stream);
+}
+
+/** A live copy of the scorebug under the stream settings: the real overlay page, scaled to fit. */
+function showPreview(on) {
+  let box = app.querySelector(':scope > .sk-preview');
+  if (box && (!on || box.dataset.game !== S.gameId)) {
+    box.remove();
+    box = null;
+  }
+  if (!on || box) return;
+  const overlay = `overlay.html#/scorebug?game=${encodeURIComponent(S.gameId)}`;
+  box = document.createElement('div');
+  box.className = 'sk sk-preview';
+  box.dataset.game = S.gameId;
+  box.innerHTML = `<label class="muted">On the stream now</label>
+    <div class="bug-frame"><iframe src="${esc(overlay)}" title="Scorebug preview" tabindex="-1"></iframe></div>
+    <p><a href="${esc(overlay)}" target="_blank" rel="noopener">Open the overlay on its own</a></p>`;
+  app.append(box);
+  const frame = box.querySelector('.bug-frame');
+  new ResizeObserver(() => {
+    frame.firstElementChild.style.transform = `scale(${frame.clientWidth / 770}) translate(-30px, -30px)`;
+  }).observe(frame);
 }
 
 // Plays tab ---------------------------------------------------------------
@@ -234,13 +263,11 @@ function viewStream() {
   if (!stream) return '<p class="muted">The stream controls are not available yet. Reload the page in a minute.</p>';
   const skaters = (teamId, field) => `<label class="muted">${esc(tname(teamId))} skaters on the ice</label>
     <div class="chips">${[3, 4, 5, 6].map((n) => `<button class="chip${stream[field] === n ? ' on' : ''}" data-stream="${field}" data-value="${n}">${n}</button>`).join('')}</div>`;
-  const overlay = `overlay.html#/scorebug?game=${encodeURIComponent(S.gameId)}`;
   return `<p class="muted">Changes show on the stream within a couple of seconds. The score and goals come from Plays.</p>
     <label class="muted">Period</label><div class="chips">${[1, 2, 3, 4].map((p) => `<button class="chip${stream.period === p ? ' on' : ''}" data-stream="period" data-value="${p}">${p === 4 ? 'OT' : p}</button>`).join('')}</div>
     ${skaters(game.awayTeamId, 'awaySkaters')}${skaters(game.homeTeamId, 'homeSkaters')}
     <p class="muted">6 skaters against 5 shows as EN (goalie pulled).</p>
-    <p><button class="btn wide" data-act="even">Back to even strength</button></p>
-    <p><a href="${esc(overlay)}" target="_blank" rel="noopener">Preview the scorebug</a></p>`;
+    <p><button class="btn wide" data-act="even">Back to even strength</button></p>`;
 }
 
 /** Show the choice at once, then save it. */

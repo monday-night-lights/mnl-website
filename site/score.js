@@ -87,7 +87,8 @@ export async function pageScoreGame(gameId) {
     publicGet(`/seasons/${g.seasonId}/rosters`),
     publicGet('/players'),
   ]);
-  S = { gameId, data, tab: 'plays', teams: Object.fromEntries(teams.map((t) => [t.id, t.name])), rosters, directory: players, offline: false, confirm: '' };
+  const { announcers } = await publicGet('/broadcast/announcers').catch(() => ({ announcers: [] }));
+  S = { gameId, data, announcers, draft: {}, tab: 'plays', teams: Object.fromEntries(teams.map((t) => [t.id, t.name])), rosters, directory: players, offline: false, confirm: '' };
   renderGame();
   clearInterval(timer);
   timer = setInterval(poll, POLL_MS);
@@ -140,6 +141,8 @@ function renderGame() {
   const tabNames = { plays: 'Plays', lineups: 'Lineups', stream: 'Stream', finish: final ? 'Result' : 'Finish' };
   // The stream previews sit around the tab's content. Only the other parts are redrawn:
   // a preview must stay put or it would reload on every change.
+  const typing = document.activeElement?.dataset?.draft;
+  const caret = typing ? document.activeElement.selectionStart : 0;
   let head = app.querySelector(':scope > .sk-head');
   if (!head) {
     app.innerHTML = '<div class="sk sk-head"></div><div class="sk sk-body"></div><div class="sk sk-foot"></div>';
@@ -156,6 +159,11 @@ function renderGame() {
   const streaming = S.tab === 'stream' && !!S.data.stream;
   app.querySelector(':scope > .sk-foot').innerHTML = streaming ? viewStreamFoot() : '';
   showPreviews(streaming);
+  if (typing) {
+    const el = app.querySelector(`[data-draft="${typing}"]`);
+    el?.focus();
+    el?.setSelectionRange(caret, caret);
+  }
 }
 
 /**
@@ -174,7 +182,11 @@ function showPreviews(on) {
       box.remove();
       box = null;
     }
-    if (!on || box) continue;
+    if (!on) continue;
+    if (box) {
+      if (view === 'lower-third') fitPreview(box.querySelector(`.${cls}`), lowerWidth());
+      continue;
+    }
     box = document.createElement('div');
     box.className = 'sk sk-preview';
     box.dataset.view = view;
@@ -183,10 +195,23 @@ function showPreviews(on) {
       <div class="${cls}"><iframe src="${esc(`overlay.html#/${view}?game=${encodeURIComponent(S.gameId)}`)}" title="${label}" tabindex="-1"></iframe></div>`;
     app.insertBefore(box, app.querySelector(`:scope > ${before}`));
     const frame = box.querySelector(`.${cls}`);
-    new ResizeObserver(() => {
-      frame.firstElementChild.style.transform = `scale(${frame.clientWidth / width}) ${offset}`;
-    }).observe(frame);
+    frame.dataset.offset = offset;
+    if (view === 'lower-third') fitPreview(frame, lowerWidth());
+    else frame.dataset.width = width;
+    new ResizeObserver(() => fitPreview(frame)).observe(frame);
   }
+}
+
+const lowerWidth = () => (S.data.stream.lower === 'announcers' ? 1920 : 940);
+
+/** Scale an overlay frame to the column. A new width (lower third only) also resizes the page inside it. */
+function fitPreview(frame, width) {
+  if (width) {
+    frame.dataset.width = width;
+    frame.firstElementChild.style.width = `${width}px`;
+    frame.style.aspectRatio = `${width} / 200`;
+  }
+  frame.firstElementChild.style.transform = `scale(${frame.clientWidth / Number(frame.dataset.width)}) ${frame.dataset.offset}`;
 }
 
 // Plays tab ---------------------------------------------------------------
@@ -283,20 +308,86 @@ function viewStream() {
     <p><button class="btn wide" data-act="even">Back to even strength</button></p>`;
 }
 
-/** Under the lower third's preview: its button. */
+const LOWER_NAMES = { off: 'Off', announcers: 'Announcers', goal: 'Last goal', interview: 'Interview', announcement: 'Announcement' };
+
+/** What has been typed for the interview or announcement, else what is saved. */
+const draftOf = (kind, field) => S.draft[kind]?.[field] ?? S.data.stream[kind]?.[field] ?? '';
+
+/** Under the lower third's preview: the switch, then everything that feeds it. */
 function viewStreamFoot() {
   const { stream, plays } = S.data;
   const url = (view) => `overlay.html#/${view}?game=${encodeURIComponent(S.gameId)}`;
-  return `<p><button class="btn wide${stream.lastGoal ? ' dark' : ' primary'}" data-act="lastgoal">${stream.lastGoal ? 'Hide last goal from the stream' : 'Show last goal on the stream'}</button></p>
-    ${plays.some((p) => p.type === 'GOAL') ? '' : '<p class="muted">No goals yet. Nothing shows until one is entered.</p>'}
+  const input = (kind, field, label, max) => `<label class="muted">${label}</label>
+    <input type="text" class="field" maxlength="${max}" data-draft="${kind}.${field}" value="${esc(draftOf(kind, field))}" autocomplete="off">`;
+  const save = (kind) => `<div class="two" style="margin-top:8px"><button class="btn" data-save="${kind}">Save</button><button class="btn primary" data-save="${kind}" data-show>Show on stream</button></div>`;
+  const shown = S.announcers.filter((a) => a.show && a.name);
+  const empty = {
+    goal: !plays.some((p) => p.type === 'GOAL') && 'No goals yet, so nothing shows.',
+    announcers: !shown.length && 'No announcers are set, so nothing shows.',
+    interview: !stream.interview.name && 'No interview name is saved, so nothing shows.',
+    announcement: !stream.announcement.title && 'No announcement is saved, so nothing shows.',
+  }[stream.lower];
+  return `<div class="chips">${Object.entries(LOWER_NAMES).map(([k, name]) => `<button class="chip${stream.lower === k ? ' on' : ''}" data-lower="${k}">${name}</button>`).join('')}</div>
+    ${empty ? `<p class="muted">${empty}</p>` : ''}
+    <h3>Announcers</h3>
+    <p class="muted">${shown.length ? shown.map((a) => esc(a.name)).join(', ') : 'None set.'} <a href="#/score/announcers">Edit announcers</a></p>
+    <h3>Interview</h3>
+    ${input('interview', 'name', 'Name', 40)}${input('interview', 'title', 'Title', 40)}${input('interview', 'subtitle', 'Subtitle', 60)}${save('interview')}
+    <h3>Announcement</h3>
+    ${input('announcement', 'title', 'Headline', 50)}${input('announcement', 'text', 'Second line', 90)}${save('announcement')}
     <p class="muted">Open on its own: <a href="${esc(url('scorebug'))}" target="_blank" rel="noopener">scorebug</a> · <a href="${esc(url('lower-third'))}" target="_blank" rel="noopener">lower third</a></p>`;
 }
 
+function saveLower(kind, show) {
+  const fields = kind === 'interview' ? ['name', 'title', 'subtitle'] : ['title', 'text'];
+  const value = Object.fromEntries(fields.map((f) => [f, draftOf(kind, f).trim()]));
+  if (show && !value[fields[0]]) return toast(kind === 'interview' ? 'Type a name first' : 'Type a headline first', true);
+  delete S.draft[kind];
+  return setStream({ [kind]: value, ...(show ? { lower: kind } : {}) }, 'Saved');
+}
+
+// Announcers page ---------------------------------------------------------
+
+const ROLES = ['Play by Play', 'Color Commentary', 'Field Reporter', ''];
+
+/** #/score/announcers: the names set ahead of time and reused each game. */
+export async function pageAnnouncers() {
+  if (!(await gate('#/score/announcers', 'set the announcers'))) return;
+  S = null;
+  const { announcers } = await publicGet('/broadcast/announcers');
+  const rows = ROLES.map((title, i) => announcers[i] ?? { name: '', title, subtitle: '', show: !!title });
+  app.innerHTML = `<div class="sk"><p><a href="#" data-back>‹ Back</a></p><h1>Announcers</h1>
+    <p class="muted">Saved for every game. Switch them onto the stream from a game's Stream tab.</p>
+    <form data-announcers>${rows.map((a, i) => `<fieldset class="announcer"><legend>Announcer ${i + 1}</legend>
+      <label class="muted">Name<input type="text" class="field" name="name" maxlength="40" value="${esc(a.name)}" autocomplete="off"></label>
+      <label class="muted">Title<input type="text" class="field" name="title" maxlength="40" value="${esc(a.title)}" autocomplete="off"></label>
+      <label class="muted">Subtitle<input type="text" class="field" name="subtitle" maxlength="60" value="${esc(a.subtitle)}" autocomplete="off"></label>
+      <label class="check-row"><input type="checkbox" name="show"${a.show ? ' checked' : ''}> Show on stream</label></fieldset>`).join('')}
+    <button class="btn primary wide" type="submit">Save announcers</button></form></div>`;
+  app.querySelector('[data-back]').onclick = (e) => {
+    e.preventDefault();
+    history.back();
+  };
+  app.querySelector('[data-announcers]').onsubmit = async (e) => {
+    e.preventDefault();
+    const list = [...e.target.querySelectorAll('fieldset')].map((f) => ({
+      ...Object.fromEntries(['name', 'title', 'subtitle'].map((n) => [n, f.querySelector(`[name=${n}]`).value])),
+      show: f.querySelector('[name=show]').checked,
+    }));
+    try {
+      await call('PUT', '/broadcast/announcers', { announcers: list });
+      toast('Announcers saved');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  };
+}
+
 /** Show the choice at once, then save it. */
-function setStream(change) {
+function setStream(change, done) {
   Object.assign(S.data.stream, change);
   renderGame();
-  return act(() => call('PUT', `/games/${encodeURIComponent(S.gameId)}/stream`, change));
+  return act(() => call('PUT', `/games/${encodeURIComponent(S.gameId)}/stream`, change), done);
 }
 
 // Finish tab --------------------------------------------------------------
@@ -477,7 +568,8 @@ document.addEventListener('click', async (e) => {
   }
   if (d.stream) return setStream({ [d.stream]: Number(d.value) });
   if (d.act === 'even') return setStream({ homeSkaters: 5, awaySkaters: 5 });
-  if (d.act === 'lastgoal') return setStream({ lastGoal: !S.data.stream.lastGoal });
+  if (d.lower) return setStream({ lower: d.lower });
+  if (d.save) return saveLower(d.save, d.show !== undefined);
   if (d.act === 'toggle') return setPlaying(d.team, d.player, d.pos === 'GOALIE' ? 'GOALIE' : 'SKATER');
   if (d.act === 'goalie') return makeGoalie(d.team, d.player, 'Goalie set');
   if (d.act === 'addsub') return openSheet({ kind: 'sub', teamId: d.team, query: '', goalie: false });
@@ -548,6 +640,10 @@ document.addEventListener('click', async (e) => {
 });
 
 document.addEventListener('input', (e) => {
+  if (S && e.target.dataset?.draft) {
+    const [kind, field] = e.target.dataset.draft.split('.');
+    (S.draft[kind] ||= {})[field] = e.target.value;
+  }
   if (!sheetEl || !S?.sheet) return;
   if (e.target.matches('[data-sheet-time]')) S.sheet.time = e.target.value;
   if (e.target.matches('[data-sheet-query]')) {

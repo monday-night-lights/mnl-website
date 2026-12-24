@@ -198,14 +198,27 @@ describe('stream overlay API', () => {
       home: { id: 'whalers', score: 1, skaters: 5, seriesWins: null },
       away: { id: 'bruins', score: 0, skaters: 4 },
       goals: [{ teamId: 'whalers' }],
-      lastGoal: null,
+      lower: null,
     });
-    await call('PUT', '/games/g1/stream', { lastGoal: true });
+    await call('PUT', '/games/g1/stream', { lower: 'goal' });
     await call('POST', '/games/g1/events', { kind: 'ADD', play: { type: 'GOAL', teamId: 'whalers', scorerId: 'ann' } });
-    expect((await call('GET', '/broadcast/now', undefined, { game: 'g1' })).body.lastGoal).toMatchObject({ scorer: { name: 'Ann', total: 2 }, assists: [] });
+    expect((await call('GET', '/broadcast/now', undefined, { game: 'g1' })).body.lower).toMatchObject({ type: 'goal', scorer: { name: 'Ann', total: 2 }, assists: [] });
     expect((await call('GET', '/games/g1')).body.stream).toMatchObject({ period: 2, awaySkaters: 4 });
 
+    const lower = async () => (await call('GET', '/broadcast/now', undefined, { game: 'g1' })).body.lower;
+    await call('PUT', '/broadcast/announcers', { announcers: [{ name: ' Pat ', title: 'Play by Play', show: true }, { name: 'Off Air', show: false }] });
+    await call('PUT', '/games/g1/stream', { lower: 'announcers' });
+    expect(await lower()).toEqual({ type: 'announcers', people: [{ name: 'Pat', title: 'Play by Play', subtitle: '' }] });
+    await call('PUT', '/games/g1/stream', { interview: { name: 'Bo', title: 'Captain' } });
+    expect((await lower()).type).toBe('announcers'); // saving does not switch
+    await call('PUT', '/games/g1/stream', { lower: 'interview' });
+    expect(await lower()).toMatchObject({ type: 'interview', name: 'Bo', title: 'Captain' });
+    await call('PUT', '/games/g1/stream', { lower: 'announcement', announcement: { title: 'Tigers win the Keg' } });
+    expect(await lower()).toMatchObject({ type: 'announcement', title: 'Tigers win the Keg' });
+    expect((await call('PUT', '/games/g1/stream', { lower: 'nope' })).status).toBe(400);
+
     signedIn = false;
+    expect((await call('PUT', '/broadcast/announcers', { announcers: [] })).status).toBe(401);
     expect((await call('PUT', '/games/g1/stream', { period: 3 })).status).toBe(401);
     expect((await call('GET', '/broadcast/now', undefined, { game: 'g1' })).status).toBe(200);
   });

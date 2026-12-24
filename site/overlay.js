@@ -2,7 +2,7 @@
 // and draws one of the views below. The page is transparent, so it can sit on top of the video.
 //
 //   overlay.html#/scorebug               the game being played tonight
-//   overlay.html#/lower-third            the latest goal, while the scorekeeper has it switched on
+//   overlay.html#/lower-third            whichever lower third the scorekeeper has switched on
 //   add ?game=<id> to either             one particular game
 import { loadTeamStyles, logoSrc, logoFile, primaryFile, teamColors, playerAvatar } from './teams.js';
 
@@ -113,35 +113,48 @@ function draw({ game, period, home, away, goals }) {
   }
 }
 
-// Lower third: slides in while the scorekeeper has "last goal" switched on.
+// Lower third: one of the latest goal, the announcers, an interview or an announcement,
+// whichever the scorekeeper has switched on.
 let card = null; // the element, kept so it can slide back out
 let cardShown = '';
 
-function drawLowerThird({ game, home, away, lastGoal }) {
+const person = (p) => `<div class="person"><div><h1>${esc(p.name)}</h1><h3>${esc(p.title)}</h3></div>${p.subtitle ? `<h4>${esc(p.subtitle)}</h4>` : ''}</div>`;
+
+function goalHtml(goal, { game, home, away }) {
+  const team = goal.teamId === home.id ? home : away;
+  const { scorer, assists } = goal;
+  const colors = teamColors(team.id, game.seasonId);
+  return `<div class="lower-photo" style="background:${esc(colors.primary)}">${playerAvatar({ playerId: scorer.id, name: scorer.name, jersey: scorer.jersey, teamId: team.id, seasonId: game.seasonId }, esc).replace(' loading="lazy"', '')}</div>
+    <div class="lower-text">
+      <div class="lower-name" style="background:${esc(colors.primary)}"><span>${esc(scorer.name)} (${scorer.total})</span>
+        <img alt="" src="${esc(logoSrc(logoFile(team.id, game.seasonId)))}" onerror="this.remove()"></div>
+      <div class="lower-assists"><b>Goal</b><span>${assists.length ? `Assists: ${assists.map((a) => `${esc(a.name)} (${a.total})`).join(', ')}` : 'Unassisted'}</span></div>
+    </div>`;
+}
+
+function drawLowerThird(now) {
   if (!card) {
     card = document.createElement('div');
     card.className = 'lower';
     root.append(card);
   }
-  if (!game || !lastGoal) {
+  const { game, lower } = now;
+  if (!game || !lower) {
     card.classList.remove('visible');
     cardShown = '';
     return;
   }
-  const next = JSON.stringify(lastGoal);
+  const next = JSON.stringify(lower);
   if (next !== cardShown) {
     cardShown = next;
-    const team = lastGoal.teamId === home.id ? home : away;
-    const { scorer, assists } = lastGoal;
-    const colors = teamColors(team.id, game.seasonId);
-    card.innerHTML = `<div class="lower-photo" style="background:${esc(colors.primary)}">${playerAvatar({ playerId: scorer.id, name: scorer.name, jersey: scorer.jersey, teamId: team.id, seasonId: game.seasonId }, esc).replace(' loading="lazy"', '')}</div>
-      <div class="lower-text">
-        <div class="lower-name" style="background:${esc(colors.primary)}"><span>${esc(scorer.name)} (${scorer.total})</span>
-          <img alt="" src="${esc(logoSrc(logoFile(team.id, game.seasonId)))}" onerror="this.remove()"></div>
-        <div class="lower-assists"><b>Goal</b><span>${assists.length ? `Assists: ${assists.map((a) => `${esc(a.name)} (${a.total})`).join(', ')}` : 'Unassisted'}</span></div>
-      </div>`;
+    card.className = `lower ${lower.type}${card.classList.contains('visible') ? ' visible' : ''}`;
+    card.innerHTML =
+      lower.type === 'goal' ? goalHtml(lower, now)
+      : lower.type === 'announcers' ? lower.people.map(person).join('')
+      : lower.type === 'interview' ? person(lower)
+      : `<div class="person"><div><h1>${esc(lower.title)}</h1>${lower.text ? `<h3>${esc(lower.text)}</h3>` : ''}</div></div>`;
     // Long names get smaller type rather than being cut off.
-    for (const el of card.querySelectorAll('.lower-name span, .lower-assists span')) {
+    for (const el of card.querySelectorAll('.lower-name span, .lower-assists span, .person h1')) {
       for (let size = parseFloat(getComputedStyle(el).fontSize); el.scrollWidth > el.clientWidth && size > 18; ) el.style.fontSize = `${--size}px`;
     }
   }

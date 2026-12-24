@@ -57,7 +57,7 @@ body { font-size: 16px; line-height: 1.5; color: #212529; }
 /* Announcers, interview and announcement: slanted broadcast name panels in the scorebug's black, white and yellow. */
 .lower.announcers, .lower.interview, .lower.announcement { left: 30px; right: 30px; width: auto; height: auto; margin: 0; bottom: 30px; justify-content: center; align-items: stretch; gap: 30px; background: none; box-shadow: none; border-radius: 0; overflow: visible; }
 .person { display: flex; height: 116px; min-width: 0; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.55)); }
-.pbadge { flex: none; width: 122px; display: flex; align-items: center; justify-content: center; padding-right: 14px; background: #000; clip-path: polygon(14px 0, 100% 0, calc(100% - 26px) 100%, 0 100%); }
+.pbadge { flex: none; width: 122px; display: flex; align-items: center; justify-content: center; padding-right: 6px; background: #000; clip-path: polygon(14px 0, 100% 0, calc(100% - 26px) 100%, 0 100%); }
 .pbadge span { width: 76px; height: 76px; border-radius: 50%; background: #fff; color: #000; display: flex; align-items: center; justify-content: center; padding-right: 4px; font: 700 34px/1 "Figtree", "Titillium Web", sans-serif; letter-spacing: -4px; }
 .pmain { flex: 1; min-width: 0; margin-left: -20px; display: flex; flex-direction: column; clip-path: polygon(26px 0, 100% 0, calc(100% - 26px) 100%, 0 100%); }
 .person h1, .person h3, .person h4 { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -119,10 +119,10 @@ body.is-home main { width: 100%; }
 .hg-note > div + div { margin-top: 6px; }
 .hg-note b { color: #ff6b6e; font-weight: 600; }
 
-.hg-cell { display: flex; flex-direction: column; background: rgba(19,29,50,.92); border: 1px solid #2c3a5c; border-radius: 12px; overflow: hidden; }
+.hg-cell { position: relative; display: flex; flex-direction: column; background: rgba(19,29,50,.92); border: 1px solid #2c3a5c; border-radius: 12px; overflow: hidden; }
 .hg-cell:hover, .hg-cell:has(.hg-card:hover) { border-color: #e03a3e; }
 .hg-cell.is-live { border-color: #7ee0a1; }
 .hg-cell .hg-card { flex: 1; background: none; border: 0; border-radius: 0; }
-.hg-score { display: block; margin: 0 22px 20px; text-align: center; background: #e03a3e; color: #fff; font-weight: 700; padding: 12px 18px; border-radius: 8px; }
+.hg-score { position: absolute; right: 22px; bottom: 17px; background: #e03a3e; color: #fff; font-size: 14px; font-weight: 700; line-height: 1; padding: 8px 14px; border-radius: 6px; }
 .hg-score[hidden] { display: none; }
 .home a.hg-score:hover { color: #fff; filter: brightness(1.1); }

@@ -3,7 +3,7 @@
 // Each link wears one team's colors, and the pill fades from one to the next as it moves.
 import { teamColors, accentColor } from './teams.js';
 
-const TEAMS = { standings: 'north-stars', stats: 'nordiques', schedule: 'whalers', stars: 'golden-seals', players: 'americans', history: 'tigers', awards: 'scouts' };
+const TEAMS = { standings: 'north-stars', stats: 'nordiques', schedule: 'whalers', stars: 'golden-seals', players: 'americans', history: 'tigers', awards: 'scouts', fantasy: 'north-stars' };
 
 // Dark text on light team colors (Tigers gold, Nordiques blue), white on the rest.
 const textOn = (hex) => {

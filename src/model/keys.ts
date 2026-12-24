@@ -25,6 +25,10 @@
  *   GAME#<id>        EVENT#<eventId>                           PlayEvent
  *   GAME#<id>        LINE#<teamId>#<playerId>                  StatLine
  *   SEASON#<id>      STARS#<date>#<voterPlayerId>              StarVote (stars of the week ballot)
+ *   SEASON#<id>      FPICKS#<date>#<playerId>                  FantasyPicks (one entrant's picks for one game night)
+ *   SEASON#<id>      FENTRY#<playerId>                         FantasyEntry (signed up and agreed to pay, paid, payout)
+ *   SEASON#<id>      FSETTINGS                                 FantasySettings (entry fee, weekly prize, how to pay)
+ *   SEASON#<id>      PICKEM#<date>#<playerId>                  PickemPicks (one player's winner picks for a game night)
  *   LEAGUE           AWARD#<year>#<awardId>                    Award (awards page list)
  *   PLAYER#<id>      AWARD#<year>#<awardId>                    Award (copy, shown on the player page)
  *   PLAYER#<id>      META                                      Player
@@ -85,6 +89,11 @@ export const keys = {
 
   starVote: (seasonId: string, date: string, voterId: string) => ({ PK: `SEASON#${seasonId}`, SK: `STARS#${date}#${voterId}` }),
 
+  fantasyPicks: (seasonId: string, date: string, playerId: string) => ({ PK: `SEASON#${seasonId}`, SK: `FPICKS#${date}#${playerId}` }),
+  pickem: (seasonId: string, date: string, playerId: string) => ({ PK: `SEASON#${seasonId}`, SK: `PICKEM#${date}#${playerId}` }),
+  fantasySettings: (seasonId: string) => ({ PK: `SEASON#${seasonId}`, SK: 'FSETTINGS' }),
+  fantasyEntry: (seasonId: string, playerId: string) => ({ PK: `SEASON#${seasonId}`, SK: `FENTRY#${playerId}` }),
+
   award: (year: number, awardId: string) => ({ PK: LEAGUE_PK, SK: `AWARD#${year}#${awardId}` }),
   playerAward: (playerId: string, year: number, awardId: string) => ({ PK: `PLAYER#${playerId}`, SK: `AWARD#${year}#${awardId}` }),
 
@@ -117,5 +126,8 @@ export const prefixes = {
   events: 'EVENT#',
   lines: 'LINE#',
   votes: 'STARS#',
+  fantasyPicks: 'FPICKS#',
+  pickems: 'PICKEM#',
+  fantasyEntries: 'FENTRY#',
   awards: 'AWARD#',
 } as const;

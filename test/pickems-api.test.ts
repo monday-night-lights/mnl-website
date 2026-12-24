@@ -91,4 +91,21 @@ describe("pick'em API", () => {
     const r = await call('GET', base);
     expect(r.body.standings.map((x: { entrantId: string; correct: number; decided: number; rank: number }) => [x.entrantId, x.correct, x.decided, x.rank])).toEqual([['bob', 2, 2, 1], ['ann', 0, 2, 2]]);
   });
+
+  it('adds the table up over every season in a year, playoffs included', async () => {
+    const spring = { id: '2026-spring', name: 'Spring 2026', type: 'SPRING', year: 2026, gamesPerTeam: 2, playoffTeams: 2 };
+    put(spring, LEAGUE_PK, 'SEASON#2026-spring');
+    put(spring, 'SEASON#2026-spring', 'META');
+    const po: Game = { id: 'p1', seasonId: '2026-spring', type: 'PLAYOFF', date: '2026-04-06', homeTeamId: 'a', awayTeamId: 'b', status: 'FINAL', result: 'REG', winnerTeamId: 'b' };
+    put(po, 'SEASON#2026-spring', 'GAME#2026-04-06#p1');
+    put(po, 'GAME#p1', 'META');
+    vi.setSystemTime(new Date('2026-04-06T12:00:00Z'));
+    expect((await call('PUT', `/seasons/2026-spring/pickems/2026-04-06`, 'bob@example.com', { picks: { p1: 'b' } })).status).toBe(200);
+    vi.setSystemTime(new Date('2026-09-14T12:00:00Z'));
+    await call('PUT', `${base}/${D}`, 'bob@example.com', { picks: { g1: 'a', g2: 'd' } });
+    await call('PUT', `${base}/${D}`, 'ann@example.com', { picks: { g1: 'b', g2: 'c' } });
+    const r = await call('GET', '/pickems/year/2026');
+    expect(r.body.standings.map((x: { entrantId: string; correct: number; decided: number }) => [x.entrantId, x.correct, x.decided])).toEqual([['bob', 3, 3], ['ann', 0, 2]]);
+    expect((await call('GET', '/pickems/year/1999')).status).toBe(404);
+  });
 });

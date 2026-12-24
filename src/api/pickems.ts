@@ -1,5 +1,5 @@
 /**
- * Pick'em: pick the winner of every game on a night. Any signed-in league player can play.
+ * Pick'em: pick the winner of every game on a night, regular season and playoffs, Fall and Spring. Any signed-in league player can play.
  * Picks close at 9pm Eastern (same deadline as fantasy). Everyone's picks show after that.
  */
 import type { Game } from '../model/types.js';
@@ -9,7 +9,7 @@ import { pickemStandings, scorePickems } from '../engine/pickems.js';
 import { loadPlayers, requireCaller } from './auth.js';
 import { putItem, query } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
-import { getSeason, seasonGames } from './read.js';
+import { getSeason, listSeasons, seasonGames } from './read.js';
 
 type Params = Record<string, string>;
 type Handler = (event: HttpEvent, params: Params) => Promise<HttpResult>;
@@ -24,14 +24,13 @@ interface PickemItem {
 }
 
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
-const regular = (games: Game[]) => games.filter((g) => g.type === 'REGULAR');
 const allPickems = (seasonId: string) => query<PickemItem>(`SEASON#${seasonId}`, { prefix: prefixes.pickems });
 const gameView = (g: Game) => ({ id: g.id, time: g.time ?? null, homeTeamId: g.homeTeamId, awayTeamId: g.awayTeamId, status: g.status, winnerTeamId: g.winnerTeamId ?? null });
 
 const nightRoute: Handler = async (event, { id, date }) => {
   if (!isDate(date)) throw new HttpError(400, 'Date should look like 2027-04-05');
   await getSeason(id!);
-  const games = regular(await seasonGames(id!)).filter((g) => g.date === date);
+  const games = (await seasonGames(id!)).filter((g) => g.date === date);
   if (!games.length) throw new HttpError(404, `No games on ${date}`);
   const deadline = pickDeadline(date);
   const open = Date.now() < deadline.getTime();
@@ -58,7 +57,7 @@ const saveRoute: Handler = async (event, { id, date }) => {
   if (!c.player) throw new HttpError(403, 'Link your email to a league player to play', 'NOT_LINKED');
   if (!isDate(date)) throw new HttpError(400, 'Date should look like 2027-04-05');
   await getSeason(id!);
-  const games = regular(await seasonGames(id!)).filter((g) => g.date === date);
+  const games = (await seasonGames(id!)).filter((g) => g.date === date);
   if (!games.length) throw new HttpError(404, `No games on ${date}`);
   if (Date.now() >= pickDeadline(date).getTime()) throw new HttpError(409, 'Picks closed at 9pm Eastern', 'PICKS_CLOSED');
   const body = parseBody(event).picks;
@@ -77,23 +76,38 @@ const saveRoute: Handler = async (event, { id, date }) => {
 };
 
 /** Season table: correct picks over the games that are final. */
-const seasonRoute: Handler = async (_e, { id }) => {
-  await getSeason(id!);
-  const [games, items, players] = await Promise.all([seasonGames(id!).then(regular), allPickems(id!), loadPlayers()]);
+async function tally(seasonIds: string[]) {
+  const players = await loadPlayers();
   const names = new Map(players.map((p) => [p.id, p.displayName]));
   const totals = new Map<string, { entrantId: string; correct: number; decided: number }>();
-  for (const p of items) {
-    const night = games.filter((g) => g.date === p.date);
-    const s = scorePickems(p.picks, night);
-    const t = totals.get(p.playerId) ?? { entrantId: p.playerId, correct: 0, decided: 0 };
-    t.correct += s.correct;
-    t.decided += s.decided;
-    totals.set(p.playerId, t);
+  for (const sid of seasonIds) {
+    const [games, items] = await Promise.all([seasonGames(sid), allPickems(sid)]);
+    for (const p of items) {
+      const s = scorePickems(p.picks, games.filter((g) => g.date === p.date));
+      const t = totals.get(p.playerId) ?? { entrantId: p.playerId, correct: 0, decided: 0 };
+      t.correct += s.correct;
+      t.decided += s.decided;
+      totals.set(p.playerId, t);
+    }
   }
-  return respond(200, { standings: pickemStandings([...totals.values()]).map((r) => ({ ...r, displayName: names.get(r.entrantId) ?? r.entrantId })) });
+  return pickemStandings([...totals.values()]).map((r) => ({ ...r, displayName: names.get(r.entrantId) ?? r.entrantId }));
+}
+
+/** Season table: correct picks over the games that are final, playoffs included. */
+const seasonRoute: Handler = async (_e, { id }) => {
+  await getSeason(id!);
+  return respond(200, { standings: await tally([id!]) });
+};
+
+/** The same table added up over every season (Fall and Spring) in a calendar year. */
+const yearRoute: Handler = async (_e, { year }) => {
+  const seasons = (await listSeasons()).filter((s) => String(s.year) === year);
+  if (!seasons.length) throw new HttpError(404, `No seasons in ${year}`);
+  return respond(200, { year: Number(year), seasons: seasons.map((s) => s.id), standings: await tally(seasons.map((s) => s.id)) });
 };
 
 export const pickemRoutes: Array<[string, string, Handler]> = [
+  ['GET', '/pickems/year/:year', yearRoute],
   ['GET', '/seasons/:id/pickems', seasonRoute],
   ['GET', '/seasons/:id/pickems/:date', nightRoute],
   ['PUT', '/seasons/:id/pickems/:date', saveRoute],

@@ -138,11 +138,11 @@ function renderGame() {
   const status = final ? `Final${game.result && game.result !== 'REG' ? ` (${game.result})` : ''}` : game.status === 'LIVE' ? 'Live' : 'Not started';
   const tabs = ['plays', 'lineups', 'stream', 'finish'];
   const tabNames = { plays: 'Plays', lineups: 'Lineups', stream: 'Stream', finish: final ? 'Result' : 'Finish' };
-  // The stream preview sits between the header and the tab's content. Only those two are redrawn:
-  // the preview must stay put or it would reload on every change.
+  // The stream previews sit around the tab's content. Only the other parts are redrawn:
+  // a preview must stay put or it would reload on every change.
   let head = app.querySelector(':scope > .sk-head');
   if (!head) {
-    app.innerHTML = '<div class="sk sk-head"></div><div class="sk sk-body"></div>';
+    app.innerHTML = '<div class="sk sk-head"></div><div class="sk sk-body"></div><div class="sk sk-foot"></div>';
     head = app.firstElementChild;
   }
   const body = app.querySelector(':scope > .sk-body');
@@ -153,33 +153,39 @@ function renderGame() {
       <div class="sub">${esc(shortDate(game.date))}${game.time ? ` · ${esc(clock(game.time))}` : ''} · ${status}</div></div>
     <div class="tabs">${tabs.map((t) => `<button class="btn${S.tab === t ? ' on' : ''}" data-tab="${t}">${tabNames[t]}</button>`).join('')}</div>`;
   body.innerHTML = `${S.tab === 'plays' ? viewPlays(plays, possibleDuplicates, final) : S.tab === 'lineups' ? viewLineups(final) : S.tab === 'stream' ? viewStream() : viewFinish(final)}`;
-  showPreview(S.tab === 'stream' && !!S.data.stream);
+  const streaming = S.tab === 'stream' && !!S.data.stream;
+  app.querySelector(':scope > .sk-foot').innerHTML = streaming ? viewStreamFoot() : '';
+  showPreviews(streaming);
 }
 
-/** Live copies of the overlay under the stream settings: the real overlay pages, scaled to fit. */
-function showPreview(on) {
-  let box = app.querySelector(':scope > .sk-preview');
-  if (box && (!on || box.dataset.game !== S.gameId)) {
-    box.remove();
-    box = null;
-  }
-  if (!on) return;
-  const url = (view) => `overlay.html#/${view}?game=${encodeURIComponent(S.gameId)}`;
-  if (!box) {
+/**
+ * Live copies of the overlay: the real overlay pages, scaled to fit. The scorebug sits above the
+ * stream options and the lower third below them, next to its button.
+ */
+function showPreviews(on) {
+  // [view, label, class, width of the part of the overlay that is shown, its offset, what it sits before]
+  const previews = [
+    ['scorebug', 'Scorebug on the stream', 'bug-frame', 770, 'translate(-30px, -30px)', '.sk-body'],
+    ['lower-third', 'Lower third on the stream', 'lower-frame', 940, 'translate(0, 0)', '.sk-foot'],
+  ];
+  for (const [view, label, cls, width, offset, before] of previews) {
+    let box = app.querySelector(`:scope > .sk-preview[data-view="${view}"]`);
+    if (box && (!on || box.dataset.game !== S.gameId)) {
+      box.remove();
+      box = null;
+    }
+    if (!on || box) continue;
     box = document.createElement('div');
     box.className = 'sk sk-preview';
+    box.dataset.view = view;
     box.dataset.game = S.gameId;
-    // [view, class, width of the part of the overlay that is shown, its offset]
-    const frames = [['scorebug', 'bug-frame', 770, 'translate(-30px, -30px)'], ['lower-third', 'lower-frame', 940, 'translate(0, 0)']];
-    box.innerHTML = `<label class="muted">On the stream now</label>
-      ${frames.map(([view, cls]) => `<div class="${cls}"><iframe src="${esc(url(view))}" title="${view} preview" tabindex="-1"></iframe></div>`).join('')}`;
-    app.insertBefore(box, app.querySelector(':scope > .sk-body'));
-    for (const [, cls, width, offset] of frames) {
-      const frame = box.querySelector(`.${cls}`);
-      new ResizeObserver(() => {
-        frame.firstElementChild.style.transform = `scale(${frame.clientWidth / width}) ${offset}`;
-      }).observe(frame);
-    }
+    box.innerHTML = `<label class="muted">${label}</label>
+      <div class="${cls}"><iframe src="${esc(`overlay.html#/${view}?game=${encodeURIComponent(S.gameId)}`)}" title="${label}" tabindex="-1"></iframe></div>`;
+    app.insertBefore(box, app.querySelector(`:scope > ${before}`));
+    const frame = box.querySelector(`.${cls}`);
+    new ResizeObserver(() => {
+      frame.firstElementChild.style.transform = `scale(${frame.clientWidth / width}) ${offset}`;
+    }).observe(frame);
   }
 }
 
@@ -270,15 +276,19 @@ function viewStream() {
   if (!stream) return '<p class="muted">The stream controls are not available yet. Reload the page in a minute.</p>';
   const skaters = (teamId, field) => `<label class="muted">${esc(tname(teamId))} skaters on the ice</label>
     <div class="chips">${[3, 4, 5, 6].map((n) => `<button class="chip${stream[field] === n ? ' on' : ''}" data-stream="${field}" data-value="${n}">${n}</button>`).join('')}</div>`;
-  const url = (view) => `overlay.html#/${view}?game=${encodeURIComponent(S.gameId)}`;
-  return `<label class="muted">Lower third</label>
-    <p><button class="btn wide${stream.lastGoal ? ' dark' : ' primary'}" data-act="lastgoal">${stream.lastGoal ? 'Hide last goal from the stream' : 'Show last goal on the stream'}</button></p>
-    ${S.data.plays.some((p) => p.type === 'GOAL') ? '' : '<p class="muted">No goals yet. Nothing shows until one is entered.</p>'}
-    <p class="muted">Changes show on the stream within a couple of seconds. The score and goals come from Plays.</p>
+  return `<p class="muted">Changes show on the stream within a couple of seconds. The score and goals come from Plays.</p>
     <label class="muted">Period</label><div class="chips">${[1, 2, 3, 4].map((p) => `<button class="chip${stream.period === p ? ' on' : ''}" data-stream="period" data-value="${p}">${p === 4 ? 'OT' : p}</button>`).join('')}</div>
     ${skaters(game.awayTeamId, 'awaySkaters')}${skaters(game.homeTeamId, 'homeSkaters')}
     <p class="muted">6 skaters against 5 shows as EN (goalie pulled).</p>
-    <p><button class="btn wide" data-act="even">Back to even strength</button></p>
+    <p><button class="btn wide" data-act="even">Back to even strength</button></p>`;
+}
+
+/** Under the lower third's preview: its button. */
+function viewStreamFoot() {
+  const { stream, plays } = S.data;
+  const url = (view) => `overlay.html#/${view}?game=${encodeURIComponent(S.gameId)}`;
+  return `<p><button class="btn wide${stream.lastGoal ? ' dark' : ' primary'}" data-act="lastgoal">${stream.lastGoal ? 'Hide last goal from the stream' : 'Show last goal on the stream'}</button></p>
+    ${plays.some((p) => p.type === 'GOAL') ? '' : '<p class="muted">No goals yet. Nothing shows until one is entered.</p>'}
     <p class="muted">Open on its own: <a href="${esc(url('scorebug'))}" target="_blank" rel="noopener">scorebug</a> · <a href="${esc(url('lower-third'))}" target="_blank" rel="noopener">lower third</a></p>`;
 }
 

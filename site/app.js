@@ -6,6 +6,7 @@ import { pageStats } from './stats.js';
 import { pagePlayer } from './player.js';
 import { pageGame } from './game.js';
 import { pageStars } from './stars.js';
+import { pageFantasy } from './fantasy.js';
 import { setupNavPill } from './navpill.js';
 import { themeToggle } from './theme.js';
 import { teamLogo, playerAvatar, loadTeamStyles, accentColor } from './teams.js';
@@ -119,7 +120,7 @@ function pageHero({ kicker = '', title, sub = '', controls = '' }) {
 
 // Pages that start with a plain <h1> get the shared hero without each one being rewritten: the title and the
 // season/filter bar right under it move into it, and team pages take the team's color.
-const HERO_PAGES = new Set(['stats', 'leaders', 'schedule', 'team', 'players', 'history', 'trades', 'draft', 'awards', 'stars', 'admin', 'signin', 'account']);
+const HERO_PAGES = new Set(['stats', 'leaders', 'schedule', 'team', 'players', 'history', 'trades', 'draft', 'awards', 'stars', 'fantasy', 'admin', 'signin', 'account']);
 function heroify(page, a, b) {
   let h1 = app.firstElementChild;
   let sk = null;
@@ -436,7 +437,7 @@ function skeleton(page) {
   if (page === 'team') return `${head}${bars(10, 'sk-row')}`;
   return `${head}${bars(10, 'sk-row')}`; // standings, stats, schedule, players and the rest are tables
 }
-const SKELETON_PAGES = new Set(['home', 'game', 'standings', 'stats', 'leaders', 'schedule', 'team', 'players', 'player', 'history', 'trades', 'draft', 'stars']);
+const SKELETON_PAGES = new Set(['home', 'game', 'standings', 'stats', 'leaders', 'schedule', 'team', 'players', 'player', 'history', 'trades', 'draft', 'stars', 'fantasy']);
 
 async function route() {
   closeMenu();
@@ -455,6 +456,7 @@ async function route() {
     if (page === 'home') await pageHome({ app, api, fresh, esc, clock, longDate, shortDate, byPlayer, streak, signed, seasonsData });
     else if (page === 'game') (a ? await pageGame({ app, api, fresh, esc, clock, longDate, shortDate, streak, signed, n2, seasonsData }, a) : notFound());
     else if (page === 'stars') await pageStars({ app, api, fresh, esc, longDate, pickSeason, seasonPicker, empty }, a, b);
+    else if (page === 'fantasy') await pageFantasy({ app, api, fresh, esc, longDate, pickSeason, seasonPicker, empty }, a, b);
     else if (page === 'standings') await pageStandings(a);
     else if (page === 'stats' || page === 'leaders') await pageStats({ app, api, esc, n2, pickSeason, seasonPicker, seasonNote, teamNames, byPlayer, empty }, a, { playoffs: [b, c].includes('playoffs'), subs: [b, c].includes('subs') });
     else if (page === 'schedule') await pageSchedule(a, { playoffs: b === 'playoffs' || c === 'playoffs', team: b === 'team' ? c : d });

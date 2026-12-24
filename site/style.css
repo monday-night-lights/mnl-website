@@ -635,3 +635,14 @@ body.has-hero main { padding-top: 0; }
 @media (prefers-reduced-motion: reduce) { .nav-pill { transition: background-color .01s, opacity .01s; } }
 
 .top nav:has(a.hot:not(.on)) a.on:not(.hot) { color: #cfe0f2; }
+
+/* Fantasy */
+.fa-rules { max-width: 760px; margin: 0 0 20px; }
+.fa-picks { max-width: 520px; }
+.fa-picks .st-slot { grid-template-columns: 64px minmax(0, 1fr); }
+.fa-picks .st-pick { min-width: 0; }
+.fa-picks .st-who { min-width: 0; }
+.fa-picks .st-line { display: block; min-width: 0; }
+.fa-picks .st-nm, .fa-picks .st-stat { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.fa-picklist div { white-space: nowrap; }
+.fa-winners { margin-top: 10px; }

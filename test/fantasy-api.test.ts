@@ -65,7 +65,7 @@ describe('fantasy API', () => {
     const season = { id: S, name: 'Fall 2026', type: 'FALL', year: 2026, gamesPerTeam: 2, playoffTeams: 2 };
     put(S, season, LEAGUE_PK, `SEASON#${S}`);
     put(S, season, `SEASON#${S}`, 'META');
-    for (const id of ['e1', 'e2', 'adm', ...skaters, 'g1', 'g2', 'bye']) {
+    for (const id of ['e1', 'e2', 'e3', 'adm', ...skaters, 'g1', 'g2', 'bye']) {
       const p: Player = { id, displayName: id.toUpperCase(), aliases: [], email: `${id}@example.com`, ...(id === 'adm' ? { isAdmin: true } : {}) };
       put(id, p, LEAGUE_PK, `PLAYER#${id}`);
       put(id, p, `PLAYER#${id}`, 'META');
@@ -156,6 +156,11 @@ describe('fantasy API', () => {
     expect(r.body.standings.map((x: { entrantId: string; total: number; rank: number }) => [x.entrantId, x.total, x.rank])).toEqual([['e1', 34, 1], ['e2', 6, 2]]);
     expect(r.body.standings[0].paid).toBe(true);
     expect(r.body.standings[1].paid).toBe(false);
+    // Someone who picked for a night that isn't final yet is still listed, with no points.
+    await save('e3@example.com', D2, skaters.slice(0, 5), 'g1');
+    const r2 = await call('GET', base);
+    expect(r2.body.standings.map((x: { entrantId: string }) => x.entrantId)).toEqual(['e1', 'e2', 'e3']);
+    expect(r2.body.standings[2]).toMatchObject({ total: 0, nights: 0, rank: 3 });
     expect(r.body.weeklyWinners).toEqual([{ date: D, playerId: 'e1', total: 34, displayName: 'E1' }]);
   });
 });

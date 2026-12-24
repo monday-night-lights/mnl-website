@@ -1,0 +1,171 @@
+// Daily fantasy: weekly picks, results and the season table. Plain JavaScript, no build step.
+import { teamLogo } from './teams.js';
+
+const SLOTS = [
+  { key: 's0', label: 'Skater 1', goalie: false },
+  { key: 's1', label: 'Skater 2', goalie: false },
+  { key: 's2', label: 'Skater 3', goalie: false },
+  { key: 's3', label: 'Skater 4', goalie: false },
+  { key: 's4', label: 'Skater 5', goalie: false },
+  { key: 'g', label: 'Goalie', goalie: true },
+];
+const pts = (n) => (n === null || n === undefined ? '\u2013' : Number.isInteger(n) ? String(n) : n.toFixed(1));
+const todayET = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+
+export async function pageFantasy(ctx, seasonId, date) {
+  const { app, esc, api, pickSeason, seasonPicker, empty } = ctx;
+  const { seasons, season } = await pickSeason(seasonId);
+  if (!season) return empty();
+  const head = (extra = '') => `<h1>Fantasy</h1><div class="bar">${seasonPicker(seasons, season, 'fantasy')}${extra}</div>`;
+  if (season.type !== 'FALL') {
+    app.innerHTML = `${head()}<p class="muted">Fantasy is played in Fall seasons only. Pick a Fall season above.</p>`;
+    return;
+  }
+  const [{ games }, teamData] = await Promise.all([api(`/seasons/${season.id}/games`), api(`/seasons/${season.id}/standings`).catch(() => ({ teams: [] }))]);
+  const nights = [...new Set(games.filter((g) => g.type === 'REGULAR').map((g) => g.date))].sort();
+  if (!nights.length) {
+    app.innerHTML = `${head()}<p class="muted">No games are scheduled for ${esc(season.name)} yet.</p>`;
+    return;
+  }
+  const today = todayET();
+  const night = nights.includes(date) ? date : nights.find((d) => d >= today) || nights[nights.length - 1];
+  const picker = `<select class="pick" data-fa-night aria-label="Game night">${nights.map((n) => `<option value="${esc(n)}"${n === night ? ' selected' : ''}>${esc(ctx.longDate(n))}</option>`).join('')}</select>`;
+
+  const [{ currentUser }, { call, me }, { toast }] = await Promise.all([import('./auth.js'), import('./api-auth.js'), import('./account.js')]);
+  const signedIn = !!currentUser();
+  let who = null;
+  if (signedIn) who = await me().catch(() => null);
+  const table = await call('GET', `/seasons/${encodeURIComponent(season.id)}/fantasy`, undefined, { signedIn: false });
+  const detail = await call('GET', `/seasons/${encodeURIComponent(season.id)}/fantasy/${night}`, undefined, { signedIn }).catch(() => call('GET', `/seasons/${encodeURIComponent(season.id)}/fantasy/${night}`, undefined, { signedIn: false }));
+  const teamName = (id) => (teamData.teams.find((t) => t.id === id) || {}).name || id;
+
+  app.innerHTML = `${head(picker)}
+    <ul class="key fa-rules">
+      <li>Every Monday pick <b>5 skaters and 1 goalie</b> from the teams playing. Picks close at <b>9pm Eastern</b>.</li>
+      <li>You can use each skater <b>${detail.caps.skater} times</b> and each goalie <b>${detail.caps.goalie} times</b> all season.</li>
+      <li>Skaters: goal 8.5, assist 5, hat trick +3, 3+ assists +3, PIM -0.5. Subs score nothing.</li>
+      <li>Goalies: 9 for playing, win +7, OT or shootout loss +4, shutout +12.5, each goal against -2.</li>
+    </ul>
+    <div id="fa-play"></div>
+    <h2>Season standings</h2><div id="fa-table"></div>`;
+  app.querySelector('[data-fa-night]').addEventListener('change', (e) => { location.hash = `#/fantasy/${season.id}/${e.target.value}`; });
+
+  drawTable(app.querySelector('#fa-table'), table, season, who, { esc, call, toast });
+  const box = app.querySelector('#fa-play');
+  const rerender = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
+  if (detail.open) await drawPicks(box, { season, night, detail, signedIn, who, teamName, ctx, call, toast, rerender });
+  else await drawResults(box, { season, night, ctx, call });
+}
+
+function drawTable(box, table, season, who, { esc, call, toast }) {
+  const rows = table.standings;
+  const admin = !!who?.isAdmin;
+  if (!rows.length) {
+    box.innerHTML = '<p class="muted">Nobody has played yet. Make your picks above to get on the board.</p>';
+    return;
+  }
+  const winners = table.weeklyWinners.length
+    ? `<p class="muted fa-winners">Weekly winners: ${table.weeklyWinners.map((w) => `${esc(w.displayName)} <span class="muted">(${pts(w.total)}, ${esc(ctxShort(w.date))})</span>`).join(' \u00B7 ')}</p>`
+    : '';
+  box.innerHTML = `<div class="card"><table><thead><tr><th class="l">Rank</th><th class="l">Player</th><th class="strong">Pts</th><th>Best</th>${admin ? '<th>Paid</th><th>Payout</th>' : '<th>Paid</th>'}</tr></thead><tbody>${rows.map((r) => `<tr class="${r.rank === 1 ? 'first' : ''}">
+    <td class="l"><span class="rank">${r.rank}</span></td><td class="l"><a href="#/player/${esc(r.entrantId)}">${esc(r.displayName)}</a></td>
+    <td class="strong"><b>${pts(r.total)}</b></td><td>${r.nights ? pts(r.best) : '\u2013'}</td>
+    ${admin
+      ? `<td><input type="checkbox" data-fa-paid="${esc(r.entrantId)}" aria-label="Paid"${r.paid ? ' checked' : ''}></td><td><input type="number" min="0" step="1" style="width:64px" data-fa-payout="${esc(r.entrantId)}" value="${r.payout ?? ''}" aria-label="Payout"></td>`
+      : `<td>${r.paid ? '<span class="tag good">Paid</span>' : ''}${r.payout ? ` <b>$${r.payout}</b>` : ''}</td>`}</tr>`).join('')}</tbody></table></div>${winners}`;
+  if (!admin) return;
+  const url = (id) => `/seasons/${encodeURIComponent(season.id)}/fantasy/entries/${encodeURIComponent(id)}`;
+  box.querySelectorAll('[data-fa-paid]').forEach((el) => el.addEventListener('change', async () => {
+    try { await call('PUT', url(el.dataset.faPaid), { paid: el.checked }); toast(el.checked ? 'Marked paid' : 'Marked unpaid'); } catch (err) { el.checked = !el.checked; toast(err.message, true); }
+  }));
+  box.querySelectorAll('[data-fa-payout]').forEach((el) => el.addEventListener('change', async () => {
+    const n = el.value === '' ? 0 : Number(el.value);
+    try { await call('PUT', url(el.dataset.faPayout), { payout: n }); toast('Payout saved'); } catch (err) { toast(err.message, true); }
+  }));
+}
+const ctxShort = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
+
+async function drawPicks(box, { season, night, detail, signedIn, who, teamName, ctx, call, toast, rerender }) {
+  const { esc } = ctx;
+  const closes = new Date(detail.deadline).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short', timeZone: 'America/New_York' });
+  const intro = `<h2>Your picks for ${esc(ctx.longDate(night))}</h2><p class="muted">Closes ${esc(closes)}. Everyone's picks are shown after that.</p>`;
+  if (!signedIn) {
+    box.innerHTML = `${intro}<div class="st-vote"><button class="btn primary" data-act="signin" data-return="#/fantasy/${esc(season.id)}/${esc(night)}">Sign in to make picks</button></div>`;
+    return;
+  }
+  if (!detail.canPlay) {
+    box.innerHTML = `${intro}<p class="muted">Your email is not linked to a league player yet, so you can't play. Ask the commissioner to link it.</p>`;
+    return;
+  }
+  const players = detail.players;
+  const byId = new Map(players.map((p) => [p.playerId, p]));
+  const cap = (p) => (p.position === 'GOALIE' ? detail.caps.goalie : detail.caps.skater);
+  const mine = detail.myPicks;
+  const picks = { s0: '', s1: '', s2: '', s3: '', s4: '', g: '' };
+  if (mine) { mine.skaters.forEach((id, i) => { picks[`s${i}`] = id; }); picks.g = mine.goalie; }
+  const chosen = () => Object.values(picks).filter(Boolean);
+  const label = (id, used = true) => {
+    const p = byId.get(id);
+    return p ? `<span class="st-who">${teamLogo(p.teamId, 'tl-row', season.id)}<span class="st-line"><span class="st-nm">${esc(p.displayName)}</span>${used ? `<small class="muted st-stat">${esc(teamName(p.teamId))} \u00B7 used ${p.usesSoFar} of ${cap(p)}</small>` : ''}</span></span>` : '';
+  };
+
+  const draw = () => {
+    box.innerHTML = `${intro}<div class="st-vote fa-picks"><div class="st-slots">${SLOTS.map((s) => `<div class="st-slot"><div class="st-slot-l"><small>${s.label}</small></div>
+      <button type="button" class="st-pick${picks[s.key] ? '' : ' empty'}" data-slot="${s.key}">${picks[s.key] ? label(picks[s.key]) : `<span>Choose a ${s.goalie ? 'goalie' : 'skater'}</span>`}<span class="caret">&#9662;</span></button></div>`).join('')}</div>
+      <button type="button" class="btn primary" id="fa-save">${mine ? 'Update picks' : 'Save picks'}</button>
+      <p class="muted st-note">You can change your picks any time before the deadline.</p></div>`;
+    box.querySelectorAll('.st-pick').forEach((b) => b.addEventListener('click', () => choose(b.dataset.slot)));
+    box.querySelector('#fa-save').addEventListener('click', async () => {
+      if (SLOTS.some((s) => !picks[s.key])) return toast('Pick 5 skaters and 1 goalie', true);
+      try {
+        await call('PUT', `/seasons/${encodeURIComponent(season.id)}/fantasy/${night}/picks`, { skaters: [picks.s0, picks.s1, picks.s2, picks.s3, picks.s4], goalie: picks.g });
+        toast('Picks saved');
+        rerender();
+      } catch (err) { toast(err.message, true); }
+    });
+  };
+
+  const choose = (key) => {
+    const slot = SLOTS.find((s) => s.key === key);
+    const teams = [...new Set(players.map((p) => p.teamId))];
+    const modal = document.createElement('div');
+    modal.className = 'st-modal';
+    const list = teams.map((tid) => {
+      const rows = players.filter((p) => p.teamId === tid && (p.position === 'GOALIE') === slot.goalie);
+      if (!rows.length) return '';
+      return `<div class="st-head">${teamLogo(tid, 'tl-row', season.id)}<span>${esc(teamName(tid))}</span></div>${rows.map((p) => {
+        const full = p.usesSoFar >= cap(p);
+        const taken = chosen().includes(p.playerId) && picks[key] !== p.playerId;
+        return `<button type="button" class="st-opt${picks[key] === p.playerId ? ' on' : ''}" data-id="${esc(p.playerId)}"${full || taken ? ' disabled' : ''}>${label(p.playerId)}${full ? '<span class="tag">Used up</span>' : ''}</button>`;
+      }).join('')}`;
+    }).join('');
+    modal.innerHTML = `<div class="st-panel" role="dialog" aria-label="Pick a ${slot.goalie ? 'goalie' : 'skater'}"><div class="st-panel-h"><span>${esc(slot.label)}</span><button type="button" aria-label="Close">&times;</button></div><div class="st-list">${list}</div></div>`;
+    const close = () => { modal.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+    modal.querySelector('.st-panel-h button').addEventListener('click', close);
+    modal.querySelectorAll('.st-opt').forEach((o) => o.addEventListener('click', () => { picks[key] = o.dataset.id; close(); draw(); }));
+    document.body.append(modal);
+  };
+  draw();
+}
+
+async function drawResults(box, { season, night, ctx, call }) {
+  const { esc } = ctx;
+  let r;
+  try {
+    r = await call('GET', `/seasons/${encodeURIComponent(season.id)}/fantasy/${night}/results`, undefined, { signedIn: false });
+  } catch (e) {
+    box.innerHTML = `<h2>${esc(ctx.longDate(night))}</h2><p class="muted">${esc(e.message)}</p>`;
+    return;
+  }
+  if (!r.entrants.length) {
+    box.innerHTML = `<h2>${esc(ctx.longDate(night))}</h2><p class="muted">Nobody made picks for this night.</p>`;
+    return;
+  }
+  const line = (p, g = false) => `<div>${esc(p.displayName)}${g ? ' <span class="tag">G</span>' : ''} <span class="muted">${pts(p.points)}</span></div>`;
+  box.innerHTML = `<h2>${esc(ctx.longDate(night))}</h2>${r.final ? '' : '<p class="muted">Points show once every game that night is final.</p>'}
+    <div class="card"><table><thead><tr><th class="l">Player</th><th class="l">Picks</th><th class="strong">Total</th></tr></thead><tbody>${r.entrants.map((e) => `<tr>
+      <td class="l"><b>${esc(e.displayName)}</b></td><td class="l fa-picklist">${e.skaters.map((p) => line(p)).join('')}${line(e.goalie, true)}</td><td class="strong"><b>${pts(e.total)}</b></td></tr>`).join('')}</tbody></table></div>`;
+}

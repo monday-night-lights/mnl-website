@@ -169,8 +169,14 @@ const seasonRoute: Handler = async (_e, { id }) => {
     if (!best || total > best.total) weekly.set(p.date, { date: p.date, playerId: p.playerId, total });
   }
   const paid = new Map(entries.map((e) => [e.playerId, e]));
+  const table = standings(nights);
+  // Anyone who has made picks or been marked paid is listed, even before their first night is final.
+  const listed = new Set(table.map((r) => r.entrantId));
+  for (const id of new Set([...picks.map((p) => p.playerId), ...entries.map((e) => e.playerId)])) {
+    if (!listed.has(id)) table.push({ entrantId: id, total: 0, nights: 0, best: 0, rank: table.length + 1 });
+  }
   return respond(200, {
-    standings: standings(nights).map((r) => ({
+    standings: table.map((r) => ({
       ...r,
       displayName: names.get(r.entrantId) ?? r.entrantId,
       paid: paid.get(r.entrantId)?.paid ?? false,

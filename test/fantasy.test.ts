@@ -25,23 +25,23 @@ describe('skater scoring', () => {
 });
 
 describe('goalie scoring', () => {
-  it('pays a start bonus minus 2 per goal against', () => {
-    expect(scoreGoalieLine(line({ ga: 0 }))).toBe(10);
-    expect(scoreGoalieLine(line({ ga: 3 }))).toBe(4);
-    expect(scoreGoalieLine(line({ ga: 8 }))).toBe(-6);
+  it('keeps a close regulation loss positive', () => {
+    expect(scoreGoalieLine(line({ l: 1, ga: 1 }))).toBe(6);
+    expect(scoreGoalieLine(line({ l: 1, ga: 3 }))).toBe(2);
+    expect(scoreGoalieLine(line({ l: 1, ga: 8 }))).toBe(-8);
   });
-  it('adds the shutout bonus', () => {
-    expect(scoreGoalieLine(line({ so: 1, w: 1 }))).toBe(14);
+  it('rewards wins and shutouts', () => {
+    expect(scoreGoalieLine(line({ w: 1, ga: 2 }))).toBe(12);
+    expect(scoreGoalieLine(line({ w: 1, so: 1 }))).toBe(20);
+  });
+  it('pays an OT or shootout loss well', () => {
+    expect(scoreGoalieLine(line({ l: 1, gameResult: 'OT', ga: 2 }))).toBe(8);
+    expect(scoreGoalieLine(line({ l: 1, gameResult: 'SO', ga: 3 }))).toBe(6);
   });
   it('pays nothing for subs, non-players or forfeits', () => {
     expect(scoreGoalieLine(line({ isSub: true }))).toBe(0);
     expect(scoreGoalieLine(line({ gp: false }))).toBe(0);
-    expect(scoreGoalieLine(line({ gameResult: 'FORFEIT' }))).toBe(0);
-  });
-  it('lets win and OT loss weights be switched on', () => {
-    const w = { ...DEFAULT_WEIGHTS, goalieWin: 6, overtimeLoss: 2 };
-    expect(scoreGoalieLine(line({ w: 1, ga: 1 }), w)).toBe(14);
-    expect(scoreGoalieLine(line({ l: 1, gameResult: 'OT', ga: 2 }), w)).toBe(8);
+    expect(scoreGoalieLine(line({ w: 1, gameResult: 'FORFEIT' }))).toBe(0);
   });
 });
 
@@ -66,7 +66,7 @@ describe('scoreNight and standings', () => {
   it('scores picks, with absent players at zero', () => {
     const lines = [line({ playerId: 'a', goals: 2 }), line({ playerId: 'g', role: 'GOALIE', w: 1, so: 1 })];
     const n = scoreNight({ skaters: ['a', 'b', 'c', 'd', 'e'], goalie: 'g' }, lines);
-    expect(n.total).toBe(17 + 14);
+    expect(n.total).toBe(17 + 20);
     expect(n.picks[1]!.points).toBe(0);
   });
   it('ranks with shared ranks on ties', () => {

@@ -14,7 +14,7 @@ export interface FantasyWeights {
   hatTrick: number;
   threeAssists: number;
   pim: number;
-  /** Credited to a goalie who played the game (not a forfeit). */
+  /** Credited to a goalie who played the game (not a forfeit). Keeps a close loss above zero. */
   goalieStart: number;
   goalieWin: number;
   goalAgainst: number;
@@ -22,18 +22,18 @@ export interface FantasyWeights {
   overtimeLoss: number;
 }
 
-/** Skater numbers are the 2023 sheet's (DraftKings-style). Goalies: start bonus and goals against, no saves. Editable per season. */
+/** Skater numbers are the 2023 sheet's (DraftKings-style). Goalies: start bonus, win, OT or shootout loss, shutout and goals against, no saves. Editable per season. */
 export const DEFAULT_WEIGHTS: FantasyWeights = {
   goal: 8.5,
   assist: 5,
   hatTrick: 3,
   threeAssists: 3,
   pim: -0.5,
-  goalieStart: 10,
-  goalieWin: 0,
+  goalieStart: 8,
+  goalieWin: 8,
   goalAgainst: -2,
   shutout: 4,
-  overtimeLoss: 0,
+  overtimeLoss: 4,
 };
 
 export const SKATER_PICKS = 5;

@@ -239,7 +239,7 @@ async function pageSchedule(id, mode = {}) {
   const days = (items) => {
     const by = new Map();
     for (const g of items) by.set(g.date, [...(by.get(g.date) ?? []), g]);
-    return [...by].map(([d, gs]) => `<div class="day">${esc(longDate(d))}${gs[0].week ? ` <span class="muted">· ${esc(gs[0].week)}</span>` : ''}</div><div class="card">${gs.map(gameRow).join('')}</div>`).join('');
+    return [...by].map(([d, gs]) => `<div class="day">${esc(longDate(d))}${gs[0].week ? ` <span class="muted">· ${esc(gs[0].week)}</span>` : ''}${!mode.playoffs && gs.some((g) => g.status === 'FINAL') ? ` <a class="uline" href="#/stars/${esc(season.id)}/${esc(d)}">Stars of the week</a>` : ''}</div><div class="card">${gs.map(gameRow).join('')}</div>`).join('');
   };
   const teamOptions = Object.entries(names).sort((a, b) => a[1].localeCompare(b[1]));
   const hasPlayoffs = games.some((g) => g.type === 'PLAYOFF') || slots.some((x) => x.kind === 'PLAYOFF');

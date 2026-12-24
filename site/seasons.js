@@ -91,6 +91,7 @@ function draw() {
     <h1>${esc(season.name)} ${season.unlisted ? '<span class="tag">Hidden</span>' : '<span class="tag good">Published</span>'}</h1>
     <div class="bar">
       <label class="muted">First game night <input class="field" type="date" data-ss-start value="${esc(season.startDate ?? '')}" style="width:auto"></label>
+      <a class="btn small" href="#/admin/seasons/${esc(season.id)}/schedule">Schedule builder</a>
       <button class="btn small" data-ss="${season.unlisted ? 'publish' : 'hide'}">${season.unlisted ? 'Publish to the site' : 'Hide from the site'}</button></div>
     ${season.unlisted ? '<p class="muted">Only admins can see this season until you publish it. Set the first game night before assigning teams; draft assignments start on that date.</p>' : ''}
 

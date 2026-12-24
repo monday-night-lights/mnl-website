@@ -35,10 +35,12 @@ import {
   listTeams,
   publicPlayer,
   seasonGames,
+  seasonSlots,
   seasonStatLines,
   seasonTotals,
 } from './read.js';
 import { cleanPlay } from './validate.js';
+import { scheduleRoutes } from './schedule.js';
 import { seasonSetupRoutes } from './season-setup.js';
 import { draftRoutes } from './draft.js';
 import { tradeRoutes } from './trades.js';
@@ -96,8 +98,8 @@ const seasonPlayersRoute: Handler = async (event, { id }) => {
 };
 
 const seasonGamesRoute: Handler = async (_e, { id }) => {
-  const games = await seasonGames(id!);
-  return respond(200, { games: games.map(strip) }, READ_CACHE_SECONDS);
+  const [games, slots] = await Promise.all([seasonGames(id!), seasonSlots(id!)]);
+  return respond(200, { games: games.map(strip), slots: slots.map(strip) }, READ_CACHE_SECONDS);
 };
 
 /** Roster stints for a season with player names, so the scorekeeper page can offer each team's players. */
@@ -765,6 +767,7 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['PATCH', '/players/:id', patchPlayerRoute],
   ['GET', '/admin/players', adminPlayersRoute],
   ...seasonSetupRoutes,
+  ...scheduleRoutes,
   ...draftRoutes,
   ...tradeRoutes,
   ...awardRoutes,

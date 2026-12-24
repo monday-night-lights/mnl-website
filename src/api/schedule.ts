@@ -7,12 +7,12 @@
  * schedule survives a refresh, and turns the final list of games into Game records.
  * Balance is advice for the commissioner, so nothing here refuses an unbalanced schedule.
  */
-import type { Game, ScheduleDraft, SeasonTeam } from '../model/types.js';
+import type { Game, ScheduleDraft, ScheduleSlot, SeasonTeam } from '../model/types.js';
 import { keys, prefixes } from '../model/keys.js';
 import { requireAdmin, requireCaller } from './auth.js';
 import { batchWrite, getItem, putItem, query } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
-import { forgetCached, getSeason, listTeams, seasonGames } from './read.js';
+import { forgetCached, getSeason, listTeams, seasonGames, seasonSlots } from './read.js';
 import { gameId } from '../import/sheet-game-log.js';
 
 type Params = Record<string, string>;
@@ -66,9 +66,39 @@ const saveDraftRoute: Handler = async (event, { id }) => {
   return respond(200, { updatedAt: draft.updatedAt });
 };
 
+function parseSlots(raw: unknown, seasonId: string, teams: Set<string>): ScheduleSlot[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) throw new HttpError(400, 'slots must be a list');
+  if (raw.length > MAX_GAMES) throw new HttpError(400, `At most ${MAX_GAMES} slots`);
+  const ids = new Set<string>();
+  return (raw as Array<Record<string, unknown>>).map((x, i) => {
+    const row = `Slot ${i + 1}`;
+    const id = typeof x.id === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(x.id) ? x.id : undefined;
+    if (!id || ids.has(id)) throw new HttpError(400, `${row}: needs its own id`);
+    ids.add(id);
+    if (x.kind !== 'PLAYOFF' && x.kind !== 'EVENT') throw new HttpError(400, `${row}: kind must be PLAYOFF or EVENT`);
+    const name = typeof x.name === 'string' ? x.name.trim().slice(0, 40) : '';
+    if (!name) throw new HttpError(400, `${row}: needs a name`);
+    if (!isDate(x.date)) throw new HttpError(400, `${row}: date must be YYYY-MM-DD`);
+    if (x.time !== undefined && x.time !== null && x.time !== '' && !isTime(x.time)) throw new HttpError(400, `${row}: time must be HH:MM`);
+    const slot: ScheduleSlot = { id, seasonId, kind: x.kind, name, date: x.date };
+    if (typeof x.label === 'string' && x.label.trim()) slot.label = x.label.trim().slice(0, 30);
+    if (isTime(x.time)) slot.time = x.time;
+    if (typeof x.rink === 'string' && x.rink.trim()) slot.rink = x.rink.trim().slice(0, 40);
+    for (const side of ['homeTeamId', 'awayTeamId'] as const) {
+      const t = x[side];
+      if (t === undefined || t === null || t === '') continue;
+      if (typeof t !== 'string' || !teams.has(t)) throw new HttpError(400, `${row}: team is not in this season`);
+      slot[side] = t;
+    }
+    return slot;
+  });
+}
+
 /**
  * Create the season's scheduled games: regular-season nights and any playoff games whose
  * teams are known. Games published before that have not started are replaced by the new list.
+ * Games with no matchup yet (and special events) are published as slots so the public schedule shows them.
  * Games that have started or finished are never changed or removed, so the commissioner can come
  * back after the regular season to fill in playoff teams and publish again.
  */
@@ -103,6 +133,7 @@ const publishRoute: Handler = async (event, { id }) => {
     if (typeof g.rink === 'string' && g.rink.trim()) game.rink = g.rink.trim().slice(0, 40);
     return game;
   });
+  const slots = parseSlots(b.slots, id!, teams);
   if (new Set(games.map((g) => g.id)).size !== games.length) throw new HttpError(400, 'The same game is listed twice on one night');
 
   const existing = await seasonGames(id!);
@@ -113,11 +144,17 @@ const publishRoute: Handler = async (event, { id }) => {
     fresh.flatMap((g) => [{ ...g, ...keys.game(g.id) }, { ...g, ...keys.seasonGame(id!, g.date, g.id) }]),
     gone.flatMap((g) => [keys.game(g.id), keys.seasonGame(id!, g.date, g.id)]),
   );
+  // Slots (playoff games with no matchup yet, and events) are always replaced as a whole.
+  const oldSlots = await seasonSlots(id!);
+  await batchWrite(
+    slots.map((x) => ({ ...x, ...keys.scheduleSlot(id!, x.date, x.id) })),
+    oldSlots.filter((o) => !slots.some((x) => x.id === o.id && x.date === o.date)).map((o) => keys.scheduleSlot(id!, o.date, o.id)),
+  );
   const draft: ScheduleDraft = { seasonId: id!, plan, updatedAt: new Date().toISOString(), ...(caller.player?.id ? { updatedBy: caller.player.id } : {}) };
   await putItem({ ...draft, ...keys.scheduleDraft(id!) });
   forgetCached(`season:${id}:`);
   forgetCached('');
-  return respond(200, { created: fresh.length, removed: gone.length, untouched: locked.size });
+  return respond(200, { created: fresh.length, removed: gone.length, untouched: locked.size, slots: slots.length });
 };
 
 export const scheduleRoutes: Array<[string, string, Handler]> = [

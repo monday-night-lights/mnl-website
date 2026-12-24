@@ -64,5 +64,5 @@ export function removeExtra(plan: Plan, id: string): void;
 export function moveExtra(plan: Plan, id: string, at: number): void;
 export function addExtraGame(plan: Plan, id: string): void;
 export function removeExtraGame(plan: Plan, id: string, i: number): void;
-export function placeholders(plan: Plan): Array<{ name: string; kind: string; label?: string; date: string }>;
+export function placeholders(plan: Plan): Array<{ id: string; kind: 'PLAYOFF' | 'EVENT'; name: string; label?: string; date: string; time?: string; rink?: string; homeTeamId?: string; awayTeamId?: string }>;
 export function toGames(plan: Plan): Array<{ type: 'REGULAR' | 'PLAYOFF'; week: string; date: string; time?: string; rink?: string; homeTeamId: string; awayTeamId: string }>;

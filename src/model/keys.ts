@@ -17,6 +17,7 @@
  *   SEASON#<id>      PTRADE#<date>#<tradeId>                   PlayerTrade (in-season player trade)
  *   SEASON#<id>      STINT#<playerId>#<startDate>#<teamId>     RosterStint
  *   SEASON#<id>      GAME#<date>#<gameId>                      Game (schedule copy)
+ *   SEASON#<id>      SLOT#<date>#<slotId>                      ScheduleSlot (a published playoff or event game with no matchup yet)
  *   SEASON#<id>      SCHED#DRAFT                               ScheduleDraft (the commissioner's schedule builder, saved as they work)
  *   SEASON#<id>      TOTAL#<playerId>#<teamId>#<R|S>#<G|P>         SeasonTotal (old seasons)
  *   GAME#<id>        META                                      Game
@@ -60,6 +61,7 @@ export const keys = {
   draftPick: (seasonId: string, overall: number) => ({ PK: `SEASON#${seasonId}`, SK: `DPICK#${String(overall).padStart(3, '0')}` }),
   draftTrade: (seasonId: string, tradeId: string) => ({ PK: `SEASON#${seasonId}`, SK: `DTRADE#${tradeId}` }),
   playerTrade: (seasonId: string, date: string, tradeId: string) => ({ PK: `SEASON#${seasonId}`, SK: `PTRADE#${date}#${tradeId}` }),
+  scheduleSlot: (seasonId: string, date: string, slotId: string) => ({ PK: `SEASON#${seasonId}`, SK: `SLOT#${date}#${slotId}` }),
   scheduleDraft: (seasonId: string) => ({ PK: `SEASON#${seasonId}`, SK: 'SCHED#DRAFT' }),
   seasonGame: (seasonId: string, date: string, gameId: string) => ({
     PK: `SEASON#${seasonId}`,
@@ -109,6 +111,7 @@ export const prefixes = {
   playerTrades: 'PTRADE#',
   draftTrades: 'DTRADE#',
   games: 'GAME#',
+  slots: 'SLOT#',
   totals: 'TOTAL#',
   lineups: 'LINEUP#',
   events: 'EVENT#',

@@ -218,6 +218,27 @@ export interface Game {
 }
 
 /**
+ * A game on the published schedule whose matchup is not set yet (playoff games waiting for seeding),
+ * or a special event such as an All-Star game. It shows publicly with its name, date, time and rink.
+ * Once both teams of a playoff game are known it is replaced by a real Game.
+ */
+export interface ScheduleSlot {
+  id: string;
+  seasonId: string;
+  kind: 'PLAYOFF' | 'EVENT';
+  /** Shown as the game's title, e.g. "Semifinals" or "All-Star Game". */
+  name: string;
+  /** Optional name for the one game, e.g. "1 v 4". */
+  label?: string;
+  date: ISODate;
+  time?: string;
+  rink?: string;
+  /** Either side that is already known. */
+  homeTeamId?: string;
+  awayTeamId?: string;
+}
+
+/**
  * The schedule builder's work in progress for a season. `plan` is the builder's own
  * structure (see site/schedule-core.js); it is stored as sent, after basic checks.
  */

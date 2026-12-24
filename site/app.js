@@ -207,14 +207,25 @@ function byPlayer(rows, which) {
 async function pageSchedule(id, mode = {}) {
   const { seasons, season } = await pickSeason(id);
   if (!season) return empty();
-  const [{ games }, names] = await Promise.all([api(`/seasons/${season.id}/games`), teamNames(season.id)]);
+  const [{ games, slots = [] }, names] = await Promise.all([api(`/seasons/${season.id}/games`), teamNames(season.id)]);
   const teamFilter = mode.team || '';
   const type = mode.playoffs ? 'PLAYOFF' : 'REGULAR';
   const list = games.filter((g) => g.type === type && (!teamFilter || g.homeTeamId === teamFilter || g.awayTeamId === teamFilter));
-  const upcoming = list.filter((g) => g.status !== 'FINAL');
+  // Playoff games (and special events) whose matchup is not set yet: shown with their name, no teams.
+  const slotItems = slots
+    .filter((x) => (mode.playoffs ? x.kind === 'PLAYOFF' : x.kind === 'EVENT') && (!teamFilter || x.homeTeamId === teamFilter || x.awayTeamId === teamFilter))
+    .map((x) => ({ ...x, isSlot: true, week: x.name, status: 'SCHEDULED' }));
+  const upcoming = [...list.filter((g) => g.status !== 'FINAL'), ...slotItems].sort((a, b) => ((a.date + (a.time ?? '')) < (b.date + (b.time ?? '')) ? -1 : 1));
   const done = list.filter((g) => g.status === 'FINAL').reverse();
 
+  const slotRow = (x) => {
+    const when = `${esc(clock(x.time))}${x.rink ? `${x.time ? ' &middot; ' : ''}${esc(x.rink)}` : ''}`;
+    if (!x.homeTeamId && !x.awayTeamId && x.kind === 'EVENT') return `<div class="game" style="grid-template-columns:1fr;text-align:center"><div><b>${esc(x.label || x.name)}</b></div>${when ? `<div class="mid" style="min-width:0">${when}</div>` : ''}</div>`;
+    const side = (t) => (t ? `<a href="#/team/${esc(season.id)}/${esc(t)}">${teamLogo(t, 'tl-row', season.id)}${esc(names[t] || t)}</a>` : '<span class="muted">TBD</span>');
+    return `<div class="game"><div class="t">${side(x.awayTeamId)}</div><div class="mid">${x.label ? `${esc(x.label)}${when ? '<i class="brk"></i>' : ''}` : ''}${when}</div><div class="t">${side(x.homeTeamId)}</div></div>`;
+  };
   const gameRow = (g) => {
+    if (g.isSlot) return slotRow(g);
     const final = g.status === 'FINAL';
     const hw = final && g.winnerTeamId === g.homeTeamId;
     const aw = final && g.winnerTeamId === g.awayTeamId;
@@ -230,14 +241,14 @@ async function pageSchedule(id, mode = {}) {
     return [...by].map(([d, gs]) => `<div class="day">${esc(longDate(d))}${gs[0].week ? ` <span class="muted">· ${esc(gs[0].week)}</span>` : ''}</div><div class="card">${gs.map(gameRow).join('')}</div>`).join('');
   };
   const teamOptions = Object.entries(names).sort((a, b) => a[1].localeCompare(b[1]));
-  const hasPlayoffs = games.some((g) => g.type === 'PLAYOFF');
+  const hasPlayoffs = games.some((g) => g.type === 'PLAYOFF') || slots.some((x) => x.kind === 'PLAYOFF');
   const link = (o) => `#/schedule/${esc(season.id)}${o.playoffs ? '/playoffs' : ''}${o.team ? `/team/${esc(o.team)}` : ''}`;
 
   app.innerHTML = `<h1>Schedule &amp; results</h1>
     <div class="bar one-line">${seasonPicker(seasons, season, 'schedule')}
       ${hasPlayoffs ? `<button class="flip" data-go="${link({ playoffs: !mode.playoffs, team: teamFilter })}">${mode.playoffs ? 'Playoffs' : 'Regular season'} \u21C6</button>` : ''}
       <select data-team-filter="${esc(link({ playoffs: mode.playoffs }))}" aria-label="Team"><option value="">All teams</option>${teamOptions.map(([tid, n]) => `<option value="${esc(tid)}"${tid === teamFilter ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
-    ${list.length ? `<div class="bar"><span class="seg" id="view-seg"><button type="button" data-view="up">Upcoming</button><button type="button" data-view="res">Results</button></span></div><div id="sched-list"></div>` : '<p class="muted">No games for this selection.</p>'}`;
+    ${list.length || slotItems.length ? `<div class="bar"><span class="seg" id="view-seg"><button type="button" data-view="up">Upcoming</button><button type="button" data-view="res">Results</button></span></div><div id="sched-list"></div>` : '<p class="muted">No games for this selection.</p>'}`;
   const seg = document.getElementById('view-seg');
   if (!seg) return;
   const show = (view) => {

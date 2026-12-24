@@ -28,7 +28,7 @@ On a phone, press and hold for about a third of a second before dragging, so scr
 
 **+ Playoff week** and **+ Special event week** (under the schedule) add a named week, for example "Semifinals" or "All-Star Game". Each game has an optional name, a home and an away that can each be **TBD**, any team in the season or (events only) **No opponent**, and its own time and rink (they start from the slot times). They go at the end by default and can be dragged before any regular week. They are not counted in the regular-season balance.
 
-When you publish, playoff games with two real teams become Playoff games. Games still TBD, with no opponent, and special events are **not** created yet (the page says how many); once the teams are known, fill them in and publish again.
+When you publish, playoff games with two real teams become Playoff games. Games that are still TBD (and special events) are published as **schedule slots**: the public schedule shows them with the week's name, the game name, date, time and rink, and "TBD" where a team isn't set (a known team shows). Fill in the teams and publish again, and each slot becomes a real playoff game.
 
 ## The four boxes (and the team view)
 
@@ -51,6 +51,8 @@ Balance is only advice. A warning banner shows what is off, and **nothing stops 
 | --- | --- | --- |
 | GET | `/seasons/:id/schedule` | Season, its teams in order, the saved draft, counts of published games |
 | POST | `/seasons/:id/schedule/draft` | Save `{ plan }` |
-| POST | `/seasons/:id/schedule/publish` | `{ plan, games: [{ week, date, time, rink, homeTeamId, awayTeamId }] }` |
+| POST | `/seasons/:id/schedule/publish` | `{ plan, games: [{ type, week, date, time, rink, homeTeamId, awayTeamId }], slots: [{ id, kind, name, label, date, time, rink, homeTeamId, awayTeamId }] }`. Slots are replaced as a whole each time |
 
 The scheduling rules live in `site/schedule-core.js` (no DOM, covered by `test/schedule-core.test.ts`); the screen is `site/schedule-admin.js`; the server is `src/api/schedule.ts`.
+
+Public: `GET /seasons/:id/games` also returns `slots`; the schedule page shows playoff slots under Playoffs and event slots in the regular-season list.

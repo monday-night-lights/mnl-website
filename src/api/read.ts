@@ -1,4 +1,4 @@
-import type { Game, Player, Season, SeasonTotal, StatLine, Team } from '../model/types.js';
+import type { Game, Player, ScheduleSlot, Season, SeasonTotal, StatLine, Team } from '../model/types.js';
 import { LEAGUE_PK, keys, prefixes } from '../model/keys.js';
 import { getItem, query } from './db.js';
 import { HttpError } from './http.js';
@@ -39,6 +39,11 @@ export async function listTeams(): Promise<Team[]> {
 
 export async function seasonGames(seasonId: string): Promise<Game[]> {
   const items = await query<Game>(`SEASON#${seasonId}`, { prefix: prefixes.games });
+  return items.sort((a, b) => (a.date + (a.time ?? '') < b.date + (b.time ?? '') ? -1 : 1));
+}
+
+export async function seasonSlots(seasonId: string): Promise<ScheduleSlot[]> {
+  const items = await query<ScheduleSlot>(`SEASON#${seasonId}`, { prefix: prefixes.slots });
   return items.sort((a, b) => (a.date + (a.time ?? '') < b.date + (b.time ?? '') ? -1 : 1));
 }
 

@@ -309,9 +309,19 @@ export function toGames(plan) {
     });
 }
 
-/** Extra games that will not be created yet: still TBD, no opponent, or a special event. */
+/**
+ * Extra games that are not real games yet: still TBD, no opponent, or a special event.
+ * They are published as slots, so the public schedule shows the game, its name, date, time and rink
+ * (and any team that is already known) without a matchup.
+ */
 export function placeholders(plan) {
+  const known = (t) => (isTeam(plan, t) ? t : undefined);
   return sequence(plan)
     .filter((w) => w.extra)
-    .flatMap((w) => w.games.filter((g) => w.kind !== 'PLAYOFF' || !(isTeam(plan, g.home) && isTeam(plan, g.away) && g.home !== g.away)).map((g) => ({ name: w.name, kind: w.kind, label: g.label, date: w.date })));
+    .flatMap((w) =>
+      w.games
+        .map((g, i) => ({ g, i }))
+        .filter(({ g }) => w.kind !== 'PLAYOFF' || !(isTeam(plan, g.home) && isTeam(plan, g.away) && g.home !== g.away))
+        .map(({ g, i }) => ({ id: `${w.id}-${i + 1}`, kind: w.kind, name: w.name, label: g.label || undefined, date: w.date, time: g.time, rink: g.rink || undefined, homeTeamId: known(g.home), awayTeamId: known(g.away) })),
+    );
 }

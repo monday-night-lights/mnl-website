@@ -86,7 +86,7 @@ describe('schedule builder API', () => {
   it('publishes the games and replaces them when published again', async () => {
     const r = await publish();
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ created: 24, removed: 0, untouched: 0 });
+    expect(r.body).toEqual({ created: 24, removed: 0, untouched: 0, slots: 0 });
     const games = (await call('GET', `/seasons/${SID}/games`)).body.games;
     expect(games).toHaveLength(24);
     expect(games[0]).toMatchObject({ status: 'SCHEDULED', type: 'REGULAR', week: 'Week 1', date: '2027-04-05', time: '21:00', rink: 'Olympic' });
@@ -127,19 +127,33 @@ describe('schedule builder API', () => {
     expect((await call('GET', `/seasons/${SID}/schedule`, 'boss@example.com')).body.published).toEqual({ scheduled: 21, played: 1 });
   });
 
-  it('publishes playoff games once teams are known and leaves TBD ones out', async () => {
-    const { addExtra, findExtra } = await import('../site/schedule-core.js');
+  it('publishes playoff games once teams are known, and shows TBD ones as slots with no matchup', async () => {
+    const { addExtra, findExtra, placeholders } = await import('../site/schedule-core.js');
     const p = plan();
     const x = findExtra(p, addExtra(p, { name: 'Semifinals', kind: 'PLAYOFF' }))!;
-    expect((await publish('boss@example.com', p)).body.created).toBe(24);
+    const ev = findExtra(p, addExtra(p, { name: 'All-Star Game', kind: 'EVENT', at: 6 }))!;
+    ev.games[0]!.label = 'Skills and game';
+    x.games[0]!.label = '1 v 4';
+    const first = await call('POST', `/seasons/${SID}/schedule/publish`, 'boss@example.com', { plan: p, games: toGames(p), slots: placeholders(p) });
+    expect(first.body).toMatchObject({ created: 24, slots: 3 });
+    forgetCached('');
+    const pub = (await call('GET', `/seasons/${SID}/games`)).body;
+    expect(pub.slots).toMatchObject([
+      { kind: 'EVENT', name: 'All-Star Game', label: 'Skills and game', date: '2027-05-17' },
+      { kind: 'PLAYOFF', name: 'Semifinals', label: '1 v 4', date: '2027-07-05' },
+      { kind: 'PLAYOFF', name: 'Semifinals', date: '2027-07-05' },
+    ]);
+    expect(pub.slots[1].homeTeamId).toBeUndefined();
     x.games[0] = { home: 'a', away: 'd', label: '1 v 4' };
     x.games[1] = { home: 'b', away: 'c', label: '2 v 3' };
-    const r = await publish('boss@example.com', p);
-    expect(r.body.created).toBe(26);
+    const r = await call('POST', `/seasons/${SID}/schedule/publish`, 'boss@example.com', { plan: p, games: toGames(p), slots: placeholders(p) });
+    expect(r.body).toMatchObject({ created: 26, slots: 1 });
     forgetCached('');
-    const games = (await call('GET', `/seasons/${SID}/games`)).body.games;
+    const both = (await call('GET', `/seasons/${SID}/games`)).body;
+    expect(both.slots).toHaveLength(1); // only the All-Star Game is still a slot
+    const games = both.games;
     expect(games.filter((g: { type: string }) => g.type === 'PLAYOFF')).toMatchObject([
-      { week: 'Semifinals: 1 v 4', homeTeamId: 'a', awayTeamId: 'd', date: '2027-06-28' },
+      { week: 'Semifinals: 1 v 4', homeTeamId: 'a', awayTeamId: 'd', date: '2027-07-05' },
       { week: 'Semifinals: 2 v 3', homeTeamId: 'b', awayTeamId: 'c' },
     ]);
   });

@@ -183,7 +183,7 @@ function publishHtml(sum) {
     : published.scheduled ? `<span class="muted">${published.scheduled} games are on the schedule now. Publishing replaces them.</span>`
     : '<span class="muted">Nothing is on the public schedule yet.</span>';
   const pend = placeholders(B.plan).length;
-  const pendNote = pend ? `<span class="muted">${pend} playoff or event game${pend === 1 ? ' is' : 's are'} still TBD or have no opponent, so ${pend === 1 ? 'it is' : 'they are'} not published yet. Fill in the teams and publish again when they are known.</span>` : '';
+  const pendNote = pend ? `<span class="muted">${pend} playoff or event game${pend === 1 ? ' has' : 's have'} no matchup yet. ${pend === 1 ? 'It shows' : 'They show'} on the public schedule with the name, date and time. Fill in the teams and publish again once they are set.</span>` : '';
   if (B.pub === 2) return `<span class="sb-ok">Published. ${B.published} games are on the schedule now.</span>`;
   if (n && B.pub === 1) return `<span class="sb-warnc">${n} warning${n === 1 ? '' : 's'} still showing. Publish anyway?</span><div class="bar" style="margin:0"><button class="btn small" data-sb="publish-go">Publish anyway</button><button class="btn small" data-sb="publish-cancel">Keep editing</button></div>`;
   return `${note}${pendNote}<span class="muted" style="font-size:12px">Warnings never block editing or publishing.</span><button class="btn primary" data-sb="${n ? 'publish-ask' : 'publish-go'}" >Publish schedule</button>`;
@@ -270,7 +270,7 @@ async function publish(action) {
   else {
     try {
       clearTimeout(B.saveTimer);
-      const r = await call('POST', `/seasons/${encodeURIComponent(B.id)}/schedule/publish`, { plan: B.plan, games: toGames(B.plan) });
+      const r = await call('POST', `/seasons/${encodeURIComponent(B.id)}/schedule/publish`, { plan: B.plan, games: toGames(B.plan), slots: placeholders(B.plan) });
       B.pub = 2;
       B.published = r.created;
       B.info.published = { scheduled: r.created, played: 0 };

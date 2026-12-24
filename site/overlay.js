@@ -1,0 +1,149 @@
+// Stream overlay for OBS (docs/broadcast.md). Public and read-only: it polls GET /broadcast/now
+// and draws the scorebug. The page is transparent, so it can sit on top of the video.
+//
+//   overlay.html#/scorebug               the game being played tonight
+//   overlay.html#/scorebug?game=<id>     one particular game
+import { loadTeamStyles, logoSrc, logoFile, primaryFile, teamColors } from './teams.js';
+
+const API = (window.MNL && window.MNL.apiUrl) || '';
+const POLL_MS = 1000;
+const BANNER_MS = 10_000;
+const root = document.getElementById('overlay');
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const PERIODS = { 1: '1st', 2: '2nd', 3: '3rd', 4: 'OT' };
+
+/** The yellow box: which side it sits on and what it says, or null at even strength. */
+function strength(home, away) {
+  const [h, a] = [home.skaters, away.skaters];
+  if (h === a) return h === 5 || h === 6 ? null : { side: 'home', text: `${h} on ${a}` };
+  const side = h > a ? 'home' : 'away';
+  const [more, fewer] = h > a ? [h, a] : [a, h];
+  return { side, text: more === 6 && fewer === 5 ? 'EN' : `${more} on ${fewer}` };
+}
+
+function seriesText(home, away) {
+  if (home.seriesWins === null) return '';
+  if (home.seriesWins === away.seriesWins) return `Series Tied ${home.seriesWins}-${away.seriesWins}`;
+  const [lead, trail] = home.seriesWins > away.seriesWins ? [home, away] : [away, home];
+  return `${lead.name} Lead ${lead.seriesWins}-${trail.seriesWins}`;
+}
+
+// The page is built once and then only changed, so the banner's animation is not restarted every second.
+let built = '';
+const banners = {}; // side -> { goalId, timer }
+let seen = null; // goal ids already on the board when we first saw this game
+
+function build(game, home, away) {
+  const row = (side, t) => `<div class="team" data-side="${side}" style="background-color:${esc(teamColors(t.id, game.seasonId).primary)}">
+      <div class="name-container"><div class="logo-wrapper"><img alt="" src="${esc(logoSrc(logoFile(t.id, game.seasonId)))}"></div><div class="name">${esc(t.name)}</div></div>
+      <div class="score-container"><div class="goals"></div></div>
+      <div class="goal-banner"><span class="goal-light"></span><h1>Goal</h1><span class="scorer"></span><span class="goal-light"></span><i class="shine"></i></div>
+    </div>`;
+  root.innerHTML = `<div class="score-overlay">
+    <div class="logo-wrap"><div class="badge"><span>MNL</span></div></div>
+    <div class="scores">${row('away', away)}${row('home', home)}</div>
+    <div class="period-series">
+      <div class="pp away" hidden></div>
+      <div class="period"></div>
+      <div class="series"></div>
+      <div class="pp home" hidden></div>
+    </div>
+  </div>`;
+  for (const t of [away, home]) {
+    const img = root.querySelector(`[data-side="${t === home ? 'home' : 'away'}"] img`);
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = logoSrc(primaryFile(t.id));
+    };
+  }
+}
+
+function hideBanner(side) {
+  clearTimeout(banners[side]?.timer);
+  delete banners[side];
+  root.querySelector(`[data-side="${side}"] .goal-banner`)?.classList.remove('visible');
+}
+
+function showBanner(side, goal) {
+  hideBanner(side);
+  const banner = root.querySelector(`[data-side="${side}"] .goal-banner`);
+  banners[side] = { goalId: goal.id, timer: setTimeout(() => hideBanner(side), BANNER_MS) };
+  writeScorer(banner, goal);
+  banner.classList.add('visible');
+}
+
+function writeScorer(banner, goal) {
+  banner.classList.toggle('named', !!goal.scorer);
+  banner.querySelector('.scorer').innerHTML = goal.scorer
+    ? `<b>${esc(goal.scorer)}</b>${goal.assists.length ? `<small>from ${esc(goal.assists.join(', '))}</small>` : ''}`
+    : '';
+  // Long names get smaller type before they get cut off.
+  for (const el of banner.querySelectorAll('.scorer b, .scorer small')) {
+    el.style.fontSize = '';
+    for (let size = parseFloat(getComputedStyle(el).fontSize); el.scrollWidth > el.clientWidth && size > 12; ) el.style.fontSize = `${--size}px`;
+  }
+}
+
+function draw({ game, period, home, away, goals }) {
+  if (!game) {
+    root.innerHTML = '';
+    built = '';
+    seen = null;
+    return;
+  }
+  const key = `${game.id}|${home.id}|${away.id}`;
+  if (built !== key) {
+    for (const side of Object.keys(banners)) hideBanner(side);
+    build(game, home, away);
+    built = key;
+    seen = new Set(goals.map((g) => g.id));
+  }
+  const set = (sel, text, hidden = false) => {
+    const el = root.querySelector(sel);
+    if (el.textContent !== text) el.textContent = text;
+    el.hidden = hidden;
+  };
+  set('[data-side="home"] .goals', String(home.score));
+  set('[data-side="away"] .goals', String(away.score));
+  set('.period', PERIODS[period] ?? 'OT');
+  const pp = strength(home, away);
+  set('.pp.away', pp?.side === 'away' ? pp.text : '', pp?.side !== 'away');
+  set('.pp.home', pp?.side === 'home' ? pp.text : '', pp?.side !== 'home');
+  set('.series', seriesText(home, away), !!pp);
+
+  const sideOf = (teamId) => (teamId === home.id ? 'home' : 'away');
+  // A goal that was deleted takes its banner down; one that was edited updates it.
+  for (const [side, b] of Object.entries(banners)) {
+    const g = goals.find((x) => x.id === b.goalId);
+    if (!g || sideOf(g.teamId) !== side) hideBanner(side);
+    else writeScorer(root.querySelector(`[data-side="${side}"] .goal-banner`), g);
+  }
+  for (const g of goals) {
+    if (!seen.has(g.id)) showBanner(sideOf(g.teamId), g);
+    seen.add(g.id);
+  }
+}
+
+function options() {
+  const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
+  return { view: path || 'scorebug', game: new URLSearchParams(query).get('game') };
+}
+
+async function poll() {
+  const { view, game } = options();
+  try {
+    if (view === 'scorebug') {
+      const r = await fetch(`${API}/broadcast/now${game ? `?game=${encodeURIComponent(game)}` : ''}`, { cache: 'no-store' });
+      // On an error keep what is on screen: a blank or wrong board on the stream is worse than a late one.
+      if (r.ok) draw(await r.json());
+    }
+  } catch {
+    /* try again next time */
+  }
+  setTimeout(poll, POLL_MS);
+}
+
+await loadTeamStyles(API);
+poll();

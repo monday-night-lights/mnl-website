@@ -180,6 +180,33 @@ describe('scorekeeping API', () => {
   });
 });
 
+describe('stream overlay API', () => {
+  beforeEach(() => {
+    signedIn = true;
+    seed();
+  });
+
+  it('serves the score, goals and stream settings, and only signed-in players can change them', async () => {
+    for (const [teamId, playerId] of [['whalers', 'ann'], ['bruins', 'bo']]) await call('POST', '/games/g1/lineup', { teamId, playerId, role: 'SKATER' });
+    await call('POST', '/games/g1/events', { kind: 'ADD', play: { type: 'GOAL', teamId: 'whalers', scorerId: 'ann' } });
+    expect((await call('PUT', '/games/g1/stream', { period: 2, awaySkaters: 4 })).status).toBe(200);
+    expect((await call('PUT', '/games/g1/stream', { period: 9 })).status).toBe(400);
+
+    const now = await call('GET', '/broadcast/now', undefined, { game: 'g1' });
+    expect(now.body).toMatchObject({
+      period: 2,
+      home: { id: 'whalers', score: 1, skaters: 5, seriesWins: null },
+      away: { id: 'bruins', score: 0, skaters: 4 },
+      goals: [{ teamId: 'whalers', scorer: 'Ann', assists: [] }],
+    });
+    expect((await call('GET', '/games/g1')).body.stream).toMatchObject({ period: 2, awaySkaters: 4 });
+
+    signedIn = false;
+    expect((await call('PUT', '/games/g1/stream', { period: 3 })).status).toBe(401);
+    expect((await call('GET', '/broadcast/now', undefined, { game: 'g1' })).status).toBe(200);
+  });
+});
+
 describe('response compression', () => {
   it('gzips large responses only when the browser accepts it', async () => {
     const { gunzipSync } = await import('node:zlib');

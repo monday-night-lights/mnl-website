@@ -136,15 +136,15 @@ function renderGame() {
   const away = game.awayTeamId;
   const final = game.status === 'FINAL';
   const status = final ? `Final${game.result && game.result !== 'REG' ? ` (${game.result})` : ''}` : game.status === 'LIVE' ? 'Live' : 'Not started';
-  const tabs = ['plays', 'lineups', 'finish'];
-  const tabNames = { plays: 'Plays', lineups: 'Lineups', finish: final ? 'Result' : 'Finish' };
+  const tabs = ['plays', 'lineups', 'stream', 'finish'];
+  const tabNames = { plays: 'Plays', lineups: 'Lineups', stream: 'Stream', finish: final ? 'Result' : 'Finish' };
   app.innerHTML = `<div class="sk">
     <p><a href="#/score">‹ All games</a></p>
     ${S.offline ? '<div class="netbad">Connection lost. Retrying…</div>' : ''}
     <div class="board"><div class="row"><div class="tm">${esc(tname(away))}</div><div class="sc">${score.away} – ${score.home}</div><div class="tm">${esc(tname(home))}</div></div>
       <div class="sub">${esc(shortDate(game.date))}${game.time ? ` · ${esc(clock(game.time))}` : ''} · ${status}</div></div>
     <div class="tabs">${tabs.map((t) => `<button class="btn${S.tab === t ? ' on' : ''}" data-tab="${t}">${tabNames[t]}</button>`).join('')}</div>
-    ${S.tab === 'plays' ? viewPlays(plays, possibleDuplicates, final) : S.tab === 'lineups' ? viewLineups(final) : viewFinish(final)}</div>`;
+    ${S.tab === 'plays' ? viewPlays(plays, possibleDuplicates, final) : S.tab === 'lineups' ? viewLineups(final) : S.tab === 'stream' ? viewStream() : viewFinish(final)}</div>`;
 }
 
 // Plays tab ---------------------------------------------------------------
@@ -225,6 +225,29 @@ async function makeGoalie(teamId, playerId, done = 'Goalie set') {
     }
     await call('POST', `/games/${gid}/lineup`, { teamId, playerId, role: 'GOALIE' });
   }, done);
+}
+
+// Stream tab --------------------------------------------------------------
+
+function viewStream() {
+  const { game, stream } = S.data;
+  if (!stream) return '<p class="muted">The stream controls are not available yet. Reload the page in a minute.</p>';
+  const skaters = (teamId, field) => `<label class="muted">${esc(tname(teamId))} skaters on the ice</label>
+    <div class="chips">${[3, 4, 5, 6].map((n) => `<button class="chip${stream[field] === n ? ' on' : ''}" data-stream="${field}" data-value="${n}">${n}</button>`).join('')}</div>`;
+  const overlay = `overlay.html#/scorebug?game=${encodeURIComponent(S.gameId)}`;
+  return `<p class="muted">Changes show on the stream within a couple of seconds. The score and goals come from Plays.</p>
+    <label class="muted">Period</label><div class="chips">${[1, 2, 3, 4].map((p) => `<button class="chip${stream.period === p ? ' on' : ''}" data-stream="period" data-value="${p}">${p === 4 ? 'OT' : p}</button>`).join('')}</div>
+    ${skaters(game.awayTeamId, 'awaySkaters')}${skaters(game.homeTeamId, 'homeSkaters')}
+    <p class="muted">6 skaters against 5 shows as EN (goalie pulled).</p>
+    <p><button class="btn wide" data-act="even">Back to even strength</button></p>
+    <p><a href="${esc(overlay)}" target="_blank" rel="noopener">Preview the scorebug</a></p>`;
+}
+
+/** Show the choice at once, then save it. */
+function setStream(change) {
+  Object.assign(S.data.stream, change);
+  renderGame();
+  return act(() => call('PUT', `/games/${encodeURIComponent(S.gameId)}/stream`, change));
 }
 
 // Finish tab --------------------------------------------------------------
@@ -369,7 +392,7 @@ document.addEventListener('click', async (e) => {
     return renderGame();
   }
   if (d.act === 'goal' || d.act === 'penalty') {
-    return openSheet({ kind: d.act, teamId: d.team, playId: newPlayId(), period: undefined, time: '' });
+    return openSheet({ kind: d.act, teamId: d.team, playId: newPlayId(), period: S.data.stream?.period > 1 ? S.data.stream.period : undefined, time: '' });
   }
   if (d.act === 'edit') {
     const p = S.data.plays.find((x) => x.id === d.play);
@@ -403,6 +426,8 @@ document.addEventListener('click', async (e) => {
     S.confirm = '';
     return act(() => call('POST', `/games/${encodeURIComponent(S.gameId)}/events`, { kind: 'DELETE', playId: d.play }), 'Deleted');
   }
+  if (d.stream) return setStream({ [d.stream]: Number(d.value) });
+  if (d.act === 'even') return setStream({ homeSkaters: 5, awaySkaters: 5 });
   if (d.act === 'toggle') return setPlaying(d.team, d.player, d.pos === 'GOALIE' ? 'GOALIE' : 'SKATER');
   if (d.act === 'goalie') return makeGoalie(d.team, d.player, 'Goalie set');
   if (d.act === 'addsub') return openSheet({ kind: 'sub', teamId: d.team, query: '', goalie: false });

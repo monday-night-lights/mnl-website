@@ -49,6 +49,7 @@ import { teamStyleRoutes } from './team-styles.js';
 import { franchiseRoutes } from './franchise.js';
 import { fantasyRoutes } from './fantasy.js';
 import { pickemRoutes } from './pickems.js';
+import { broadcastRoutes, streamState } from './broadcast.js';
 
 type Params = Record<string, string>;
 type Handler = (event: HttpEvent, params: Params) => Promise<HttpResult>;
@@ -232,10 +233,11 @@ async function loadEvents(id: string, after?: string) {
 
 const gameRoute: Handler = async (_e, { id }) => {
   const game = await loadGame(id!);
-  const [lineups, events, players, lines] = await Promise.all([
+  const [lineups, events, players, stream, lines] = await Promise.all([
     query<Lineup>(`GAME#${id}`, { prefix: prefixes.lineups }),
     loadEvents(id!),
     loadPlayers(),
+    streamState(id!),
     // Finished games carry each player's box score line (also on older seasons that have a game log).
     game.status === 'FINAL' ? query<StatLine>(`GAME#${id}`, { prefix: prefixes.lines }) : Promise.resolve([] as StatLine[]),
   ]);
@@ -248,6 +250,7 @@ const gameRoute: Handler = async (_e, { id }) => {
     // Who entered a play is an email address; the public page does not need it.
     plays: plays.map(({ enteredBy: _a, updatedBy: _b, ...rest }) => rest),
     score: score(game, plays),
+    stream,
     possibleDuplicates: possibleDuplicateGoals(plays).map(([a, b]) => [a.id, b.id]),
     lastEventId: events.length ? strip(events[events.length - 1]!).eventId : null,
   });
@@ -777,6 +780,7 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ...franchiseRoutes,
   ...fantasyRoutes,
   ...pickemRoutes,
+  ...broadcastRoutes,
 ];
 
 export function match(method: string, path: string): { handler: Handler; params: Params } | 'METHOD' | undefined {

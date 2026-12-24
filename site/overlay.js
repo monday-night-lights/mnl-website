@@ -118,7 +118,10 @@ function draw({ game, period, home, away, goals }) {
 let card = null; // the element, kept so it can slide back out
 let cardShown = '';
 
-const person = (p) => `<div class="person"><div><h1>${esc(p.name)}</h1><h3>${esc(p.title)}</h3></div>${p.subtitle ? `<h4>${esc(p.subtitle)}</h4>` : ''}</div>`;
+/** A name panel: the MNL badge, a big line, and a strip with a yellow tag and a note under it. */
+const panel = (big, tag, note) => `<div class="person"><div class="pbadge"><span>MNL</span></div><div class="pmain"><h1>${esc(big)}</h1>
+  <div class="pstrip">${tag ? `<h3>${esc(tag)}</h3>` : ''}${note ? `<h4>${esc(note)}</h4>` : ''}</div></div></div>`;
+const person = (p) => panel(p.name, p.title, p.subtitle);
 
 function goalHtml(goal, { game, home, away }) {
   const team = goal.teamId === home.id ? home : away;
@@ -154,7 +157,7 @@ function drawLowerThird(now) {
       lower.type === 'goal' ? goalHtml(lower, now)
       : lower.type === 'announcers' ? lower.people.map(person).join('')
       : lower.type === 'interview' ? person(lower)
-      : `<div class="person"><div><h1>${esc(lower.title)}</h1>${lower.text ? `<h3>${esc(lower.text)}</h3>` : ''}</div></div>`;
+      : panel(lower.title, '', lower.text);
     // Long names get smaller type rather than being cut off.
     for (const el of card.querySelectorAll('.lower-name span, .lower-assists span, .person h1')) {
       for (let size = parseFloat(getComputedStyle(el).fontSize); el.scrollWidth > el.clientWidth && size > 18; ) el.style.fontSize = `${--size}px`;

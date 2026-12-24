@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript module served to the browser
-import { daysBetween, pickGames } from '../site/home.js';
+import { daysBetween, gameStartMs, pickGames, scoreWindowOpen } from '../site/home.js';
 // @ts-expect-error plain JavaScript module served to the browser
 import { liveLines } from '../site/game.js';
 // @ts-expect-error plain JavaScript module served to the browser
@@ -76,5 +76,22 @@ describe('preferred position display', () => {
     expect(positionLabel(['C', 'RD'])).toBe('C, RD');
     expect(positionLabel(['G'])).toBe('G');
     expect(positionLabel(['LW', 'RD', 'RW', 'LD'])).toBe('W, D');
+  });
+});
+
+describe('keep score window', () => {
+  // 9:00 PM Eastern on Dec 14 (EST, UTC-5) is 02:00 UTC the next day; in July (EDT, UTC-4) it is 01:00 UTC.
+  it('reads the game time on the league clock', () => {
+    expect(gameStartMs('2026-12-14', '21:00')).toBe(Date.UTC(2026, 11, 15, 2, 0));
+    expect(gameStartMs('2026-07-13', '21:00')).toBe(Date.UTC(2026, 6, 14, 1, 0));
+  });
+  it('is open from 15 minutes before to 15 minutes after the start', () => {
+    const game = { date: '2026-12-14', time: '21:00', status: 'SCHEDULED' };
+    const start = Date.UTC(2026, 11, 15, 2, 0);
+    expect(scoreWindowOpen(game, start - 16 * 60000)).toBe(false);
+    expect(scoreWindowOpen(game, start - 15 * 60000)).toBe(true);
+    expect(scoreWindowOpen({ ...game, status: 'LIVE' }, start + 15 * 60000)).toBe(true);
+    expect(scoreWindowOpen(game, start + 16 * 60000)).toBe(false);
+    expect(scoreWindowOpen({ ...game, status: 'FINAL' }, start)).toBe(false);
   });
 });

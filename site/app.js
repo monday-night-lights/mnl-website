@@ -350,7 +350,7 @@ const notFound = () => (app.innerHTML = '<h1>Not found</h1><p class="muted">That
 // Routing
 
 // Account corner of the header: "Sign in", or your picture and name with a menu
-// (My profile, Keep score, People for admins, Account, Sign out).
+// (My profile, People for admins, Account, Sign out).
 async function myTeamInfo(playerId) {
   try {
     const { seasons } = await api('/seasons');
@@ -391,7 +391,6 @@ async function drawAccount() {
   const avatar = p ? playerAvatar({ playerId: p.id, name: p.displayName, jersey: info.jersey, teamId: info.teamId, seasonId: info.seasonId, size: 'sm' }, esc) : `<span class="pl-av sm">${esc((name || '?')[0].toUpperCase())}</span>`;
   const items = [
     p ? `<a href="#/player/${esc(p.id)}">My player page</a>` : '',
-    '<a href="#/score">Keep score</a>',
     '<a href="#/account">Account and details</a>',
     who?.isAdmin ? '<a href="#/admin/seasons">Manage seasons</a><a href="#/admin/awards">Manage awards</a><a href="#/admin/teams">Manage teams</a><a href="#/admin">Manage people</a>' : '',
   ].filter(Boolean).join('');
@@ -441,7 +440,7 @@ async function route() {
   const skelTimer = SKELETON_PAGES.has(page) ? setTimeout(() => { app.innerHTML = `<div class="sk-page" aria-hidden="true">${skeleton(page)}</div>`; }, 120) : 0;
   try {
     await stylesReady;
-    if (page === 'home') await pageHome({ app, api, fresh, esc, clock, longDate, shortDate, byPlayer, streak, signed, seasonsData });
+    if (page === 'home') await pageHome({ app, api, fresh, esc, clock, longDate, shortDate, byPlayer, streak, signed, seasonsData, signedIn: Boolean(currentUser()) });
     else if (page === 'game') (a ? await pageGame({ app, api, fresh, esc, clock, longDate, shortDate, streak, signed, n2, seasonsData }, a) : notFound());
     else if (page === 'stars') await pageStars({ app, api, fresh, esc, longDate, pickSeason, seasonPicker, empty }, a, b);
     else if (page === 'standings') await pageStandings(a);

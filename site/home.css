@@ -118,3 +118,9 @@ body.is-home main { width: 100%; }
 .hg-name { display: flex; align-items: center; }
 .hg-note > div + div { margin-top: 6px; }
 .hg-note b { color: #ff6b6e; font-weight: 600; }
+
+.hg-cell { display: flex; flex-direction: column; gap: 8px; }
+.hg-cell .hg-card { flex: 1; }
+.hg-score { display: block; text-align: center; background: #e03a3e; color: #fff; font-weight: 700; padding: 12px 18px; border-radius: 8px; }
+.hg-score[hidden] { display: none; }
+.home a.hg-score:hover { color: #fff; filter: brightness(1.1); }

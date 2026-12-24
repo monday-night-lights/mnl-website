@@ -155,3 +155,18 @@ export function standings(nights: { entrantId: string; total: number }[]): Fanta
     return { ...r, rank };
   });
 }
+
+/** Picks close at 9pm Eastern on the game night. Returns the UTC instant (handles daylight time). */
+export function pickDeadline(date: string): Date {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  const guess = Date.UTC(y, m - 1, d, 21);
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    hourCycle: 'h23',
+    year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric',
+  }).formatToParts(new Date(guess));
+  const get = (t: string) => Number(parts.find((x) => x.type === t)!.value);
+  const asLocal = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'));
+  // asLocal - guess is the (negative) Eastern offset at that instant.
+  return new Date(guess - (asLocal - guess));
+}

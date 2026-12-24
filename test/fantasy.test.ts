@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StatLine } from '../src/model/types.js';
-import { scoreGoalieLine, scoreNight, scoreSkaterLine, standings, validatePicks } from '../src/engine/fantasy.js';
+import { DEFAULT_WEIGHTS, scoreGoalieLine, scoreNight, scoreSkaterLine, standings, validatePicks } from '../src/engine/fantasy.js';
 
 const line = (o: Partial<StatLine>): StatLine => ({
   seasonId: 's', gameId: 'g', gameType: 'REGULAR', date: '2026-09-14', playerId: 'p', teamId: 't', opponentId: 'o',
@@ -25,15 +25,23 @@ describe('skater scoring', () => {
 });
 
 describe('goalie scoring', () => {
-  it('scores a shutout win with saves', () => {
-    expect(scoreGoalieLine(line({ w: 1, so: 1 }), 20)).toBe(24);
+  it('pays a start bonus minus 2 per goal against', () => {
+    expect(scoreGoalieLine(line({ ga: 0 }))).toBe(10);
+    expect(scoreGoalieLine(line({ ga: 3 }))).toBe(4);
+    expect(scoreGoalieLine(line({ ga: 8 }))).toBe(-6);
   });
-  it('charges goals against and pays an overtime loss', () => {
-    expect(scoreGoalieLine(line({ l: 1, gameResult: 'OT', ga: 2 }), 10)).toBe(2);
+  it('adds the shutout bonus', () => {
+    expect(scoreGoalieLine(line({ so: 1, w: 1 }))).toBe(14);
   });
-  it('adds the 35 save bonus and ignores forfeits', () => {
-    expect(scoreGoalieLine(line({ w: 1 }), 35)).toBe(6 + 24.5 + 3);
-    expect(scoreGoalieLine(line({ w: 1, gameResult: 'FORFEIT' }))).toBe(0);
+  it('pays nothing for subs, non-players or forfeits', () => {
+    expect(scoreGoalieLine(line({ isSub: true }))).toBe(0);
+    expect(scoreGoalieLine(line({ gp: false }))).toBe(0);
+    expect(scoreGoalieLine(line({ gameResult: 'FORFEIT' }))).toBe(0);
+  });
+  it('lets win and OT loss weights be switched on', () => {
+    const w = { ...DEFAULT_WEIGHTS, goalieWin: 6, overtimeLoss: 2 };
+    expect(scoreGoalieLine(line({ w: 1, ga: 1 }), w)).toBe(14);
+    expect(scoreGoalieLine(line({ l: 1, gameResult: 'OT', ga: 2 }), w)).toBe(8);
   });
 });
 
@@ -57,8 +65,8 @@ describe('validatePicks', () => {
 describe('scoreNight and standings', () => {
   it('scores picks, with absent players at zero', () => {
     const lines = [line({ playerId: 'a', goals: 2 }), line({ playerId: 'g', role: 'GOALIE', w: 1, so: 1 })];
-    const n = scoreNight({ skaters: ['a', 'b', 'c', 'd', 'e'], goalie: 'g' }, lines, new Map([['g', 10]]));
-    expect(n.total).toBe(17 + 6 + 4 + 7);
+    const n = scoreNight({ skaters: ['a', 'b', 'c', 'd', 'e'], goalie: 'g' }, lines);
+    expect(n.total).toBe(17 + 14);
     expect(n.picks[1]!.points).toBe(0);
   });
   it('ranks with shared ranks on ties', () => {

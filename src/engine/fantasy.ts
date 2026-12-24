@@ -14,38 +14,34 @@ export interface FantasyWeights {
   hatTrick: number;
   threeAssists: number;
   pim: number;
+  /** Credited to a goalie who played the game (not a forfeit). */
+  goalieStart: number;
   goalieWin: number;
-  save: number;
   goalAgainst: number;
   shutout: number;
   overtimeLoss: number;
-  thirtyFiveSaves: number;
 }
 
-/** Same numbers the 2023 sheet used (DraftKings-style). Editable per season. */
+/** Skater numbers are the 2023 sheet's (DraftKings-style). Goalies: start bonus and goals against, no saves. Editable per season. */
 export const DEFAULT_WEIGHTS: FantasyWeights = {
   goal: 8.5,
   assist: 5,
   hatTrick: 3,
   threeAssists: 3,
   pim: -0.5,
-  goalieWin: 6,
-  save: 0.7,
-  goalAgainst: -3.5,
+  goalieStart: 10,
+  goalieWin: 0,
+  goalAgainst: -2,
   shutout: 4,
-  overtimeLoss: 2,
-  thirtyFiveSaves: 3,
+  overtimeLoss: 0,
 };
 
 export const SKATER_PICKS = 5;
 export const SKATER_CAP = 2;
 export const GOALIE_CAP = 3;
 
-/** Saves are not on a StatLine yet, so they come in separately and default to 0. */
-export type SavesByPlayer = ReadonlyMap<string, number>;
-
 export function round1(n: number): number {
-  return Math.round(n * 10) / 10;
+  return Math.round(n * 10) / 10 + 0; // + 0 turns -0 into 0
 }
 
 export function scoreSkaterLine(line: StatLine, w: FantasyWeights = DEFAULT_WEIGHTS): number {
@@ -57,13 +53,13 @@ export function scoreSkaterLine(line: StatLine, w: FantasyWeights = DEFAULT_WEIG
   return round1(pts);
 }
 
-export function scoreGoalieLine(line: StatLine, saves = 0, w: FantasyWeights = DEFAULT_WEIGHTS): number {
-  if (line.isSub) return 0;
+export function scoreGoalieLine(line: StatLine, w: FantasyWeights = DEFAULT_WEIGHTS): number {
+  if (line.isSub || !line.gp) return 0;
   const forfeit = line.gameResult === 'FORFEIT';
-  let pts = line.ga * w.goalAgainst + saves * w.save;
-  if (saves >= 35) pts += w.thirtyFiveSaves;
+  let pts = line.ga * w.goalAgainst;
   if (line.so) pts += w.shutout;
   if (!forfeit) {
+    pts += w.goalieStart;
     if (line.w) pts += w.goalieWin;
     if (line.l && (line.gameResult === 'OT' || line.gameResult === 'SO')) pts += w.overtimeLoss;
   }
@@ -114,7 +110,6 @@ export interface NightScore {
 export function scoreNight(
   p: Picks,
   lines: StatLine[],
-  saves: SavesByPlayer = new Map(),
   w: FantasyWeights = DEFAULT_WEIGHTS,
 ): NightScore {
   const byPlayer = new Map<string, StatLine>();
@@ -126,7 +121,7 @@ export function scoreNight(
     }),
     (() => {
       const l = byPlayer.get(p.goalie);
-      return { playerId: p.goalie, points: l ? scoreGoalieLine(l, saves.get(p.goalie) ?? 0, w) : 0 };
+      return { playerId: p.goalie, points: l ? scoreGoalieLine(l, w) : 0 };
     })(),
   ];
   return { picks, total: round1(picks.reduce((n, x) => n + x.points, 0)) };

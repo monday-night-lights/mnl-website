@@ -184,7 +184,7 @@ function showPreviews(on) {
     }
     if (!on) continue;
     if (box) {
-      if (view === 'lower-third') fitPreview(box.querySelector(`.${cls}`), lowerWidth());
+      if (view === 'lower-third') showLowerPreview(box);
       continue;
     }
     box = document.createElement('div');
@@ -192,24 +192,49 @@ function showPreviews(on) {
     box.dataset.view = view;
     box.dataset.game = S.gameId;
     box.innerHTML = `<label class="muted">${label}</label>
-      <div class="${cls}"><iframe src="${esc(`overlay.html#/${view}?game=${encodeURIComponent(S.gameId)}`)}" title="${label}" tabindex="-1"></iframe></div>`;
+      <div class="${cls}"><iframe src="${esc(`overlay.html#/${view}?game=${encodeURIComponent(S.gameId)}${view === 'lower-third' ? '&preview=1' : ''}`)}" title="${label}" tabindex="-1"></iframe></div>`;
     app.insertBefore(box, app.querySelector(`:scope > ${before}`));
     const frame = box.querySelector(`.${cls}`);
     frame.dataset.offset = offset;
-    if (view === 'lower-third') fitPreview(frame, lowerWidth());
-    else frame.dataset.width = width;
+    if (view === 'lower-third') {
+      frame.firstElementChild.addEventListener('load', () => sendPreview(box));
+      showLowerPreview(box);
+    } else frame.dataset.width = width;
     new ResizeObserver(() => fitPreview(frame)).observe(frame);
   }
 }
 
-const lowerWidth = () => (S.data.stream.lower === 'announcers' ? 1920 : 940);
+/** The lower-third preview shows the picked box, whether or not it is on the stream. */
+function showLowerPreview(box) {
+  const live = S.data.stream.lower === S.panel;
+  box.querySelector('label').innerHTML = `Preview: ${LOWER_NAMES[S.panel]} <span class="pill${live ? ' live' : ''}">${live ? 'ON STREAM' : 'Not on stream'}</span>`;
+  const frame = box.querySelector('.lower-frame');
+  // Announcer cards sit side by side across the full picture (600px each, 30px apart); show just that part.
+  const count = S.announcers.filter((a) => a.show && a.name).length;
+  if (S.panel === 'announcers' && count > 1) {
+    const shown = Math.min(1920, count * 600 + (count - 1) * 30 + 40);
+    frame.dataset.offset = `translate(${-(1920 - shown) / 2}px, 0)`;
+    fitPreview(frame, shown, 1920);
+  } else {
+    frame.dataset.offset = 'translate(0, 0)';
+    fitPreview(frame, 940);
+  }
+  sendPreview(box);
+}
+
+function sendPreview(box) {
+  if (!S) return;
+  const kind = S.panel;
+  const fields = { interview: ['name', 'title', 'subtitle'], announcement: ['title', 'text'] }[kind];
+  const value = fields && Object.fromEntries(fields.map((f) => [f, draftOf(kind, f).trim()]));
+  box.querySelector('iframe').contentWindow?.postMessage({ type: 'mnl-preview', kind, value }, location.origin);
+}
 
 /** Scale an overlay frame to the column. A new width (lower third only) also resizes the page inside it. */
-function fitPreview(frame, width) {
+function fitPreview(frame, width, page = width) {
   if (width) {
-    frame.classList.toggle('on', S.data.stream.lower !== 'off'); // hides the "off" note behind the frame
     frame.dataset.width = width;
-    frame.firstElementChild.style.width = `${width}px`;
+    frame.firstElementChild.style.width = `${page}px`;
     frame.style.aspectRatio = `${width} / 200`;
   }
   frame.firstElementChild.style.transform = `scale(${frame.clientWidth / Number(frame.dataset.width)}) ${frame.dataset.offset}`;
@@ -654,6 +679,8 @@ document.addEventListener('input', (e) => {
   if (S && e.target.dataset?.draft) {
     const [kind, field] = e.target.dataset.draft.split('.');
     (S.draft[kind] ||= {})[field] = e.target.value;
+    const box = app.querySelector(':scope > .sk-preview[data-view="lower-third"]');
+    if (box) sendPreview(box);
   }
   if (!sheetEl || !S?.sheet) return;
   if (e.target.matches('[data-sheet-time]')) S.sheet.time = e.target.value;

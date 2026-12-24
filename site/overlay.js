@@ -139,6 +139,8 @@ function drawLowerThird(now) {
     root.append(card);
   }
   const { game, lower } = now;
+  // Only the scorekeeper's preview says when there is nothing; the stream stays clean.
+  document.body.classList.toggle('empty', options().preview && !lower);
   if (!game || !lower) {
     card.classList.remove('visible');
     cardShown = '';
@@ -163,22 +165,44 @@ function drawLowerThird(now) {
 
 function options() {
   const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
-  return { view: path || 'scorebug', game: new URLSearchParams(query).get('game') };
+  const q = new URLSearchParams(query);
+  return { view: path || 'scorebug', game: q.get('game'), preview: q.has('preview') };
 }
 
-async function poll() {
-  const { view, game } = options();
+// The scorekeeper's preview (?preview=1) says which lower third to draw, on stream or not,
+// with the interview or announcement as typed so far. The overlay in OBS never listens to this.
+let wanted = null;
+
+async function update() {
+  const { view, game, preview } = options();
+  if (view !== 'scorebug' && view !== 'lower-third') return;
+  const asked = preview ? wanted : null;
+  const query = new URLSearchParams();
+  if (game) query.set('game', game);
+  if (asked) query.set('preview', asked.kind);
   try {
-    if (view === 'scorebug' || view === 'lower-third') {
-      const r = await fetch(`${API}/broadcast/now${game ? `?game=${encodeURIComponent(game)}` : ''}`, { cache: 'no-store' });
-      // On an error keep what is on screen: a blank or wrong board on the stream is worse than a late one.
-      if (r.ok) (view === 'scorebug' ? draw : drawLowerThird)(await r.json());
-    }
+    const r = await fetch(`${API}/broadcast/now?${query}`, { cache: 'no-store' });
+    // On an error keep what is on screen: a blank or wrong board on the stream is worse than a late one.
+    if (!r.ok) return;
+    const now = await r.json();
+    if (preview && asked !== wanted) return; // a newer choice is already on its way
+    if (asked?.value) now.lower = asked.value.name || asked.value.title ? { type: asked.kind, ...asked.value } : null;
+    (view === 'scorebug' ? draw : drawLowerThird)(now);
   } catch {
     /* try again next time */
   }
+}
+
+async function poll() {
+  await update();
   setTimeout(poll, POLL_MS);
 }
+
+addEventListener('message', (e) => {
+  if (!options().preview || e.origin !== location.origin || e.data?.type !== 'mnl-preview') return;
+  wanted = { kind: e.data.kind, value: e.data.value };
+  update();
+});
 
 await loadTeamStyles(API);
 poll();

@@ -170,8 +170,12 @@ async function pickGame(id: string | undefined): Promise<Game | undefined> {
   return g ? (strip(g) as Game) : pick;
 }
 
-/** GET /broadcast/now?game=<id>: everything the scorebug draws. Public and read-only. */
+/**
+ * GET /broadcast/now?game=<id>: everything the overlay draws. Public and read-only.
+ * `preview=goal` or `preview=announcers` returns that lower third whether or not it is switched on.
+ */
 const nowRoute: Handler = async (event) => {
+  const preview = event.queryStringParameters?.preview;
   const game = await pickGame(event.queryStringParameters?.game || undefined);
   if (!game) return respond(200, { game: null });
   const [events, state, games, teams] = await Promise.all([
@@ -196,7 +200,7 @@ const nowRoute: Handler = async (event) => {
     home: team(game.homeTeamId, 'home'),
     away: team(game.awayTeamId, 'away'),
     goals: plays.filter((p) => p.type === 'GOAL').map((p) => ({ id: p.id, teamId: p.teamId })),
-    lower: await lowerThird(state, game, games, plays),
+    lower: await lowerThird(preview === 'goal' || preview === 'announcers' ? { ...state, lower: preview } : state, game, games, plays),
   });
 };
 

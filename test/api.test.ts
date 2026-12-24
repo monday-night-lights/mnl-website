@@ -200,6 +200,7 @@ describe('stream overlay API', () => {
       goals: [{ teamId: 'whalers' }],
       lower: null,
     });
+    expect((await call('GET', '/broadcast/now', undefined, { game: 'g1', preview: 'goal' })).body.lower).toMatchObject({ type: 'goal' });
     await call('PUT', '/games/g1/stream', { lower: 'goal' });
     await call('POST', '/games/g1/events', { kind: 'ADD', play: { type: 'GOAL', teamId: 'whalers', scorerId: 'ann' } });
     expect((await call('GET', '/broadcast/now', undefined, { game: 'g1' })).body.lower).toMatchObject({ type: 'goal', scorer: { name: 'Ann', total: 2 }, assists: [] });

@@ -86,7 +86,7 @@ describe('schedule builder API', () => {
   it('publishes the games and replaces them when published again', async () => {
     const r = await publish();
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ created: 24, removed: 0 });
+    expect(r.body).toEqual({ created: 24, removed: 0, untouched: 0 });
     const games = (await call('GET', `/seasons/${SID}/games`)).body.games;
     expect(games).toHaveLength(24);
     expect(games[0]).toMatchObject({ status: 'SCHEDULED', type: 'REGULAR', week: 'Week 1', date: '2027-04-05', time: '21:00', rink: 'Olympic' });
@@ -110,14 +110,38 @@ describe('schedule builder API', () => {
     expect((await publish('boss@example.com', p)).status).toBe(200);
   });
 
-  it('locks once a game has started', async () => {
+  it('never changes a game that has started, and still publishes the rest', async () => {
     await publish();
     const first = [...table.values()].find((i) => i.PK === `SEASON#${SID}` && String(i.SK).startsWith('GAME#'))!;
-    table.set(k(first.PK as string, first.SK as string), { ...first, status: 'LIVE' });
+    const started = { ...first, status: 'LIVE' };
+    table.set(k(first.PK as string, first.SK as string), started);
+    table.set(k(`GAME#${first.id}`, 'META'), { ...started, PK: `GAME#${first.id}`, SK: 'META' });
     forgetCached('');
-    const r = await publish();
-    expect(r.status).toBe(409);
-    expect(r.body.code).toBe('SCHEDULE_LOCKED');
+    const p = plan();
+    p.removed = [11]; // the last week is dropped
+    const r = await publish('boss@example.com', p);
+    expect(r.status).toBe(200);
+    expect(r.body.untouched).toBe(1);
+    expect(r.body.removed).toBe(2);
+    expect(table.get(k(`GAME#${first.id}`, 'META'))!.status).toBe('LIVE');
+    expect((await call('GET', `/seasons/${SID}/schedule`, 'boss@example.com')).body.published).toEqual({ scheduled: 21, played: 1 });
+  });
+
+  it('publishes playoff games once teams are known and leaves TBD ones out', async () => {
+    const { addExtra, findExtra } = await import('../site/schedule-core.js');
+    const p = plan();
+    const x = findExtra(p, addExtra(p, { name: 'Semifinals', kind: 'PLAYOFF' }))!;
+    expect((await publish('boss@example.com', p)).body.created).toBe(24);
+    x.games[0] = { home: 'a', away: 'd', label: '1 v 4' };
+    x.games[1] = { home: 'b', away: 'c', label: '2 v 3' };
+    const r = await publish('boss@example.com', p);
+    expect(r.body.created).toBe(26);
+    forgetCached('');
+    const games = (await call('GET', `/seasons/${SID}/games`)).body.games;
+    expect(games.filter((g: { type: string }) => g.type === 'PLAYOFF')).toMatchObject([
+      { week: 'Semifinals: 1 v 4', homeTeamId: 'a', awayTeamId: 'd', date: '2027-06-28' },
+      { week: 'Semifinals: 2 v 3', homeTeamId: 'b', awayTeamId: 'c' },
+    ]);
   });
 
   it('rejects a team playing twice on one night', async () => {

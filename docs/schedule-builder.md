@@ -19,8 +19,16 @@ It makes the season's skeleton of weeks and games. It never picks matchups or sl
 | Drag a team onto the other team in its column | Flips home and away for that game |
 | Drag a week's title onto another week | Swaps the two rounds in **every** rotation, so the opponent order stays identical |
 | Tap the dashed **+** line between weeks | Adds a week off (an empty week); later dates shift a week. **x** removes it |
+| Tap **x** on a week | Takes that week out. The rounds after it keep their order and move up a date, so a season (Spring especially) can stop short of a full rotation. Taken-out weeks are listed under the schedule with **Put back** |
+| Drag a playoff or event week's title onto a week | Moves it to just before that week (drop it on the buttons at the bottom to put it last) |
 
 On a phone, press and hold for about a third of a second before dragging, so scrolling never picks something up.
+
+## Playoff and special event weeks
+
+**+ Playoff week** and **+ Special event week** (under the schedule) add a named week, for example "Semifinals" or "All-Star Game". Each game has an optional name, a home and an away that can each be **TBD**, any team in the season or (events only) **No opponent**, and its own time and rink (they start from the slot times). They go at the end by default and can be dragged before any regular week. They are not counted in the regular-season balance.
+
+When you publish, playoff games with two real teams become Playoff games. Games still TBD, with no opponent, and special events are **not** created yet (the page says how many); once the teams are known, fill them in and publish again.
 
 ## The four boxes (and the team view)
 
@@ -35,8 +43,7 @@ Balance is only advice. A warning banner shows what is off, and **nothing stops 
 ## Saving and publishing
 
 - The layout autosaves as a draft (`SEASON#<id>` / `SCHED#DRAFT`) a moment after each change, so it survives a refresh.
-- **Publish schedule** creates the regular-season games (status Scheduled, with week label, date, time, rink). Publishing again replaces games that have not started. Once any regular-season game has started or been played the schedule is locked (409 `SCHEDULE_LOCKED`) and games are never touched.
-- Playoffs are not part of this builder yet.
+- **Publish schedule** creates the Scheduled games (week label, date, time, rink): regular-season nights plus playoff games whose teams are known. Publishing again replaces games that have not started. A game that has started or been played is **never** changed or removed, so you can come back after the regular season to fill in playoff teams and publish again.
 
 ## API (admin only)
 

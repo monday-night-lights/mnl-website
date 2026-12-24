@@ -47,3 +47,12 @@ table.sb-mt { width: 100%; border-collapse: separate; border-spacing: 4px; table
 .sb-slots label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
 .sb-slot { display: flex; gap: 6px; }
 .sb-slot input { min-width: 0; }
+
+.sb-x { margin-left: 4px; background: none; border: 0; color: var(--muted); font-size: 20px; line-height: 1; padding: 0 6px; cursor: pointer; }
+.sb-x:hover { color: var(--bad); }
+.sb-wt .sb-x + small { margin-left: auto; }
+.sb-extra { border-color: var(--accent); margin: 8px 0; }
+.sb-exg { border-top: 1px solid var(--line); padding: 8px 0 4px; display: grid; gap: 6px; }
+.sb-exrow { display: flex; gap: 6px; align-items: center; }
+.sb-exrow .field { flex: 1 1 0; min-width: 0; }
+.sb-addbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding: 6px 0; }

@@ -48,12 +48,11 @@ const getScheduleRoute: Handler = async (event, { id }) => {
     getItem<ScheduleDraft>(keys.scheduleDraft(id!)),
     seasonGames(id!),
   ]);
-  const regular = games.filter((g) => g.type === 'REGULAR');
   return respond(200, {
     season: { id: season.id, name: season.name, type: season.type, startDate: season.startDate, gamesPerTeam: season.gamesPerTeam },
     teams: teamIds.map((t) => ({ id: t, name: teams.find((x) => x.id === t)?.name ?? t })),
     draft: draft ? { plan: draft.plan, updatedAt: draft.updatedAt } : null,
-    published: { scheduled: regular.filter((g) => g.status === 'SCHEDULED').length, played: regular.filter((g) => g.status !== 'SCHEDULED').length },
+    published: { scheduled: games.filter((g) => g.status === 'SCHEDULED').length, played: games.filter((g) => g.status !== 'SCHEDULED').length },
   });
 };
 
@@ -68,9 +67,10 @@ const saveDraftRoute: Handler = async (event, { id }) => {
 };
 
 /**
- * Create the season's regular-season games. Replaces any games that were published
- * before and have not started. Games that have started or finished are never touched:
- * if there are any, the schedule is locked.
+ * Create the season's scheduled games: regular-season nights and any playoff games whose
+ * teams are known. Games published before that have not started are replaced by the new list.
+ * Games that have started or finished are never changed or removed, so the commissioner can come
+ * back after the regular season to fill in playoff teams and publish again.
  */
 const publishRoute: Handler = async (event, { id }) => {
   const caller = await requireCaller(event);
@@ -96,7 +96,8 @@ const publishRoute: Handler = async (event, { id }) => {
     if (seen.has(home) || seen.has(away)) throw new HttpError(400, `${row}: a team is in two games on ${g.date}`);
     seen.add(home).add(away);
     nights.set(g.date, seen);
-    const game: Game = { id: gameId(id!, g.date, home, away), seasonId: id!, type: 'REGULAR', date: g.date, homeTeamId: home, awayTeamId: away, status: 'SCHEDULED' };
+    if (g.type !== undefined && g.type !== 'REGULAR' && g.type !== 'PLAYOFF') throw new HttpError(400, `${row}: type must be REGULAR or PLAYOFF`);
+    const game: Game = { id: gameId(id!, g.date, home, away), seasonId: id!, type: g.type === 'PLAYOFF' ? 'PLAYOFF' : 'REGULAR', date: g.date, homeTeamId: home, awayTeamId: away, status: 'SCHEDULED' };
     if (typeof g.week === 'string' && g.week.trim()) game.week = g.week.trim().slice(0, 40);
     if (isTime(g.time)) game.time = g.time;
     if (typeof g.rink === 'string' && g.rink.trim()) game.rink = g.rink.trim().slice(0, 40);
@@ -104,21 +105,19 @@ const publishRoute: Handler = async (event, { id }) => {
   });
   if (new Set(games.map((g) => g.id)).size !== games.length) throw new HttpError(400, 'The same game is listed twice on one night');
 
-  const existing = (await seasonGames(id!)).filter((g) => g.type === 'REGULAR');
-  const started = existing.filter((g) => g.status !== 'SCHEDULED');
-  if (started.length) {
-    throw new HttpError(409, `${started.length} game${started.length === 1 ? ' has' : 's have'} been played or started, so the schedule is locked.`, 'SCHEDULE_LOCKED');
-  }
-  const gone = existing.filter((g) => !games.some((n) => n.id === g.id));
+  const existing = await seasonGames(id!);
+  const locked = new Set(existing.filter((g) => g.status !== 'SCHEDULED').map((g) => g.id));
+  const fresh = games.filter((g) => !locked.has(g.id));
+  const gone = existing.filter((g) => g.status === 'SCHEDULED' && !games.some((n) => n.id === g.id));
   await batchWrite(
-    games.flatMap((g) => [{ ...g, ...keys.game(g.id) }, { ...g, ...keys.seasonGame(id!, g.date, g.id) }]),
+    fresh.flatMap((g) => [{ ...g, ...keys.game(g.id) }, { ...g, ...keys.seasonGame(id!, g.date, g.id) }]),
     gone.flatMap((g) => [keys.game(g.id), keys.seasonGame(id!, g.date, g.id)]),
   );
   const draft: ScheduleDraft = { seasonId: id!, plan, updatedAt: new Date().toISOString(), ...(caller.player?.id ? { updatedBy: caller.player.id } : {}) };
   await putItem({ ...draft, ...keys.scheduleDraft(id!) });
   forgetCached(`season:${id}:`);
   forgetCached('');
-  return respond(200, { created: games.length, removed: gone.length });
+  return respond(200, { created: fresh.length, removed: gone.length, untouched: locked.size });
 };
 
 export const scheduleRoutes: Array<[string, string, Handler]> = [

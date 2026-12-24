@@ -451,7 +451,9 @@ async function route() {
   navPill.sync();
   window.scrollTo(0, 0);
   // Show placeholders only if the page is not ready almost instantly, so cached pages do not flash.
-  const skelTimer = SKELETON_PAGES.has(page) ? setTimeout(() => { app.innerHTML = `<div class="sk-page" aria-hidden="true">${skeleton(page)}</div>`; }, 120) : 0;
+  // A page that has already started drawing is left alone: replacing it would pull the page out from under its own code.
+  const before = app.firstChild;
+  const skelTimer = SKELETON_PAGES.has(page) ? setTimeout(() => { if (app.firstChild === before) app.innerHTML = `<div class="sk-page" aria-hidden="true">${skeleton(page)}</div>`; }, 120) : 0;
   try {
     await stylesReady;
     if (page === 'home') await pageHome({ app, api, fresh, esc, clock, longDate, shortDate, byPlayer, streak, signed, seasonsData });

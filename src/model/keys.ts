@@ -26,7 +26,8 @@
  *   GAME#<id>        LINE#<teamId>#<playerId>                  StatLine
  *   SEASON#<id>      STARS#<date>#<voterPlayerId>              StarVote (stars of the week ballot)
  *   SEASON#<id>      FPICKS#<date>#<playerId>                  FantasyPicks (one entrant's picks for one game night)
- *   SEASON#<id>      FENTRY#<playerId>                         FantasyEntry (paid, payout)
+ *   SEASON#<id>      FENTRY#<playerId>                         FantasyEntry (signed up and agreed to pay, paid, payout)
+ *   SEASON#<id>      FSETTINGS                                 FantasySettings (entry fee, how to pay)
  *   LEAGUE           AWARD#<year>#<awardId>                    Award (awards page list)
  *   PLAYER#<id>      AWARD#<year>#<awardId>                    Award (copy, shown on the player page)
  *   PLAYER#<id>      META                                      Player
@@ -88,6 +89,7 @@ export const keys = {
   starVote: (seasonId: string, date: string, voterId: string) => ({ PK: `SEASON#${seasonId}`, SK: `STARS#${date}#${voterId}` }),
 
   fantasyPicks: (seasonId: string, date: string, playerId: string) => ({ PK: `SEASON#${seasonId}`, SK: `FPICKS#${date}#${playerId}` }),
+  fantasySettings: (seasonId: string) => ({ PK: `SEASON#${seasonId}`, SK: 'FSETTINGS' }),
   fantasyEntry: (seasonId: string, playerId: string) => ({ PK: `SEASON#${seasonId}`, SK: `FENTRY#${playerId}` }),
 
   award: (year: number, awardId: string) => ({ PK: LEAGUE_PK, SK: `AWARD#${year}#${awardId}` }),

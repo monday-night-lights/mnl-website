@@ -65,11 +65,12 @@ describe('fantasy API', () => {
     const season = { id: S, name: 'Fall 2026', type: 'FALL', year: 2026, gamesPerTeam: 2, playoffTeams: 2 };
     put(S, season, LEAGUE_PK, `SEASON#${S}`);
     put(S, season, `SEASON#${S}`, 'META');
-    for (const id of ['e1', 'e2', 'e3', 'adm', ...skaters, 'g1', 'g2', 'bye']) {
+    for (const id of ['e1', 'e2', 'e3', 'e4', 'e5', 'adm', ...skaters, 'g1', 'g2', 'bye']) {
       const p: Player = { id, displayName: id.toUpperCase(), aliases: [], email: `${id}@example.com`, ...(id === 'adm' ? { isAdmin: true } : {}) };
       put(id, p, LEAGUE_PK, `PLAYER#${id}`);
       put(id, p, `PLAYER#${id}`, 'META');
     }
+    for (const id of ['e1', 'e2', 'e3']) put(id, { seasonId: S, playerId: id, paid: false, joinedAt: '2026-08-01T00:00:00Z', agreedFee: 20 }, `SEASON#${S}`, `FENTRY#${id}`);
     const stint = (playerId: string, teamId: string, position: RosterStint['position']): RosterStint => ({ id: playerId, seasonId: S, teamId, playerId, position, startDate: '2026-08-01', endDate: null });
     for (const s of skaters) put(s, stint(s, s <= 's3' ? 'h' : 'a', 'SKATER'), `SEASON#${S}`, `STINT#${s}#2026-08-01#${s <= 's3' ? 'h' : 'a'}`);
     put('g1', stint('g1', 'h', 'GOALIE'), `SEASON#${S}`, 'STINT#g1#2026-08-01#h');
@@ -151,16 +152,43 @@ describe('fantasy API', () => {
     vi.setSystemTime(new Date('2026-09-15T02:00:00Z'));
     expect((await call('PUT', `${base}/entries/e1`, asEntrant, { paid: true })).status).toBe(403);
     expect((await call('PUT', `${base}/entries/e1`, 'adm@example.com', { paid: true, amountPaid: 20 })).status).toBe(200);
-    const r = await call('GET', base);
+    const r = await call('GET', base, 'adm@example.com');
     // e1: 34. e2: s4 5 + g2 (9 - 8 = 1) = 6.
-    expect(r.body.standings.map((x: { entrantId: string; total: number; rank: number }) => [x.entrantId, x.total, x.rank])).toEqual([['e1', 34, 1], ['e2', 6, 2]]);
+    expect(r.body.standings.map((x: { entrantId: string; total: number; rank: number }) => [x.entrantId, x.total, x.rank])).toEqual([['e1', 34, 1], ['e2', 6, 2], ['e3', 0, 3]]);
     expect(r.body.standings[0].paid).toBe(true);
     expect(r.body.standings[1].paid).toBe(false);
     // Someone who picked for a night that isn't final yet is still listed, with no points.
     await save('e3@example.com', D2, skaters.slice(0, 5), 'g1');
-    const r2 = await call('GET', base);
+    const r2 = await call('GET', base, 'adm@example.com');
     expect(r2.body.standings.map((x: { entrantId: string }) => x.entrantId)).toEqual(['e1', 'e2', 'e3']);
     expect(r2.body.standings[2]).toMatchObject({ total: 0, nights: 0, rank: 3 });
+    // Who has paid is for the commissioner only.
+    expect((await call('GET', base)).body.standings[0].paid).toBeUndefined();
     expect(r.body.weeklyWinners).toEqual([{ date: D, playerId: 'e1', total: 34, displayName: 'E1' }]);
+  });
+
+  it('needs a signup with an agreement to pay before picks can be saved', async () => {
+    const five = skaters.slice(0, 5);
+    const e4 = 'e4@example.com';
+    expect((await save(e4, D, five, 'g1')).body.code).toBe('NOT_JOINED');
+    expect((await call('GET', `${base}/me`, e4)).body).toMatchObject({ joined: false, paid: false, settings: { entryFee: 20 } });
+    expect((await call('POST', `${base}/join`, e4, {})).status).toBe(400);
+    expect((await call('POST', `${base}/join`, e4, { agree: false })).status).toBe(400);
+    expect((await call('POST', `${base}/join`, undefined, { agree: true })).status).toBe(401);
+    expect((await call('POST', `${base}/join`, e4, { agree: true })).body).toMatchObject({ joined: true, agreedFee: 20, paid: false });
+    expect((await save(e4, D, five, 'g1')).status).toBe(200);
+    // Repeating the signup changes nothing; a later fee change does not touch it.
+    expect((await call('PUT', `${base}/settings`, e4, { entryFee: 25 })).status).toBe(403);
+    expect((await call('PUT', `${base}/settings`, 'adm@example.com', { entryFee: 25, paymentNote: 'Venmo the commissioner' })).status).toBe(200);
+    expect((await call('PUT', `${base}/settings`, 'adm@example.com', { entryFee: 'free' })).status).toBe(400);
+    expect((await call('POST', `${base}/join`, e4, { agree: true })).body.agreedFee).toBe(20);
+    expect((await call('POST', `${base}/join`, 'e5@example.com', { agree: true })).body.agreedFee).toBe(25);
+    const me = await call('GET', `${base}/me`, 'e5@example.com');
+    expect(me.body).toMatchObject({ joined: true, agreedFee: 25, settings: { entryFee: 25, paymentNote: 'Venmo the commissioner' } });
+    // Joined players show on the board even before they pick; the commissioner sees what each agreed to.
+    const board = await call('GET', base, 'adm@example.com');
+    const e5 = board.body.standings.find((x: { entrantId: string }) => x.entrantId === 'e5');
+    expect(e5).toMatchObject({ total: 0, paid: false, agreedFee: 25 });
+    expect(board.body.settings.entryFee).toBe(25);
   });
 });

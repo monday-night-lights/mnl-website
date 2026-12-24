@@ -68,3 +68,4 @@ label.muted input.field { display: block; margin-top: 2px; }
 fieldset.announcer { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 12px; padding: 8px 12px 12px; }
 .check-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .check-row input { width: 20px; height: 20px; }
+.lower-frame.on::before { content: none; }

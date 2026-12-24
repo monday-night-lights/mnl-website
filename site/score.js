@@ -207,6 +207,7 @@ const lowerWidth = () => (S.data.stream.lower === 'announcers' ? 1920 : 940);
 /** Scale an overlay frame to the column. A new width (lower third only) also resizes the page inside it. */
 function fitPreview(frame, width) {
   if (width) {
+    frame.classList.toggle('on', S.data.stream.lower !== 'off'); // hides the "off" note behind the frame
     frame.dataset.width = width;
     frame.firstElementChild.style.width = `${width}px`;
     frame.style.aspectRatio = `${width} / 200`;

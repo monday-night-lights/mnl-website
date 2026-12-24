@@ -217,6 +217,17 @@ export interface Game {
   winnerTeamId?: string;
 }
 
+/**
+ * The schedule builder's work in progress for a season. `plan` is the builder's own
+ * structure (see site/schedule-core.js); it is stored as sent, after basic checks.
+ */
+export interface ScheduleDraft {
+  seasonId: string;
+  plan: Record<string, unknown>;
+  updatedAt: ISOTimestamp;
+  updatedBy?: string;
+}
+
 /** Who dressed for a team in a game. */
 export interface Lineup {
   gameId: string;

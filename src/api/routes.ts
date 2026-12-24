@@ -39,6 +39,7 @@ import {
   seasonTotals,
 } from './read.js';
 import { cleanPlay } from './validate.js';
+import { scheduleRoutes } from './schedule.js';
 import { seasonSetupRoutes } from './season-setup.js';
 import { draftRoutes } from './draft.js';
 import { tradeRoutes } from './trades.js';
@@ -765,6 +766,7 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['PATCH', '/players/:id', patchPlayerRoute],
   ['GET', '/admin/players', adminPlayersRoute],
   ...seasonSetupRoutes,
+  ...scheduleRoutes,
   ...draftRoutes,
   ...tradeRoutes,
   ...awardRoutes,

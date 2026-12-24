@@ -21,6 +21,8 @@ Admin page: `#/admin/seasons` (header link "Seasons" for admins).
    (number or `G`), overall pick, jersey and salary. Salary is for auction
    drafts: it is only shown on the public roster feed when it was entered.
    A player does not need a team to be in the pool.
+5. **Schedule.** The **Schedule builder** button opens a page for laying out
+   the weeks and games; see [schedule-builder.md](schedule-builder.md).
 
 ## Data
 

@@ -17,6 +17,7 @@ import { leave, pageScoreGame, pageScoreList } from './score.js';
 import { pageSignIn } from './account.js';
 import { pageAdmin } from './admin.js';
 import { pageSeasons } from './seasons.js';
+import { pageScheduleBuilder } from './schedule-admin.js';
 import { pageAwards } from './awards.js';
 import { pageAwardsAdmin } from './awards-admin.js';
 import { pageTeamStyles } from './team-admin.js';
@@ -455,7 +456,7 @@ async function route() {
     else if (page === 'signin' || page === 'account') pageSignIn();
     else if (page === 'score') (a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());
     else if (page === 'awards') await pageAwards({ app, api, esc, shortDate }, a);
-    else if (page === 'admin') (a === 'seasons' ? await pageSeasons(b) : a === 'awards' ? await pageAwardsAdmin() : a === 'teams' ? await pageTeamStyles(b) : await pageAdmin());
+    else if (page === 'admin') (a === 'seasons' ? (c === 'schedule' ? await pageScheduleBuilder(b) : await pageSeasons(b)) : a === 'awards' ? await pageAwardsAdmin() : a === 'teams' ? await pageTeamStyles(b) : await pageAdmin());
     else notFound();
     heroify(page, a, b);
     clearTimeout(skelTimer);

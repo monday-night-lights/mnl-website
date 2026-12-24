@@ -25,18 +25,21 @@ describe('skater scoring', () => {
 });
 
 describe('goalie scoring', () => {
-  it('keeps a close regulation loss positive', () => {
-    expect(scoreGoalieLine(line({ l: 1, ga: 1 }))).toBe(6);
-    expect(scoreGoalieLine(line({ l: 1, ga: 3 }))).toBe(2);
-    expect(scoreGoalieLine(line({ l: 1, ga: 8 }))).toBe(-8);
+  it('keeps close regulation losses positive and 4-5 goal losses near zero', () => {
+    expect(scoreGoalieLine(line({ l: 1, ga: 1 }))).toBe(7);
+    expect(scoreGoalieLine(line({ l: 1, ga: 3 }))).toBe(3);
+    expect(scoreGoalieLine(line({ l: 1, ga: 4 }))).toBe(1);
+    expect(scoreGoalieLine(line({ l: 1, ga: 5 }))).toBe(-1);
+    expect(scoreGoalieLine(line({ l: 1, ga: 6 }))).toBe(-3);
+    expect(scoreGoalieLine(line({ l: 1, ga: 8 }))).toBe(-7);
   });
-  it('rewards wins and shutouts', () => {
+  it('makes a shutout win worth a hat trick', () => {
+    expect(scoreGoalieLine(line({ w: 1, so: 1 }))).toBe(scoreSkaterLine(line({ goals: 3 })));
     expect(scoreGoalieLine(line({ w: 1, ga: 2 }))).toBe(12);
-    expect(scoreGoalieLine(line({ w: 1, so: 1 }))).toBe(20);
   });
   it('pays an OT or shootout loss well', () => {
-    expect(scoreGoalieLine(line({ l: 1, gameResult: 'OT', ga: 2 }))).toBe(8);
-    expect(scoreGoalieLine(line({ l: 1, gameResult: 'SO', ga: 3 }))).toBe(6);
+    expect(scoreGoalieLine(line({ l: 1, gameResult: 'OT', ga: 2 }))).toBe(9);
+    expect(scoreGoalieLine(line({ l: 1, gameResult: 'SO', ga: 3 }))).toBe(7);
   });
   it('pays nothing for subs, non-players or forfeits', () => {
     expect(scoreGoalieLine(line({ isSub: true }))).toBe(0);
@@ -66,7 +69,7 @@ describe('scoreNight and standings', () => {
   it('scores picks, with absent players at zero', () => {
     const lines = [line({ playerId: 'a', goals: 2 }), line({ playerId: 'g', role: 'GOALIE', w: 1, so: 1 })];
     const n = scoreNight({ skaters: ['a', 'b', 'c', 'd', 'e'], goalie: 'g' }, lines);
-    expect(n.total).toBe(17 + 20);
+    expect(n.total).toBe(17 + 28.5);
     expect(n.picks[1]!.points).toBe(0);
   });
   it('ranks with shared ranks on ties', () => {

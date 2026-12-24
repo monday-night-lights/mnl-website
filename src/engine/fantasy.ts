@@ -29,10 +29,10 @@ export const DEFAULT_WEIGHTS: FantasyWeights = {
   hatTrick: 3,
   threeAssists: 3,
   pim: -0.5,
-  goalieStart: 8,
-  goalieWin: 8,
+  goalieStart: 9,
+  goalieWin: 7,
   goalAgainst: -2,
-  shutout: 4,
+  shutout: 12.5,
   overtimeLoss: 4,
 };
 

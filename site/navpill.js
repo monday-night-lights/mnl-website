@@ -1,7 +1,15 @@
 // Sliding pill behind the nav links. On a mouse it follows the pointer from link to link and settles on the
 // current page when the pointer leaves. On a phone it slides to the tapped link (the menu closes a moment later).
-// Each link has its own color, and the pill fades from one to the next as it moves.
-const COLORS = { standings: '#e03a3e', stats: '#2f7de1', schedule: '#1f9d63', stars: '#c98a00', players: '#7c5cd6', history: '#148fa3', awards: '#d9622b' };
+// Each link wears one team's colors, and the pill fades from one to the next as it moves.
+import { teamColors, accentColor } from './teams.js';
+
+const TEAMS = { standings: 'whalers', stats: 'tigers', schedule: 'americans', stars: 'nordiques', players: 'north-stars', history: 'golden-seals', awards: 'scouts' };
+
+// Dark text on light team colors (Tigers gold, Nordiques blue), white on the rest.
+const textOn = (hex) => {
+  const v = parseInt(hex.slice(1, 7), 16);
+  return 0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255) > 150 ? '#0b1220' : '#fff';
+};
 
 export function setupNavPill() {
   const nav = document.getElementById('nav');
@@ -15,14 +23,23 @@ export function setupNavPill() {
   let shown = null;
 
   function place(link, animate = true) {
-    if (!link) { pill.style.opacity = '0'; shown = null; return; }
+    if (!link) {
+      pill.style.opacity = '0';
+      links().forEach((a) => { a.classList.remove('hot'); a.style.color = ''; });
+      shown = null;
+      return;
+    }
     pill.classList.toggle('still', !animate);
     pill.style.width = `${link.offsetWidth}px`;
     pill.style.height = `${link.offsetHeight}px`;
     pill.style.transform = `translate(${link.offsetLeft}px, ${link.offsetTop}px)`;
-    pill.style.background = COLORS[link.dataset.nav] || '#4c9aff';
+    const team = TEAMS[link.dataset.nav];
+    const c = teamColors(team);
+    const main = accentColor(team); // the brighter color when the primary would vanish into the header
+    pill.style.background = main;
+    pill.style.setProperty('--stripe', main === c.primary ? c.alternate : c.primary); // jersey stripe along the bottom
     pill.style.opacity = '1';
-    links().forEach((a) => a.classList.toggle('hot', a === link));
+    links().forEach((a) => { a.classList.toggle('hot', a === link); a.style.color = a === link ? textOn(main) : ''; });
     shown = link;
     if (!animate) requestAnimationFrame(() => pill.classList.remove('still'));
   }

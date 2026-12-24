@@ -1,0 +1,60 @@
+/* Light mode. A palette swap for the reading areas; the header, page heroes, home hero and footer stay dark,
+   like a broadcast graphic. Loaded last so it wins over the dark defaults. */
+.theme-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; font: inherit; font-size: 15px; color: var(--ink); background: none; border: 0; border-top: 1px solid var(--line); margin-top: 4px; padding: 10px 12px 8px; cursor: pointer; }
+.tt-track { position: relative; display: flex; justify-content: space-between; align-items: center; width: 58px; height: 30px; padding: 0 7px; border-radius: 99px; background: var(--field); border: 1px solid var(--line); }
+.tt-track svg { position: relative; z-index: 1; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tt-track svg:nth-child(1) { opacity: .45; }
+.tt-knob { position: absolute; top: 2px; left: 30px; width: 24px; height: 24px; border-radius: 50%; background: #33456b; transition: left .25s ease, background-color .25s ease; }
+.tt-track svg:nth-child(2) { color: #fff; }
+.theme-toggle[aria-checked="true"] .tt-knob { left: 2px; background: #ffc93c; }
+.theme-toggle[aria-checked="true"] svg:nth-child(1) { opacity: 1; color: #3a2a00; }
+.theme-toggle[aria-checked="true"] svg:nth-child(2) { opacity: .45; color: inherit; }
+@media (prefers-reduced-motion: reduce) { .tt-knob { transition: none; } }
+
+:root[data-theme="light"], :root[data-theme="light"] .acct-menu {
+  --ink: #14202e; --muted: #56667a; --bg: #f4f7fa; --card: #fff; --field: #fff; --line: #d7e0ea; --accent: #1565c0; --good: #157a40; --bad: #c0392b; color-scheme: light;
+}
+/* Areas that stay dark keep the dark values for everything inside them. */
+:root[data-theme="light"] :is(.top, .ph, .gm-board, .foot, .home .hero, .co) {
+  --ink: #e8edf5; --muted: #8f9bb0; --card: #131d32; --field: #1a2640; --line: #243150; --accent: #4c9aff; --good: #4fd88a; --bad: #ff6b6e; color: var(--ink); color-scheme: dark;
+}
+[data-theme="light"] .acct-menu { color: var(--ink); }
+
+[data-theme="light"] th, [data-theme="light"] .lb th, [data-theme="light"] .st-head { background: #eaf0f7; }
+[data-theme="light"] .pp-total td, [data-theme="light"] .draft-t tr.rd td { background: #eaf0f7; }
+[data-theme="light"] tbody tr:hover, [data-theme="light"] .glist a.card:hover { background: #eef5ff; }
+[data-theme="light"] .lb tr.first td { background: #fdecec; }
+[data-theme="light"] .lb-name, [data-theme="light"] .lb td.strong b { color: var(--ink); }
+[data-theme="light"] .lb td a:hover .lb-name { color: #c62a2e; }
+[data-theme="light"] .lb .rank { color: #8a97ab; }
+[data-theme="light"] .lb tr.first .rank { color: #c62a2e; }
+[data-theme="light"] .sx-tbl th.sorted, [data-theme="light"] .st-opt:hover:not(:disabled), [data-theme="light"] .st-opt.on, [data-theme="light"] .top .acct-menu a:hover, [data-theme="light"] .acct-menu .acct-out:hover { background: #e3eefc; }
+[data-theme="light"] .sx-tbl td.sorted { background: #eef5ff; }
+[data-theme="light"] .tag, [data-theme="light"] .pill, [data-theme="light"] .nick-chip { background: #e8eef5; }
+[data-theme="light"] .nick-x:hover, [data-theme="light"] .nick-star:hover { background: #d7e3f2; }
+[data-theme="light"] .tag.good { background: #e0f4e8; }
+[data-theme="light"] .tag.bad, [data-theme="light"] .pill.live, [data-theme="light"] .err { background: #fde8e6; color: #a82d22; border-color: #f0bcb6; }
+[data-theme="light"] .note, [data-theme="light"] .netbad, [data-theme="light"] .pill.dup, [data-theme="light"] .aw-chip.champion { background: #fff4d1; border-color: #e8d28a; color: #6d4e00; }
+[data-theme="light"] .skel, [data-theme="light"] .boot .skel { background: linear-gradient(90deg, #e3e9f1 25%, #f1f5fa 50%, #e3e9f1 75%); background-size: 200% 100%; }
+[data-theme="light"] .gm-live { color: var(--good); }
+
+/* Home page sections under the hero */
+[data-theme="light"] body.is-home { background: var(--bg); }
+[data-theme="light"] .home { color: var(--ink); }
+[data-theme="light"] .home a, [data-theme="light"] .home h2, [data-theme="light"] .st .pts, [data-theme="light"] .hl-who b, [data-theme="light"] .hl-big, [data-theme="light"] .nc-t { color: var(--ink); }
+[data-theme="light"] .home a:hover { color: #c62a2e; }
+[data-theme="light"] .home :is(.hero, .co), [data-theme="light"] .home :is(.hero, .co) :is(a, h1, h2) { color: #fff; }
+[data-theme="light"] .home .co a.btn, [data-theme="light"] .home .co .btn:not(.red) { color: #0b1220; }
+[data-theme="light"] .band { background: #e9eef5; }
+[data-theme="light"] .band :is(.st th, .st .rk, .st .dim, .dim, .hl-who small) { color: var(--muted); }
+[data-theme="light"] .st td { border-top-color: var(--line); }
+[data-theme="light"] .st .up { color: var(--good); }
+[data-theme="light"] .st .down { color: var(--bad); }
+[data-theme="light"] .pills button { background: #fff; color: var(--ink); }
+[data-theme="light"] .pills button.on { background: #e03a3e; color: #fff; }
+[data-theme="light"] .hl-row, [data-theme="light"] .nc { background: #fff; border-color: var(--line); }
+[data-theme="light"] .nc-d { color: #40506a; }
+[data-theme="light"] .nc-m { color: var(--muted); }
+
+/* The account menu's generic button style would otherwise fade and underline the label. */
+.top .acct-menu .theme-toggle, .top .acct-menu .theme-toggle:hover { color: var(--ink); text-decoration: none; padding: 10px 12px 8px; }

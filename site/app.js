@@ -7,6 +7,7 @@ import { pagePlayer } from './player.js';
 import { pageGame } from './game.js';
 import { pageStars } from './stars.js';
 import { setupNavPill } from './navpill.js';
+import { themeToggle } from './theme.js';
 import { teamLogo, playerAvatar, loadTeamStyles, accentColor } from './teams.js';
 import { pageDraft } from './draft.js';
 import { pageTrades } from './trades.js';
@@ -395,7 +396,7 @@ async function drawAccount() {
     who?.isAdmin ? '<a href="#/admin/seasons">Manage seasons</a><a href="#/admin/awards">Manage awards</a><a href="#/admin/teams">Manage teams</a><a href="#/admin">Manage people</a>' : '',
   ].filter(Boolean).join('');
   box.innerHTML = `<button type="button" class="acct-btn" aria-expanded="false" aria-haspopup="true">${avatar}<span class="acct-name">${esc(name)}</span><span class="acct-caret" aria-hidden="true">\u25BE</span></button>
-    <div class="acct-menu" hidden><div class="acct-who"><b>${esc(name)}</b><small>${esc(user.email)}</small>${who?.isAdmin ? '<small class="acct-tag">Admin</small>' : ''}</div>${items}<button type="button" class="acct-out" data-act="signout">Sign out</button></div>`;
+    <div class="acct-menu" hidden><div class="acct-who"><b>${esc(name)}</b><small>${esc(user.email)}</small>${who?.isAdmin ? '<small class="acct-tag">Admin</small>' : ''}</div>${items}${themeToggle()}<button type="button" class="acct-out" data-act="signout">Sign out</button></div>`;
 }
 drawAccount();
 

@@ -164,7 +164,10 @@ describe('fantasy API', () => {
     expect(r2.body.standings[2]).toMatchObject({ total: 0, nights: 0, rank: 3 });
     // Who has paid is for the commissioner only.
     expect((await call('GET', base)).body.standings[0].paid).toBeUndefined();
-    expect(r.body.weeklyWinners).toEqual([{ date: D, playerId: 'e1', total: 34, displayName: 'E1' }]);
+    expect(r.body.weeklyWinners).toEqual([{ date: D, total: 34, prize: 5, winners: [{ playerId: 'e1', displayName: 'E1' }] }]);
+    expect(r.body.standings[0].weeklyWins).toBe(1);
+    // 3 joined at $20 = $60 pool, 2 nights; weekly prize is capped so it never takes more than half the pool.
+    expect(r.body.prizes).toMatchObject({ entrants: 3, pool: 60, nights: 2, weeklyPrize: 5, weeklyTotal: 10, seasonPool: 50, season: [30, 15, 5] });
   });
 
   it('needs a signup with an agreement to pay before picks can be saved', async () => {
@@ -189,6 +192,7 @@ describe('fantasy API', () => {
     const board = await call('GET', base, 'adm@example.com');
     const e5 = board.body.standings.find((x: { entrantId: string }) => x.entrantId === 'e5');
     expect(e5).toMatchObject({ total: 0, paid: false, agreedFee: 25 });
-    expect(board.body.settings.entryFee).toBe(25);
+    expect(board.body.settings).toMatchObject({ entryFee: 25, weeklyPrize: 5 });
+    expect((await call('PUT', `${base}/settings`, 'adm@example.com', { entryFee: 25, weeklyPrize: 8 })).body.weeklyPrize).toBe(8);
   });
 });

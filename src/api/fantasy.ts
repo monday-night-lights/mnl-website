@@ -17,6 +17,7 @@ import {
   validatePicks,
   type Picks,
 } from '../engine/fantasy.js';
+import { DEFAULT_WEEKLY_PRIZE, prizePlan, weeklyShare } from '../engine/prizes.js';
 import { loadPlayers, requireAdmin, requireCaller } from './auth.js';
 import { getItem, putItem, query } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
@@ -43,6 +44,8 @@ interface EntryItem {
 }
 interface SettingsItem {
   entryFee: number;
+  /** Flat prize for each game night's winner; the rest of the pool is the season prize. */
+  weeklyPrize?: number;
   /** Free text from the commissioner on how to pay (Venmo name, cash at the rink). */
   paymentNote?: string;
 }
@@ -50,7 +53,7 @@ export const DEFAULT_ENTRY_FEE = 20;
 
 async function loadSettings(seasonId: string): Promise<SettingsItem> {
   const s = await getItem<SettingsItem>(keys.fantasySettings(seasonId));
-  return { entryFee: s?.entryFee ?? DEFAULT_ENTRY_FEE, ...(s?.paymentNote ? { paymentNote: s.paymentNote } : {}) };
+  return { entryFee: s?.entryFee ?? DEFAULT_ENTRY_FEE, weeklyPrize: s?.weeklyPrize ?? DEFAULT_WEEKLY_PRIZE, ...(s?.paymentNote ? { paymentNote: s.paymentNote } : {}) };
 }
 
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -177,15 +180,30 @@ const seasonRoute: Handler = async (event, { id }) => {
       games.filter((g) => g.date === d && g.type === 'REGULAR').every((g) => g.status === 'FINAL'),
     ),
   );
-  const nights: { entrantId: string; total: number }[] = [];
-  const weekly = new Map<string, { date: string; playerId: string; total: number }>();
+  const nights: { entrantId: string; total: number; date: string }[] = [];
   for (const p of picks) {
     if (!finalNights.has(p.date)) continue;
-    const total = scoreNight(p, lines.filter((l) => l.date === p.date && l.gameType === 'REGULAR')).total;
-    nights.push({ entrantId: p.playerId, total });
-    const best = weekly.get(p.date);
-    if (!best || total > best.total) weekly.set(p.date, { date: p.date, playerId: p.playerId, total });
+    nights.push({ entrantId: p.playerId, date: p.date, total: scoreNight(p, lines.filter((l) => l.date === p.date && l.gameType === 'REGULAR')).total });
   }
+  const plan = prizePlan({
+    entrants: entries.filter((e) => e.joinedAt).length,
+    fee: settings.entryFee,
+    nights: new Set(games.filter((g) => g.type === 'REGULAR').map((g) => g.date)).size,
+    weeklyPrize: settings.weeklyPrize,
+  });
+  // Each night's winners: everyone tied for the top score shares that night's prize.
+  const weeklyWinners = [...finalNights]
+    .sort()
+    .reverse()
+    .flatMap((date) => {
+      const day = nights.filter((n) => n.date === date);
+      if (!day.length) return [];
+      const top = Math.max(...day.map((n) => n.total));
+      const winners = day.filter((n) => n.total === top).map((n) => n.entrantId);
+      return [{ date, total: top, prize: weeklyShare(plan.weeklyPrize, winners.length), winners: winners.map((w) => ({ playerId: w, displayName: names.get(w) ?? w })) }];
+    });
+  const weeklyWins = new Map<string, number>();
+  for (const w of weeklyWinners) for (const x of w.winners) weeklyWins.set(x.playerId, (weeklyWins.get(x.playerId) ?? 0) + 1);
   const paid = new Map(entries.map((e) => [e.playerId, e]));
   const table = standings(nights);
   // Anyone who has made picks or been marked paid is listed, even before their first night is final.
@@ -196,13 +214,15 @@ const seasonRoute: Handler = async (event, { id }) => {
   return respond(200, {
     standings: table.map((r) => ({
       ...r,
+      weeklyWins: weeklyWins.get(r.entrantId) ?? 0,
       displayName: names.get(r.entrantId) ?? r.entrantId,
       // Who has paid is only for the commissioner (and each player's own card); payouts are public.
       ...(isAdmin ? { paid: paid.get(r.entrantId)?.paid ?? false, agreedFee: paid.get(r.entrantId)?.agreedFee ?? null } : {}),
       payout: paid.get(r.entrantId)?.payout ?? null,
     })),
-    settings: { entryFee: settings.entryFee, paymentNote: settings.paymentNote ?? null },
-    weeklyWinners: [...weekly.values()].sort((a, b) => (a.date < b.date ? 1 : -1)).map((w) => ({ ...w, displayName: names.get(w.playerId) ?? w.playerId })),
+    settings: { entryFee: settings.entryFee, weeklyPrize: settings.weeklyPrize, paymentNote: settings.paymentNote ?? null },
+    weeklyWinners,
+    prizes: plan,
   });
 };
 
@@ -217,7 +237,7 @@ const myEntryRoute: Handler = async (event, { id }) => {
     joined: !!e?.joinedAt,
     paid: e?.paid ?? false,
     agreedFee: e?.agreedFee ?? null,
-    settings: { entryFee: settings.entryFee, paymentNote: settings.paymentNote ?? null },
+    settings: { entryFee: settings.entryFee, weeklyPrize: settings.weeklyPrize, paymentNote: settings.paymentNote ?? null },
   });
 };
 
@@ -243,8 +263,10 @@ const settingsRoute: Handler = async (event, { id }) => {
   const body = parseBody(event);
   const fee = body.entryFee;
   if (typeof fee !== 'number' || !Number.isFinite(fee) || fee < 0 || fee > 1000) throw new HttpError(400, 'Entry fee should be a number of dollars');
+  const weekly = body.weeklyPrize === undefined ? DEFAULT_WEEKLY_PRIZE : body.weeklyPrize;
+  if (typeof weekly !== 'number' || !Number.isFinite(weekly) || weekly < 0 || weekly > 1000) throw new HttpError(400, 'Weekly prize should be a number of dollars');
   const note = typeof body.paymentNote === 'string' && body.paymentNote.trim() ? body.paymentNote.trim().slice(0, 300) : undefined;
-  const item: SettingsItem = { entryFee: fee, ...(note ? { paymentNote: note } : {}) };
+  const item: SettingsItem = { entryFee: fee, weeklyPrize: weekly, ...(note ? { paymentNote: note } : {}) };
   await putItem({ ...item, ...keys.fantasySettings(id!) });
   return respond(200, item);
 };

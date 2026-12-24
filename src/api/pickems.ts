@@ -1,5 +1,5 @@
 /**
- * Pick'em: pick the winner of every game on a night, regular season and playoffs, Fall and Spring. Any signed-in league player can play.
+ * Pick'em: pick the winner of every game on a night in a Fall season, regular season and playoffs. Any signed-in league player can play.
  * Picks close at 9pm Eastern (same deadline as fantasy). Everyone's picks show after that.
  */
 import type { Game } from '../model/types.js';
@@ -9,7 +9,7 @@ import { pickemStandings, scorePickems } from '../engine/pickems.js';
 import { loadPlayers, requireCaller } from './auth.js';
 import { putItem, query } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
-import { getSeason, listSeasons, seasonGames } from './read.js';
+import { getSeason, seasonGames } from './read.js';
 
 type Params = Record<string, string>;
 type Handler = (event: HttpEvent, params: Params) => Promise<HttpResult>;
@@ -56,7 +56,8 @@ const saveRoute: Handler = async (event, { id, date }) => {
   const c = await requireCaller(event);
   if (!c.player) throw new HttpError(403, 'Link your email to a league player to play', 'NOT_LINKED');
   if (!isDate(date)) throw new HttpError(400, 'Date should look like 2027-04-05');
-  await getSeason(id!);
+  const season = await getSeason(id!);
+  if (season.type !== 'FALL') throw new HttpError(409, "Pick'Em is a Fall season game", 'NOT_FALL');
   const games = (await seasonGames(id!)).filter((g) => g.date === date);
   if (!games.length) throw new HttpError(404, `No games on ${date}`);
   if (Date.now() >= pickDeadline(date).getTime()) throw new HttpError(409, 'Picks closed at 9pm Eastern', 'PICKS_CLOSED');
@@ -99,15 +100,7 @@ const seasonRoute: Handler = async (_e, { id }) => {
   return respond(200, { standings: await tally([id!]) });
 };
 
-/** The same table added up over every season (Fall and Spring) in a calendar year. */
-const yearRoute: Handler = async (_e, { year }) => {
-  const seasons = (await listSeasons()).filter((s) => String(s.year) === year);
-  if (!seasons.length) throw new HttpError(404, `No seasons in ${year}`);
-  return respond(200, { year: Number(year), seasons: seasons.map((s) => s.id), standings: await tally(seasons.map((s) => s.id)) });
-};
-
 export const pickemRoutes: Array<[string, string, Handler]> = [
-  ['GET', '/pickems/year/:year', yearRoute],
   ['GET', '/seasons/:id/pickems', seasonRoute],
   ['GET', '/seasons/:id/pickems/:date', nightRoute],
   ['PUT', '/seasons/:id/pickems/:date', saveRoute],

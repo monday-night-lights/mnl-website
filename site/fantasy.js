@@ -20,12 +20,12 @@ export async function pageFantasy(ctx, seasonId, b, c) {
   if (!season) return empty();
   const tabs = `<span class="seg"><button type="button" data-go="#/fantasy/${esc(season.id)}"${pickem ? '' : ' class="on"'}>Daily</button><button type="button" data-go="#/fantasy/${esc(season.id)}/pickem"${pickem ? ' class="on"' : ''}>Pick'Em</button></span>`;
   const head = (extra = '') => `<h1>Fantasy</h1><div class="bar">${seasonPicker(seasons, season, 'fantasy')}${tabs}${extra}</div>`;
-  if (!pickem && season.type !== 'FALL') {
-    app.innerHTML = `${head()}<p class="muted">Fantasy is played in Fall seasons only. Pick a Fall season above, or try Pick'Em.</p>`;
+  if (season.type !== 'FALL') {
+    app.innerHTML = `${head()}<p class="muted">${pickem ? "Pick'Em" : 'Daily fantasy'} is played in Fall seasons only. Pick a Fall season above.</p>`;
     return;
   }
   const [{ games }, teamData] = await Promise.all([api(`/seasons/${season.id}/games`), api(`/seasons/${season.id}/standings`).catch(() => ({ teams: [] }))]);
-  // Daily fantasy is regular season only; Pick'Em covers every game, playoffs too.
+  // Daily fantasy is regular season only; Pick'Em covers every game in the Fall season, playoffs too.
   const nights = [...new Set(games.filter((g) => pickem || g.type === 'REGULAR').map((g) => g.date))].sort();
   if (!nights.length) {
     app.innerHTML = `${head()}<p class="muted">No games are scheduled for ${esc(season.name)} yet.</p>`;
@@ -278,14 +278,8 @@ async function pickemView({ app, ctx, season, night, signedIn, teamName, call, t
   };
   draw();
 
-  const drawTable = (data, scope) => {
-    const rows = data.standings;
-    app.querySelector('#fa-table').innerHTML = `<div class="bar"><span class="seg"><button type="button" data-pk-scope="season"${scope === 'season' ? ' class="on"' : ''}>${esc(season.name)}</button><button type="button" data-pk-scope="year"${scope === 'year' ? ' class="on"' : ''}>All of ${esc(season.year)}</button></span></div>` + (rows.length
+  const rows = table.standings;
+  app.querySelector('#fa-table').innerHTML = rows.length
     ? `<div class="card"><table><thead><tr><th class="l">Rank</th><th class="l">Player</th><th class="strong">Correct</th><th>Games</th><th>Pct</th></tr></thead><tbody>${rows.map((r) => `<tr class="${r.rank === 1 ? 'first' : ''}"><td class="l"><span class="rank">${r.rank}</span></td><td class="l"><a href="#/player/${esc(r.entrantId)}">${esc(r.displayName)}</a></td><td class="strong"><b>${r.correct}</b></td><td>${r.decided}</td><td>${r.decided ? Math.round((r.correct / r.decided) * 100) + '%' : '\u2013'}</td></tr>`).join('')}</tbody></table></div>`
-    : '<p class="muted">Nobody has made picks yet.</p>');
-    app.querySelectorAll('[data-pk-scope]').forEach((b) => b.addEventListener('click', async () => {
-      drawTable(b.dataset.pkScope === 'year' ? await call('GET', `/pickems/year/${season.year}`, undefined, { signedIn: false }) : table, b.dataset.pkScope);
-    }));
-  };
-  drawTable(table, 'season');
+    : '<p class="muted">Nobody has made picks yet.</p>';
 }

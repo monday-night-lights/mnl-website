@@ -69,3 +69,17 @@ fieldset.announcer { border: 1px solid var(--line); border-radius: 10px; margin:
 .check-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .check-row input { width: 20px; height: 20px; }
 .lower-frame.on::before { content: none; }
+
+/* Stream tab controls: compact rows, and one lower-third box at a time. */
+.srow { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.srow > span { flex: 0 0 96px; font-weight: 700; line-height: 1.2; }
+.seg { display: flex; flex: 1; gap: 4px; }
+.seg button { flex: 1; min-width: 0; min-height: 44px; font: inherit; font-weight: 700; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); cursor: pointer; }
+.seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.seg.boxes button { font-size: 13px; padding: 0 2px; position: relative; }
+.onair { position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 2px #fff; }
+.lt-box { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-top: 8px; }
+.lt-box p { margin: 0 0 10px; }
+.lt-box input.field { margin-bottom: 8px; }
+.lt-acts { display: flex; gap: 10px; margin-top: 4px; }
+.lt-acts .btn { flex: 1; margin: 0; padding: 10px 6px; white-space: nowrap; align-self: stretch; }

@@ -20,10 +20,10 @@ today's scheduled one. Dates are Detroit time.
 
 - The goal banner shows for 10 seconds. Goals already entered
   when the overlay loads do not replay. Deleting the goal takes the banner down.
-- One lower third shows at a time, switched from the Stream tab: **Off**, **Announcers**, **Last goal**,
-  **Interview** or **Announcement** (for example who won the Keg). Interview and announcement text is
-  typed on the Stream tab; Save keeps it for later, Show on stream puts it up.
-- **Last goal** always shows the latest goal entered: scorer's photo, scorer with their goal total and
+- One lower third shows at a time. On the Stream tab, pick a box (**Goal**, **Interview**, **News** or
+  **Announcers**), then **Show on stream**. Picking a box does not change the stream; a red dot marks
+  the one that is on. **News** is for announcements such as who won the Keg.
+- **Goal** always shows the latest goal entered: scorer's photo, scorer with their goal total and
   assisters with their assist totals. Totals are this season's playoffs for a playoff game (regular
   season otherwise), including tonight.
 - The series line shows on playoff games only, counted from that season's final playoff games.

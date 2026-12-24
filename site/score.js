@@ -173,8 +173,8 @@ function renderGame() {
 function showPreviews(on) {
   // [view, label, class, width of the part of the overlay that is shown, its offset, what it sits before]
   const previews = [
-    ['scorebug', 'Scorebug on the stream', 'bug-frame', 770, 'translate(-30px, -30px)', '.sk-body'],
-    ['lower-third', 'Lower third on the stream', 'lower-frame', 940, 'translate(0, 0)', '.sk-foot'],
+    ['scorebug', 'Scorebug', 'bug-frame', 770, 'translate(-30px, -30px)', '.sk-body'],
+    ['lower-third', 'Lower third', 'lower-frame', 940, 'translate(0, 0)', '.sk-foot'],
   ];
   for (const [view, label, cls, width, offset, before] of previews) {
     let box = app.querySelector(`:scope > .sk-preview[data-view="${view}"]`);
@@ -300,43 +300,49 @@ async function makeGoalie(teamId, playerId, done = 'Goalie set') {
 function viewStream() {
   const { game, stream } = S.data;
   if (!stream) return '<p class="muted">The stream controls are not available yet. Reload the page in a minute.</p>';
-  const skaters = (teamId, field) => `<label class="muted">${esc(tname(teamId))} skaters on the ice</label>
-    <div class="chips">${[3, 4, 5, 6].map((n) => `<button class="chip${stream[field] === n ? ' on' : ''}" data-stream="${field}" data-value="${n}">${n}</button>`).join('')}</div>`;
-  return `<p class="muted">Changes show on the stream within a couple of seconds. The score and goals come from Plays.</p>
-    <label class="muted">Period</label><div class="chips">${[1, 2, 3, 4].map((p) => `<button class="chip${stream.period === p ? ' on' : ''}" data-stream="period" data-value="${p}">${p === 4 ? 'OT' : p}</button>`).join('')}</div>
-    ${skaters(game.awayTeamId, 'awaySkaters')}${skaters(game.homeTeamId, 'homeSkaters')}
-    <p class="muted">6 skaters against 5 shows as EN (goalie pulled).</p>
-    <p><button class="btn wide" data-act="even">Back to even strength</button></p>`;
+  const row = (label, field, values) => `<div class="srow"><span>${esc(label)}</span>
+    <div class="seg">${values.map((n) => `<button class="${stream[field] === n ? 'on' : ''}" data-stream="${field}" data-value="${n}" aria-label="${esc(label)} ${n}">${field === 'period' && n === 4 ? 'OT' : n}</button>`).join('')}</div></div>`;
+  const uneven = stream.homeSkaters !== 5 || stream.awaySkaters !== 5;
+  return `${row('Period', 'period', [1, 2, 3, 4])}
+    ${row(tname(game.awayTeamId), 'awaySkaters', [3, 4, 5, 6])}${row(tname(game.homeTeamId), 'homeSkaters', [3, 4, 5, 6])}
+    ${uneven ? '<button class="btn small wide" data-act="even">Back to even strength</button>' : ''}`;
 }
 
-const LOWER_NAMES = { off: 'Off', announcers: 'Announcers', goal: 'Last goal', interview: 'Interview', announcement: 'Announcement' };
+const LOWER_NAMES = { goal: 'Goal', interview: 'Interview', announcement: 'News', announcers: 'Announcers' };
 
 /** What has been typed for the interview or announcement, else what is saved. */
 const draftOf = (kind, field) => S.draft[kind]?.[field] ?? S.data.stream[kind]?.[field] ?? '';
 
-/** Under the lower third's preview: the switch, then everything that feeds it. */
+/** Under the lower third's preview: pick a box, then show it or hide it. Picking does not change the stream. */
 function viewStreamFoot() {
   const { stream, plays } = S.data;
-  const url = (view) => `overlay.html#/${view}?game=${encodeURIComponent(S.gameId)}`;
-  const input = (kind, field, label, max) => `<label class="muted">${label}</label>
-    <input type="text" class="field" maxlength="${max}" data-draft="${kind}.${field}" value="${esc(draftOf(kind, field))}" autocomplete="off">`;
-  const save = (kind) => `<div class="two" style="margin-top:8px"><button class="btn" data-save="${kind}">Save</button><button class="btn primary" data-save="${kind}" data-show>Show on stream</button></div>`;
+  const panel = (S.panel ||= stream.lower in LOWER_NAMES ? stream.lower : 'goal');
+  const live = stream.lower === panel;
+  const input = (field, label, max) => `<input type="text" class="field" maxlength="${max}" placeholder="${label}" aria-label="${label}" data-draft="${panel}.${field}" value="${esc(draftOf(panel, field))}" autocomplete="off">`;
+  const goal = plays.filter((p) => p.type === 'GOAL').at(-1);
   const shown = S.announcers.filter((a) => a.show && a.name);
-  const empty = {
-    goal: !plays.some((p) => p.type === 'GOAL') && 'No goals yet, so nothing shows.',
-    announcers: !shown.length && 'No announcers are set, so nothing shows.',
-    interview: !stream.interview.name && 'No interview name is saved, so nothing shows.',
-    announcement: !stream.announcement.title && 'No announcement is saved, so nothing shows.',
-  }[stream.lower];
-  return `<div class="chips">${Object.entries(LOWER_NAMES).map(([k, name]) => `<button class="chip${stream.lower === k ? ' on' : ''}" data-lower="${k}">${name}</button>`).join('')}</div>
-    ${empty ? `<p class="muted">${empty}</p>` : ''}
-    <h3>Announcers</h3>
-    <p class="muted">${shown.length ? shown.map((a) => esc(a.name)).join(', ') : 'None set.'} <a href="#/score/announcers">Edit announcers</a></p>
-    <h3>Interview</h3>
-    ${input('interview', 'name', 'Name', 40)}${input('interview', 'title', 'Title', 40)}${input('interview', 'subtitle', 'Subtitle', 60)}${save('interview')}
-    <h3>Announcement</h3>
-    ${input('announcement', 'title', 'Headline', 50)}${input('announcement', 'text', 'Second line', 90)}${save('announcement')}
-    <p class="muted">Open on its own: <a href="${esc(url('scorebug'))}" target="_blank" rel="noopener">scorebug</a> · <a href="${esc(url('lower-third'))}" target="_blank" rel="noopener">lower third</a></p>`;
+  let content = '';
+  if (panel === 'goal') {
+    const assists = goal ? [goal.assistId, goal.assist2Id].filter(Boolean).map(pname) : [];
+    content = goal
+      ? `<p><b>${esc(pname(goal.scorerId))}</b> · ${esc(tname(goal.teamId))}<br><span class="muted">${assists.length ? `from ${esc(assists.join(', '))}` : 'unassisted'}</span></p>`
+      : '<p class="muted">No goals yet.</p>';
+  } else if (panel === 'interview') {
+    content = `${input('name', 'Name', 40)}${input('title', 'Title', 40)}${input('subtitle', 'Subtitle', 60)}`;
+  } else if (panel === 'announcement') {
+    content = `${input('title', 'Headline', 50)}${input('text', 'Second line', 90)}`;
+  } else {
+    content = `${shown.length ? `<p>${shown.map((a) => `<b>${esc(a.name)}</b> <span class="muted">${esc(a.title)}</span>`).join('<br>')}</p>` : '<p class="muted">No announcers set.</p>'}
+      <p><a href="#/score/announcers">Edit announcers</a></p>`;
+  }
+  const typed = panel === 'interview' || panel === 'announcement';
+  const nothing = (panel === 'goal' && !goal) || (panel === 'announcers' && !shown.length);
+  const main = live
+    ? '<button class="btn dark" data-lower="off">Hide from stream</button>'
+    : `<button class="btn primary" ${typed ? `data-save="${panel}" data-show` : `data-lower="${panel}"`}${nothing ? ' disabled' : ''}>Show on stream</button>`;
+  return `<div class="seg boxes" role="tablist">${Object.entries(LOWER_NAMES).map(([k, name]) => `<button role="tab" aria-selected="${panel === k}" class="${panel === k ? 'on' : ''}" data-panel="${k}">${name}${stream.lower === k ? '<i class="onair" title="On the stream"></i>' : ''}</button>`).join('')}</div>
+    <div class="lt-box">${content}
+      <div class="lt-acts">${typed ? `<button class="btn" data-save="${panel}">${live ? 'Update' : 'Save'}</button>` : ''}${main}</div></div>`;
 }
 
 function saveLower(kind, show) {
@@ -569,6 +575,10 @@ document.addEventListener('click', async (e) => {
   }
   if (d.stream) return setStream({ [d.stream]: Number(d.value) });
   if (d.act === 'even') return setStream({ homeSkaters: 5, awaySkaters: 5 });
+  if (d.panel) {
+    S.panel = d.panel;
+    return renderGame();
+  }
   if (d.lower) return setStream({ lower: d.lower });
   if (d.save) return saveLower(d.save, d.show !== undefined);
   if (d.act === 'toggle') return setPlaying(d.team, d.player, d.pos === 'GOALIE' ? 'GOALIE' : 'SKATER');

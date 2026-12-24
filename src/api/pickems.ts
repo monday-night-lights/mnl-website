@@ -4,7 +4,7 @@
  */
 import type { Game } from '../model/types.js';
 import { keys, prefixes } from '../model/keys.js';
-import { pickDeadline } from '../engine/fantasy.js';
+import { FIRST_FANTASY_YEAR, pickDeadline } from '../engine/fantasy.js';
 import { pickemStandings, scorePickems } from '../engine/pickems.js';
 import { loadPlayers, requireCaller } from './auth.js';
 import { putItem, query } from './db.js';
@@ -58,6 +58,7 @@ const saveRoute: Handler = async (event, { id, date }) => {
   if (!isDate(date)) throw new HttpError(400, 'Date should look like 2027-04-05');
   const season = await getSeason(id!);
   if (season.type !== 'FALL') throw new HttpError(409, "Pick'Em is a Fall season game", 'NOT_FALL');
+  if (season.year < FIRST_FANTASY_YEAR) throw new HttpError(409, `Pick'Em starts with Fall ${FIRST_FANTASY_YEAR}`, 'NOT_STARTED');
   const games = (await seasonGames(id!)).filter((g) => g.date === date);
   if (!games.length) throw new HttpError(404, `No games on ${date}`);
   if (Date.now() >= pickDeadline(date).getTime()) throw new HttpError(409, 'Picks closed at 9pm Eastern', 'PICKS_CLOSED');

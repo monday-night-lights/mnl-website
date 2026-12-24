@@ -62,7 +62,7 @@ describe('fantasy API', () => {
     vi.setSystemTime(new Date('2026-09-10T12:00:00Z'));
     forgetPlayers();
     table.clear();
-    const season = { id: S, name: 'Fall 2026', type: 'FALL', year: 2026, gamesPerTeam: 2, playoffTeams: 2 };
+    const season = { id: S, name: 'Fall 2027', type: 'FALL', year: 2027, gamesPerTeam: 2, playoffTeams: 2 };
     put(S, season, LEAGUE_PK, `SEASON#${S}`);
     put(S, season, `SEASON#${S}`, 'META');
     for (const id of ['e1', 'e2', 'e3', 'e4', 'e5', 'adm', ...skaters, 'g1', 'g2', 'bye']) {

@@ -8,6 +8,7 @@
 import type { RosterStint, StatLine } from '../model/types.js';
 import { keys, prefixes } from '../model/keys.js';
 import {
+  FIRST_FANTASY_YEAR,
   GOALIE_CAP,
   SKATER_CAP,
   SKATER_PICKS,
@@ -119,6 +120,7 @@ const savePicksRoute: Handler = async (event, { id, date }) => {
   if (!isDate(date)) throw new HttpError(400, 'Date should look like 2027-04-05');
   const season = await getSeason(id!);
   if (season.type !== 'FALL') throw new HttpError(409, 'Fantasy is a Fall season game', 'NOT_FALL');
+  if (season.year < FIRST_FANTASY_YEAR) throw new HttpError(409, `Fantasy starts with Fall ${FIRST_FANTASY_YEAR}`, 'NOT_STARTED');
   const entry = await getItem<EntryItem>(keys.fantasyEntry(id!, c.player.id));
   if (!entry?.joinedAt) throw new HttpError(403, 'Sign up for fantasy first and agree to the entry fee', 'NOT_JOINED');
   const { pool } = await nightPool(id!, date);
@@ -247,6 +249,7 @@ const joinRoute: Handler = async (event, { id }) => {
   if (!c.player) throw new HttpError(403, 'Link your email to a league player to play', 'NOT_LINKED');
   const season = await getSeason(id!);
   if (season.type !== 'FALL') throw new HttpError(409, 'Fantasy is a Fall season game', 'NOT_FALL');
+  if (season.year < FIRST_FANTASY_YEAR) throw new HttpError(409, `Fantasy starts with Fall ${FIRST_FANTASY_YEAR}`, 'NOT_STARTED');
   if (parseBody(event).agree !== true) throw new HttpError(400, 'You need to agree to pay the entry fee to join', 'AGREE');
   const prev = await getItem<EntryItem>(keys.fantasyEntry(id!, c.player.id));
   if (prev?.joinedAt) return respond(200, { joined: true, agreedFee: prev.agreedFee ?? null, paid: prev.paid });

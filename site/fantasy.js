@@ -10,6 +10,7 @@ const SLOTS = [
   { key: 'g', label: 'Goalie', goalie: true },
 ];
 const pts = (n) => (n === null || n === undefined ? '\u2013' : Number.isInteger(n) ? String(n) : n.toFixed(1));
+const FIRST_YEAR = 2027;
 const todayET = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 
 export async function pageFantasy(ctx, seasonId, b, c) {
@@ -23,6 +24,11 @@ export async function pageFantasy(ctx, seasonId, b, c) {
   const season = falls[0];
   if (!season) return empty();
   const seasons = [season];
+  // The first Fall season of fantasy (the API enforces the same year).
+  if (season.year < FIRST_YEAR) {
+    app.innerHTML = `<h1>Fantasy</h1><p class="muted">Daily fantasy and Pick'Em start with the Fall ${FIRST_YEAR} season.</p>`;
+    return;
+  }
   const tabs = `<span class="seg"><button type="button" data-go="#/fantasy/${esc(season.id)}"${pickem ? '' : ' class="on"'}>Daily</button><button type="button" data-go="#/fantasy/${esc(season.id)}/pickem"${pickem ? ' class="on"' : ''}>Pick'Em</button></span>`;
   const head = (extra = '') => `<h1>Fantasy</h1><div class="bar">${seasonPicker(seasons, season, 'fantasy')}${tabs}${extra}</div>`;
   const [{ games }, teamData] = await Promise.all([api(`/seasons/${season.id}/games`), api(`/seasons/${season.id}/standings`).catch(() => ({ teams: [] }))]);

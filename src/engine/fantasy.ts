@@ -36,6 +36,9 @@ export const DEFAULT_WEIGHTS: FantasyWeights = {
   overtimeLoss: 4,
 };
 
+/** Daily fantasy and Pick'Em open with this Fall season; nobody can sign up or pick before it. */
+export const FIRST_FANTASY_YEAR = 2027;
+
 export const SKATER_PICKS = 5;
 export const SKATER_CAP = 2;
 export const GOALIE_CAP = 3;

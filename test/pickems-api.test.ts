@@ -50,7 +50,7 @@ describe("pick'em API", () => {
     vi.setSystemTime(new Date('2026-09-14T12:00:00Z'));
     forgetPlayers();
     table.clear();
-    const season = { id: S, name: 'Fall 2026', type: 'FALL', year: 2026, gamesPerTeam: 2, playoffTeams: 2 };
+    const season = { id: S, name: 'Fall 2027', type: 'FALL', year: 2027, gamesPerTeam: 2, playoffTeams: 2 };
     put(season, LEAGUE_PK, `SEASON#${S}`);
     put(season, `SEASON#${S}`, 'META');
     for (const id of ['ann', 'bob']) {
@@ -90,6 +90,13 @@ describe("pick'em API", () => {
     await call('PUT', `${base}/${D}`, 'bob@example.com', { picks: { g1: 'a', g2: 'd' } });
     const r = await call('GET', base);
     expect(r.body.standings.map((x: { entrantId: string; correct: number; decided: number; rank: number }) => [x.entrantId, x.correct, x.decided, x.rank])).toEqual([['bob', 2, 2, 1], ['ann', 0, 2, 2]]);
+  });
+
+  it('stays closed before the first fantasy season', async () => {
+    const early = { id: S, name: 'Fall 2026', type: 'FALL', year: 2026, gamesPerTeam: 2, playoffTeams: 2 };
+    put(early, `SEASON#${S}`, 'META');
+    expect((await call('PUT', `${base}/${D}`, 'ann@example.com', { picks: { g1: 'a' } })).body.code).toBe('NOT_STARTED');
+    expect((await call('POST', `/seasons/${S}/fantasy/join`, 'ann@example.com', { agree: true })).body.code).toBe('NOT_STARTED');
   });
 
   it('is a Fall game and counts playoff games', async () => {

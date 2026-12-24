@@ -144,7 +144,7 @@ function summaryBoxes(sum) {
       head = `<tr><th colspan="5" style="text-align:left;color:var(--accent);padding-top:10px">Rotation ${r.rotation}</th></tr>`;
     }
     if (r.bye) return `${head}<tr><td>${r.week}</td><td>${dayLabel(r.date)}</td><td colspan="3" class="sb-warnc">Bye</td></tr>`;
-    return `${head}<tr><td>${r.week}</td><td>${dayLabel(r.date)}</td><td>${esc(name(r.opponent))}</td><td>${r.home ? 'Home' : 'Away'}</td><td class="sb-s${r.slot % 4}">${clock(r.time)}${r.rink ? ` ${esc(r.rink)}` : ''}</td></tr>`;
+    return `${head}<tr><td>${r.week}</td><td>${dayLabel(r.date)}</td><td>${esc(name(r.opponent))}</td><td>${r.home ? 'Home' : 'Away'}</td><td class="sb-s${r.slot % 4}">${clock(r.time)}</td></tr>`;
   }).join('');
   const team = `<select class="field" data-sb-team style="width:100%;margin-bottom:8px" aria-label="Team">${plan.teamIds.map((t) => `<option value="${esc(t)}" ${t === sel ? 'selected' : ''}>${esc(name(t))}</option>`).join('')}</select>
     <table class="sb-t"><tr><th>Wk</th><th>Date</th><th>Opponent</th><th>H/A</th><th>Slot</th></tr>${teamRows}</table>`;

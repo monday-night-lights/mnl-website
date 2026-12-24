@@ -16,7 +16,7 @@ transparent and the scorebug sits 40px from the top left, as before.
 Without `?game=` it shows the Live game; if there is none, today's finished game, then
 today's scheduled one. Dates are Detroit time.
 
-- The goal banner shows for 10 seconds with the scorer and assists. Goals already entered
+- The goal banner shows for 10 seconds. Goals already entered
   when the overlay loads do not replay. Deleting the goal takes the banner down.
 - The series line shows on playoff games only, counted from that season's final playoff games.
 - 6 skaters against 5 shows as EN. Strength is set by hand; penalties do not change it.

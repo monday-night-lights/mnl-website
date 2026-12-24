@@ -623,3 +623,15 @@ body.has-hero main { padding-top: 0; }
   .acct-btn { padding: 3px; }
 }
 @media (min-width: 721px) and (max-height: 500px) { .top { padding-top: 6px; padding-bottom: 6px; } }
+
+/* Sliding nav pill (see navpill.js) */
+.top nav { position: relative; }
+.top nav a { position: relative; z-index: 1; }
+.top nav a:hover { background: none; }
+.top nav a.on { background: none; }
+.top nav a.on, .top nav a.hot { color: #fff; }
+.nav-pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 6px; opacity: 0; pointer-events: none; box-shadow: 0 2px 10px rgba(0,0,0,.35); transition: transform .38s cubic-bezier(.3,.8,.25,1), width .38s cubic-bezier(.3,.8,.25,1), height .38s cubic-bezier(.3,.8,.25,1), background-color .38s ease, opacity .2s ease; }
+.nav-pill.still { transition: none; }
+@media (prefers-reduced-motion: reduce) { .nav-pill { transition: background-color .01s, opacity .01s; } }
+
+.top nav:has(a.hot:not(.on)) a.on:not(.hot) { color: #cfe0f2; }

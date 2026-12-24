@@ -6,6 +6,7 @@ import { pageStats } from './stats.js';
 import { pagePlayer } from './player.js';
 import { pageGame } from './game.js';
 import { pageStars } from './stars.js';
+import { setupNavPill } from './navpill.js';
 import { teamLogo, playerAvatar, loadTeamStyles, accentColor } from './teams.js';
 import { pageDraft } from './draft.js';
 import { pageTrades } from './trades.js';
@@ -404,6 +405,8 @@ function closeAcct() {
   document.querySelector('.acct-btn')?.setAttribute('aria-expanded', 'false');
 }
 
+const navPill = setupNavPill();
+
 function closeMenu() {
   document.querySelector('.top').classList.remove('open');
   const nb = document.getElementById('navbtn');
@@ -431,6 +434,7 @@ async function route() {
   document.body.classList.toggle('is-home', page === 'home');
   document.body.classList.remove('has-hero'); // a page that draws a hero turns this back on
   document.querySelectorAll('#nav a').forEach((el) => el.classList.toggle('on', el.dataset.nav === (page === 'team' ? 'standings' : page === 'leaders' ? 'stats' : page === 'game' ? 'schedule' : page === 'player' ? 'players' : page)));
+  navPill.sync();
   window.scrollTo(0, 0);
   // Show placeholders only if the page is not ready almost instantly, so cached pages do not flash.
   const skelTimer = SKELETON_PAGES.has(page) ? setTimeout(() => { app.innerHTML = `<div class="sk-page" aria-hidden="true">${skeleton(page)}</div>`; }, 120) : 0;
@@ -477,6 +481,7 @@ document.addEventListener('click', (e) => {
     const open = document.querySelector('.top').classList.toggle('open');
     nb.setAttribute('aria-expanded', String(open));
     nb.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    if (open) navPill.follow();
   } else if (e.target.closest('.acct-btn')) {
     const m = document.querySelector('.acct-menu');
     m.hidden = !m.hidden;
@@ -485,7 +490,11 @@ document.addEventListener('click', (e) => {
     closeAcct();
     closeMenu();
   } else if (!e.target.closest('.acct')) closeAcct();
-  if (e.target.closest('.top nav a')) closeMenu();
+  const navLink = e.target.closest('.top nav a');
+  if (navLink) {
+    // On a phone the pill slides to the tapped link first, then the menu folds away.
+    if (matchMedia('(max-width: 720px)').matches) { navPill.tapped(navLink); setTimeout(closeMenu, 420); } else closeMenu();
+  }
   const go = e.target.closest('[data-go]');
   if (go) location.hash = go.dataset.go;
 });

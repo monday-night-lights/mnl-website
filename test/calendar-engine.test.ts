@@ -21,6 +21,13 @@ describe('calendar engine', () => {
     expect(out).toContain('SUMMARY:MNL: B at A');
   });
 
+  it('adds a reminder only when asked', () => {
+    const g = { id: 'g1', date: '2027-04-05', time: '21:00', homeTeamId: 'a', awayTeamId: 'b', type: 'REGULAR' } as Game;
+    const base = { name: 'T', teamName: (i: string) => i };
+    expect(buildCalendar([g], base)).not.toContain('VALARM');
+    expect(buildCalendar([g], { ...base, alertMinutes: 60 })).toContain('TRIGGER:-PT60M');
+  });
+
   it('follows a trade by date', () => {
     const stints = [
       { teamId: 'a', startDate: '2027-01-01', endDate: '2027-02-01' },

@@ -2,7 +2,8 @@
  * Subscribable calendars (.ics), see src/engine/calendar.ts.
  *
  *   GET /calendar/league.ics            every game, every team
- *   GET /calendar/players/:id.ics       one player's team's games; follows trades and new seasons
+ *   GET /calendar/players/:id.ics       one player's team's games; follows trades and new seasons.
+ *                                       ?alert=30|60|120 adds a reminder that many minutes before each game
  *
  * Public and read-only, like the schedule itself. The player feed is addressed by the player id, which
  * is the same id in their public page address, so there is nothing secret to leak or rotate.
@@ -48,7 +49,12 @@ const leagueRoute: Handler = async () => {
   return ics(buildCalendar(games, { name: 'MNL Hockey (all teams)', teamName: (id) => names.get(id) ?? id }));
 };
 
-const playerRoute: Handler = async (_e, { id }) => {
+/** Reminder choices a player can ask for with ?alert=<minutes>. The all-teams feed never has one. */
+export const ALERT_CHOICES = [30, 60, 120];
+
+const playerRoute: Handler = async (event, { id }) => {
+  const asked = Number(event.queryStringParameters?.alert);
+  const alertMinutes = ALERT_CHOICES.includes(asked) ? asked : undefined;
   const playerId = id!.replace(/\.ics$/i, '');
   const player = (await loadPlayers()).find((p) => p.id === playerId);
   if (!player || player.hidden) throw new HttpError(404, 'No such player');
@@ -67,7 +73,7 @@ const playerRoute: Handler = async (_e, { id }) => {
     }
   }
   return ics(
-    buildCalendar(games, { name: `MNL Hockey (${player.displayName})`, teamName: (t) => names.get(t) ?? t, forTeam: (g) => mine.get(g.id) }),
+    buildCalendar(games, { name: `MNL Hockey (${player.displayName})`, teamName: (t) => names.get(t) ?? t, forTeam: (g) => mine.get(g.id), alertMinutes }),
   );
 };
 

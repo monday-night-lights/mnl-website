@@ -67,6 +67,15 @@ describe('calendar feeds', () => {
       }
     }
     expect(tried).toBe(1);
+    expect((await raw('/calendar/league.ics?alert=60')).body).not.toContain('VALARM');
+    for (const p of players) {
+      const r = await raw(`/calendar/players/${p.id}.ics`);
+      if (r.statusCode !== 200 || !r.body.includes('BEGIN:VEVENT')) continue;
+      expect(r.body).not.toContain('VALARM');
+      const a = await handler({ rawPath: `/calendar/players/${p.id}.ics`, queryStringParameters: { alert: '60' }, headers: {}, requestContext: { http: { method: 'GET' } } });
+      expect(a.body).toContain('TRIGGER:-PT60M');
+      break;
+    }
     expect((await raw('/calendar/players/nobody-here.ics')).statusCode).toBe(404);
   });
 });

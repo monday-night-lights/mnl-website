@@ -59,6 +59,8 @@ export interface CalendarOptions {
   /** Marks one team as "ours", so the title reads from that team's side. */
   forTeam?: (game: Game) => string | undefined;
   now?: Date;
+  /** Adds a reminder this many minutes before each timed game. */
+  alertMinutes?: number;
 }
 
 export function buildCalendar(games: Game[], opts: CalendarOptions): string {
@@ -93,6 +95,9 @@ export function buildCalendar(games: Game[], opts: CalendarOptions): string {
     }
     lines.push(`SUMMARY:${escapeText(title)}`, `DESCRIPTION:${escapeText(desc)}`);
     if (g.rink) lines.push(`LOCATION:${escapeText(g.rink)}`);
+    if (opts.alertMinutes && g.time) {
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escapeText(title)}`, `TRIGGER:-PT${opts.alertMinutes}M`, 'END:VALARM');
+    }
     lines.push('END:VEVENT');
   }
   lines.push('END:VCALENDAR');

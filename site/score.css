@@ -77,6 +77,8 @@ fieldset.announcer { border: 1px solid var(--line); border-radius: 10px; margin:
 /* Page-header toggles (Daily / Pick'Em, view switchers) keep their natural width; flex:1 is for the scorekeeper form only. */
 .bar > .seg, .ph-ctl > .seg { flex: 0 0 auto; }
 .bar > .seg button, .ph-ctl > .seg button { flex: 0 0 auto; white-space: nowrap; }
+/* Starts a new row in a wrapping bar. */
+.row-break { flex-basis: 100%; height: 0; }
 .seg.boxes { display: grid; grid-template-columns: repeat(4, 1fr); }
 .seg.boxes button { font-size: 13px; padding: 0 2px; position: relative; }
 .onair { position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 2px #fff; }

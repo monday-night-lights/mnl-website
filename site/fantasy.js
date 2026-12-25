@@ -23,8 +23,8 @@ export async function pageFantasy(ctx, seasonId, b, c) {
   const season = falls[0];
   if (!season) return empty();
   const seasons = [season];
-  const tabs = `<span class="seg"><button type="button" data-go="#/fantasy/${esc(season.id)}"${pickem ? '' : ' class="on"'}>Daily</button><button type="button" data-go="#/fantasy/${esc(season.id)}/pickem"${pickem ? ' class="on"' : ''}>Pick'Em</button></span>`;
-  const head = (extra = '') => `<h1>Fantasy</h1><div class="bar">${seasonPicker(seasons, season, 'fantasy')}${tabs}${extra}</div>`;
+  const tabs = `<span class="row-break"></span><span class="seg"><button type="button" data-go="#/fantasy/${esc(season.id)}"${pickem ? '' : ' class="on"'}>Daily</button><button type="button" data-go="#/fantasy/${esc(season.id)}/pickem"${pickem ? ' class="on"' : ''}>Pick'Em</button></span>`;
+  const head = (extra = '') => `<h1>Fantasy</h1><div class="bar">${seasonPicker(seasons, season, 'fantasy')}${extra}${tabs}</div>`;
   const [{ games }, teamData] = await Promise.all([api(`/seasons/${season.id}/games`), api(`/seasons/${season.id}/standings`).catch(() => ({ teams: [] }))]);
   // Daily fantasy is regular season only; Pick'Em covers every game in the Fall season, playoffs too.
   const nights = [...new Set(games.filter((g) => pickem || g.type === 'REGULAR').map((g) => g.date))].sort();

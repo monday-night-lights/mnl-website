@@ -164,4 +164,32 @@ describe('payment emails', () => {
     expect(r.body.notices[0].text).toContain('123456');
     expect((await call('GET', '/admin/dues/pending', ann)).status).toBe(403);
   });
+
+  it('splits one payment between two players and offers the same split next time', async () => {
+    await ingestEmail({ from: 'venmo@venmo.com', text: VENMO, dkimPass: true });
+    const id = (await call('GET', '/admin/dues/pending', boss)).body.pending[0].id;
+    const short = { parts: [{ playerId: 'ann', amount: 100 }, { playerId: 'bob', amount: 100 }] };
+    expect((await call('POST', `/admin/dues/pending/${id}/approve`, boss, short)).status).toBe(400);
+    const parts = [{ playerId: 'ann', amount: 155 }, { playerId: 'bob', amount: 155 }];
+    expect((await call('POST', `/admin/dues/pending/${id}/approve`, boss, { parts })).status).toBe(200);
+    for (const who of [ann, 'bob@example.com']) {
+      const mine = (await call('GET', '/me/dues', who)).body;
+      expect(mine.balanceCents).toBe(-15500);
+      expect(mine.entries[0].note).toBeUndefined();
+    }
+    await ingestEmail({ from: 'venmo@venmo.com', text: VENMO.replace('111222333', '999'), dkimPass: true });
+    expect((await call('GET', '/admin/dues/pending', boss)).body.pending[0].lastSplit).toEqual(['ann', 'bob']);
+  });
+
+  it('never guesses who an admin paid for, and lets them call it cash', async () => {
+    putPlayer('boss', { email: boss, isAdmin: true, displayName: 'Sam Sample' });
+    forgetPlayers();
+    await ingestEmail({ from: 'venmo@venmo.com', text: VENMO, dkimPass: true });
+    const [p] = (await call('GET', '/admin/dues/pending', boss)).body.pending;
+    expect(p.suggestedPlayerId).toBeUndefined();
+    await call('POST', `/admin/dues/pending/${p.id}/approve`, boss, { playerId: 'ann', method: 'Cash' });
+    expect((await call('GET', '/me/dues', ann)).body.entries[0].method).toBe('Cash');
+    await ingestEmail({ from: 'venmo@venmo.com', text: VENMO.replace('111222333', '999'), dkimPass: true });
+    expect((await call('GET', '/admin/dues/pending', boss)).body.pending[0].suggestedPlayerId).toBeUndefined();
+  });
 });

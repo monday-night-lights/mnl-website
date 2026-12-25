@@ -32,6 +32,7 @@
  *   DUES             <playerId>#<date>#<entryId>               DuesEntry (a charge or payment; private, only the player and admins can read it)
  *   DUESIN           PENDING#<provider>#<transactionId>        PendingPayment (a Venmo or PayPal email waiting to be approved)
  *   DUESIN           PAYER#<provider>#<name>                   Payer name already matched to a player
+ *   DUESIN           GONE#<entryId>                            Imported entry since moved or removed
  *   LEAGUE           AWARD#<year>#<awardId>                    Award (awards page list)
  *   PLAYER#<id>      AWARD#<year>#<awardId>                    Award (copy, shown on the player page)
  *   PLAYER#<id>      META                                      Player
@@ -110,6 +111,8 @@ export const keys = {
 
   pendingPayment: (provider: string, transactionId: string) => ({ PK: DUES_INBOX_PK, SK: `PENDING#${provider}#${transactionId}` }),
   payerAlias: (provider: string, name: string) => ({ PK: DUES_INBOX_PK, SK: `PAYER#${provider}#${name}` }),
+  /** An imported entry that was moved, split or removed, so pasting the history again does not bring it back. */
+  goneEntry: (entryId: string) => ({ PK: DUES_INBOX_PK, SK: `GONE#${entryId}` }),
   inboxNotice: (id: string) => ({ PK: DUES_INBOX_PK, SK: `NOTICE#${id}` }),
 
   player: (playerId: string) => ({ PK: `PLAYER#${playerId}`, SK: 'META' }),

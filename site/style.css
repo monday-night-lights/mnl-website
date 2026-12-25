@@ -709,4 +709,11 @@ body.has-hero main { padding-top: 0; }
 .pend { padding: 10px 12px; display: grid; gap: 8px; }
 .pend + .pend { border-top: 1px solid var(--line); }
 .pend-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.pend-act select { flex: 1 1 160px; min-width: 0; }
+.pend-act select { flex: 0 1 130px; min-width: 0; }
+.parts { display: grid; gap: 8px; justify-items: start; }
+.part { display: flex; gap: 8px; width: 100%; }
+.part select { flex: 1 1 0; min-width: 0; }
+.part input { width: 82px; }
+.pend select, .pend input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: var(--field); }
+.row-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.card td .row-act { white-space: normal; }

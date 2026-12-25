@@ -16,11 +16,11 @@ function status(cents) {
 
 function ledgerTable(entries, removable = '') {
   if (!entries.length) return '<p class="muted">Nothing here yet.</p>';
-  return `<div class="card"><table><thead><tr><th class="l">Date</th><th class="l">What</th><th>Amount</th>${removable ? '<th></th>' : ''}</tr></thead><tbody>${entries.map((e) => `<tr>
+  return `<div class="card"><table><thead><tr><th class="l">Date</th><th class="l">What</th><th>Amount</th></tr></thead><tbody>${entries.map((e) => `<tr>
     <td class="l">${day(e.date)}</td>
-    <td class="l">${esc(e.label)}${e.method ? ` <span class="muted">${esc(e.method)}</span>` : ''}${e.note ? `<br><small class="muted">${esc(e.note)}</small>` : ''}</td>
+    <td class="l">${esc(e.label)}${e.method ? ` <span class="muted">${esc(e.method)}</span>` : ''}${e.note ? `<br><small class="muted">${esc(e.note)}</small>` : ''}${removable ? `<div class="row-act"><button class="btn small" data-d-move="${esc(e.id)}">Move / split</button> <button class="btn small" data-d-del="${esc(e.id)}" data-d-player="${esc(removable)}">Remove</button></div>` : ''}</td>
     <td>${e.kind === 'PAYMENT' ? `<span class="good">-${money(e.amountCents)}</span>` : money(e.amountCents)}</td>
-    ${removable ? `<td><button class="btn small" data-d-del="${esc(e.id)}" data-d-player="${esc(removable)}">Remove</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+    </tr>`).join('')}</tbody></table></div>`;
 }
 
 // --- the player's own page -------------------------------------------------
@@ -92,13 +92,34 @@ function draw() {
     ${st.mode === 'add' ? addForm() : ''}${st.mode === 'import' ? importForm() : ''}</div>`;
 }
 
+const options = (sel, blank = 'Who?') => `<option value="">${blank}</option>${st.players.filter((p) => !p.hidden || p.id === sel).sort((a, b) => a.displayName.localeCompare(b.displayName)).map((p) => `<option value="${esc(p.id)}"${p.id === sel ? ' selected' : ''}>${esc(p.displayName)}</option>`).join('')}`;
+const dollars = (cents) => (cents / 100).toFixed(cents % 100 ? 2 : 0);
+
+// "Who is this for": one line per player, with amounts that must add up to the total.
+function partLine(playerId, cents) {
+  return `<div class="part"><select aria-label="Player">${options(playerId)}</select><input inputmode="decimal" aria-label="Amount" value="${cents ? dollars(cents) : ''}" placeholder="$"><button type="button" class="btn small" data-d-unpart aria-label="Remove this person">&times;</button></div>`;
+}
+const partsBlock = (total, lines) => `<div class="parts" data-total="${total}">${lines}<button type="button" class="btn small" data-d-part>+ Split with someone</button></div>`;
+const readParts = (box) => [...box.querySelectorAll('.part')].map((r) => ({ playerId: r.querySelector('select').value, amount: r.querySelector('input').value }));
+const METHODS = ['Venmo', 'PayPal', 'Cash'];
+const methodSelect = (sel) => `<select data-d-method aria-label="How they paid">${[...new Set([...METHODS, ...(sel ? [sel] : [])])].map((m) => `<option${m === sel ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>`;
+
+function moveForm() {
+  const e = st.detail.entries.find((x) => x.id === st.moving);
+  if (!e) return '';
+  return `<h2>Move or split ${money(e.amountCents)}</h2><p class="muted">${esc(e.label)}, ${day(e.date)}. Change the player to move it, or add people to split it.</p>
+    <div class="card"><div class="pend" data-d-moving="${esc(e.id)}">${partsBlock(e.amountCents, partLine(st.playerId, e.amountCents))}
+    <div class="pend-act">${e.kind === 'PAYMENT' ? methodSelect(e.method || 'Cash') : ''}<button class="btn small primary" data-d-movesave>Save</button> <button class="btn small" data-d-movecancel>Cancel</button></div></div></div>`;
+}
+
 function pendingBlock() {
-  const opts = (sel) => `<option value="">Who paid?</option>${st.players.filter((p) => !p.hidden || p.id === sel).sort((a, b) => a.displayName.localeCompare(b.displayName)).map((p) => `<option value="${esc(p.id)}"${p.id === sel ? ' selected' : ''}>${esc(p.displayName)}</option>`).join('')}`;
+  const names = (ids) => ids.map((id) => nameOf(id)).join(' and ');
   return `${(st.notices || []).map((n) => `<div class="note"><b>${esc(n.subject)}</b><br>${esc(n.text).replace(/\n/g, '<br>')}<br><button class="btn small" data-d-notice="${esc(n.id)}">Done</button></div>`).join('')}
     ${st.pending?.length ? `<h2>Payments to review (${st.pending.length})</h2><p class="muted">Found in Venmo and PayPal emails. Nothing counts until you approve it.</p>
-    <div class="card">${st.pending.map((x) => `<div class="pend"><div><b>${money(x.amountCents)}</b> from ${esc(x.payerName)}<br><small class="muted">${x.provider === 'VENMO' ? 'Venmo' : 'PayPal'} \u00b7 ${day(x.date)}${x.note ? ` \u00b7 ${esc(x.note)}` : ''}</small></div>
-      <div class="pend-act"><select data-d-who="${esc(x.id)}" aria-label="Player who paid">${opts(x.suggestedPlayerId)}</select>
-      <button class="btn small primary" data-d-approve="${esc(x.id)}">Approve</button> <button class="btn small" data-d-dismiss="${esc(x.id)}">Dismiss</button></div></div>`).join('')}</div>` : ''}`;
+    <div class="card">${st.pending.map((x) => `<div class="pend" data-d-item><div><b>${money(x.amountCents)}</b> from ${esc(x.payerName)}<br><small class="muted">${x.provider === 'VENMO' ? 'Venmo' : 'PayPal'} \u00b7 ${day(x.date)}${x.note ? ` \u00b7 ${esc(x.note)}` : ''}</small></div>
+      ${partsBlock(x.amountCents, partLine(x.suggestedPlayerId, x.amountCents))}
+      ${x.lastSplit ? `<div><button type="button" class="btn small" data-d-same="${esc(x.lastSplit.join(','))}">Split like last time: ${esc(names(x.lastSplit))}</button></div>` : ''}
+      <div class="pend-act">${methodSelect(x.provider === 'VENMO' ? 'Venmo' : 'PayPal')}<button class="btn small primary" data-d-approve="${esc(x.id)}">Approve</button> <button class="btn small" data-d-dismiss="${esc(x.id)}">Dismiss</button></div></div>`).join('')}</div>` : ''}`;
 }
 
 function addForm(fixed) {
@@ -136,7 +157,7 @@ function drawPlayer() {
   const d = st.detail;
   app.innerHTML = `<div class="sk" style="max-width:760px"><h1>${esc(d.player.displayName)}</h1>
     <p><a href="#/admin/dues">&larr; All dues</a> ${status(d.balanceCents)}</p>
-    ${ledgerTable(d.entries, d.player.id)}${addForm(true)}</div>`;
+    ${ledgerTable(d.entries, d.player.id)}${moveForm()}${addForm(true)}</div>`;
 }
 
 async function refresh() {
@@ -179,15 +200,46 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
   const d = b?.dataset;
   if (!d) return;
-  if (d.dMode) {
+  if (d.dPart !== undefined) {
+    b.insertAdjacentHTML('beforebegin', partLine('', 0));
+  } else if (d.dUnpart !== undefined) {
+    if (b.closest('.parts').querySelectorAll('.part').length > 1) b.closest('.part').remove();
+  } else if (d.dSame) {
+    // Start from an even split; the amounts can be edited before approving.
+    const ids = d.dSame.split(',');
+    const box = b.closest('[data-d-item]').querySelector('.parts');
+    const total = Number(box.dataset.total);
+    const each = Math.floor(total / ids.length);
+    box.querySelectorAll('.part').forEach((r) => r.remove());
+    box.querySelector('[data-d-part]').insertAdjacentHTML('beforebegin', ids.map((id, i) => partLine(id, i ? each : total - each * (ids.length - 1))).join(''));
+  } else if (d.dMove) {
+    st.moving = d.dMove;
+    draw();
+    app.querySelector('[data-d-moving]')?.scrollIntoView({ block: 'center' });
+  } else if (d.dMovecancel !== undefined) {
+    st.moving = null;
+    draw();
+  } else if (d.dMovesave !== undefined) {
+    const box = b.closest('[data-d-moving]');
+    try {
+      await call('POST', `/admin/dues/${encodeURIComponent(st.playerId)}/${encodeURIComponent(box.dataset.dMoving)}/split`, { parts: readParts(box), method: box.querySelector('[data-d-method]')?.value });
+      st.moving = null;
+      toast('Saved');
+      await refresh();
+      draw();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  } else if (d.dMode) {
     st.mode = d.dMode;
     draw();
   } else if (d.dApprove || d.dDismiss || d.dNotice) {
     try {
       if (d.dApprove) {
-        const playerId = app.querySelector(`[data-d-who="${CSS.escape(d.dApprove)}"]`).value;
-        if (!playerId) return toast('Pick who paid first', true);
-        await call('POST', `/admin/dues/pending/${encodeURIComponent(d.dApprove)}/approve`, { playerId });
+        const box = b.closest('[data-d-item]');
+        const parts = readParts(box);
+        if (parts.some((x) => !x.playerId)) return toast('Pick who it is for first', true);
+        await call('POST', `/admin/dues/pending/${encodeURIComponent(d.dApprove)}/approve`, { parts, method: box.querySelector('[data-d-method]').value });
         toast('Payment recorded');
       } else if (d.dDismiss) await call('POST', `/admin/dues/pending/${encodeURIComponent(d.dDismiss)}/dismiss`, {});
       else await call('DELETE', `/admin/dues/notices/${encodeURIComponent(d.dNotice)}`);

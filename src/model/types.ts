@@ -447,6 +447,8 @@ export interface DuesEntry {
   method?: string;
   note?: string;
   seasonId?: string;
+  /** Set when the commissioner moved or split an entry: where it came from. Admins only. */
+  movedFrom?: { playerId: string; entryId: string };
   createdAt: string;
   createdBy: string;
 }
@@ -464,6 +466,8 @@ export interface PendingPayment {
   note?: string;
   /** A guess at who paid, from a name already matched before or an exact name match. */
   suggestedPlayerId?: string;
+  /** Everyone this payer's money was split between last time, when it was more than one person. */
+  lastSplit?: string[];
   status: 'PENDING' | 'APPROVED' | 'DISMISSED';
   receivedAt: string;
 }

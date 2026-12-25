@@ -8,7 +8,7 @@ import { loadPlayers } from './auth.js';
 import { batchWrite, getItem, putItem, query, strip } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
 import { requireAdmin, requireCaller } from './auth.js';
-import { parseCents } from './dues.js';
+import { parseCents, parseParts } from './dues.js';
 import { createHash } from 'node:crypto';
 
 export interface ParsedPayment {
@@ -95,10 +95,12 @@ export async function ingestEmail(mail: InboundEmail): Promise<'PENDING' | 'DUPL
   const key = keys.pendingPayment(p.provider, p.transactionId);
   if (await getItem(key)) return 'DUPLICATE'; // forwarded twice, or already approved
   const players = await loadPlayers();
-  const remembered = await getItem<{ playerId: string }>(keys.payerAlias(p.provider, norm(p.payerName)));
+  const remembered = await getItem<{ playerId: string; split?: string[] }>(keys.payerAlias(p.provider, norm(p.payerName)));
   const exact = players.filter((pl) => [pl.displayName, pl.fullName, pl.nickname, ...(pl.aliases ?? [])].some((n) => n && norm(n) === norm(p.payerName)));
-  const suggestedPlayerId = remembered?.playerId ?? (exact.length === 1 ? exact[0]!.id : undefined);
-  const item: PendingPayment = { id: `${p.provider}-${p.transactionId}`, ...p, ...(suggestedPlayerId ? { suggestedPlayerId } : {}), status: 'PENDING', receivedAt: new Date().toISOString() };
+  // An admin who pays in is usually passing on someone else's cash, so never guess who it was for.
+  const passesOn = exact.some((pl) => pl.isAdmin);
+  const suggestedPlayerId = passesOn ? undefined : (remembered?.playerId ?? (exact.length === 1 ? exact[0]!.id : undefined));
+  const item: PendingPayment = { id: `${p.provider}-${p.transactionId}`, ...p, ...(suggestedPlayerId ? { suggestedPlayerId } : {}), ...(remembered?.split && !passesOn ? { lastSplit: remembered.split } : {}), status: 'PENDING', receivedAt: new Date().toISOString() };
   await putItem({ ...(item as unknown as Record<string, unknown>), ...key }, { onlyIfNew: true }).catch((e) => {
     if (e?.name !== 'ConditionalCheckFailedException') throw e;
   });
@@ -142,25 +144,34 @@ const approve: Handler = async (event, { id }) => {
   const b = parseBody(event);
   const item = await load(id!);
   if (item.status !== 'PENDING') throw new HttpError(409, 'That payment was already handled');
-  const playerId = typeof b.playerId === 'string' ? b.playerId : '';
-  if (!(await loadPlayers()).some((p) => p.id === playerId)) throw new HttpError(400, 'Pick the player who paid');
-  const entry: DuesEntry = {
-    id: `pay-${item.id}`,
-    playerId,
-    kind: 'PAYMENT',
-    amountCents: item.amountCents,
-    date: item.date,
-    label: 'Payment',
-    method: item.provider === 'VENMO' ? 'Venmo' : 'PayPal',
-    ...(item.note ? { note: item.note } : {}),
-    createdAt: new Date().toISOString(),
-    createdBy: c.email,
-  };
-  const puts: Array<{ PK: string; SK: string }> = [
-    { ...entry, ...keys.dues(playerId, entry.date, entry.id) },
-    setStatus(item, 'APPROVED', playerId),
-  ];
-  if (b.remember !== false) puts.push({ ...keys.payerAlias(item.provider, norm(item.payerName)), playerId } as { PK: string; SK: string });
+  const players = await loadPlayers();
+  const known = new Set(players.map((p) => p.id));
+  if (!Array.isArray(b.parts) && !known.has(String(b.playerId))) throw new HttpError(400, 'Pick the player who paid');
+  const parts = parseParts(b.parts ?? [{ playerId: b.playerId, amount: item.amountCents / 100 }], item.amountCents, known);
+  const method = ['Venmo', 'PayPal', 'Cash'].find((m) => m === b.method) ?? (item.provider === 'VENMO' ? 'Venmo' : 'PayPal');
+  const puts: Array<{ PK: string; SK: string }> = parts.map((part, i) => {
+    const entry: DuesEntry = {
+      id: i ? `pay-${item.id}-${i + 1}` : `pay-${item.id}`,
+      playerId: part.playerId,
+      kind: 'PAYMENT',
+      amountCents: part.amountCents,
+      date: item.date,
+      label: 'Payment',
+      method,
+      // The payer's note can name other people, so it stays off a split payment.
+      ...(item.note && parts.length === 1 ? { note: item.note } : {}),
+      createdAt: new Date().toISOString(),
+      createdBy: c.email,
+    };
+    return { ...entry, ...keys.dues(entry.playerId, entry.date, entry.id) };
+  });
+  puts.push(setStatus(item, 'APPROVED', parts[0]!.playerId));
+  const payer = norm(item.payerName);
+  const passesOn = players.some((p) => p.isAdmin && [p.displayName, p.fullName, p.nickname, ...(p.aliases ?? [])].some((n) => n && norm(n) === payer));
+  if (b.remember !== false && !passesOn) {
+    const alias: Record<string, unknown> = { playerId: parts[0]!.playerId, ...(parts.length > 1 ? { split: parts.map((p) => p.playerId) } : {}) };
+    puts.push({ ...alias, ...keys.payerAlias(item.provider, payer) });
+  }
   await batchWrite(puts);
   return respond(200, { approved: true });
 };

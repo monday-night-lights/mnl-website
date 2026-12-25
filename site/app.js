@@ -21,6 +21,7 @@ import { pageDues, pageDuesAdmin, duesAlert } from './dues.js';
 import { pageSeasons } from './seasons.js';
 import { pageScheduleBuilder } from './schedule-admin.js';
 import { pageAwards } from './awards.js';
+import { pageRecords } from './records.js';
 import { pageAwardsAdmin } from './awards-admin.js';
 import { pageTeamStyles } from './team-admin.js';
 import { pageFranchise, teamPicker } from './franchise.js';
@@ -121,7 +122,7 @@ function pageHero({ kicker = '', title, sub = '', controls = '' }) {
 
 // Pages that start with a plain <h1> get the shared hero without each one being rewritten: the title and the
 // season/filter bar right under it move into it, and team pages take the team's color.
-const HERO_PAGES = new Set(['stats', 'leaders', 'schedule', 'team', 'players', 'history', 'trades', 'draft', 'awards', 'stars', 'fantasy', 'admin', 'signin', 'account', 'dues']);
+const HERO_PAGES = new Set(['stats', 'leaders', 'schedule', 'team', 'players', 'history', 'trades', 'draft', 'awards', 'records', 'stars', 'fantasy', 'admin', 'signin', 'account', 'dues']);
 function heroify(page, a, b) {
   let h1 = app.firstElementChild;
   let sk = null;
@@ -474,6 +475,7 @@ async function route() {
     else if (page === 'signin' || page === 'account') pageSignIn();
     else if (page === 'score') (a === 'announcers' ? await pageAnnouncers() : a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());
     else if (page === 'awards') await pageAwards({ app, api, esc, shortDate }, a);
+    else if (page === 'records') await pageRecords({ app, api, esc, shortDate }, a, b, c, d);
     else if (page === 'dues') await pageDues();
     else if (page === 'admin') (a === 'dues' ? await pageDuesAdmin(b) : a === 'seasons' ? (c === 'schedule' ? await pageScheduleBuilder(b) : await pageSeasons(b)) : a === 'awards' ? await pageAwardsAdmin() : a === 'teams' ? await pageTeamStyles(b) : await pageAdmin());
     else notFound();

@@ -1,0 +1,187 @@
+/**
+ * Venmo and PayPal "you got paid" emails. The inbox forwards each one here; the payment waits in a pending list
+ * until the commissioner approves it. Nothing in an email can add to anyone's ledger by itself.
+ */
+import type { DuesEntry, PendingPayment } from '../model/types.js';
+import { DUES_INBOX_PK, keys } from '../model/keys.js';
+import { loadPlayers } from './auth.js';
+import { batchWrite, getItem, putItem, query, strip } from './db.js';
+import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
+import { requireAdmin, requireCaller } from './auth.js';
+import { parseCents } from './dues.js';
+import { createHash } from 'node:crypto';
+
+export interface ParsedPayment {
+  provider: 'VENMO' | 'PAYPAL';
+  payerName: string;
+  amountCents: number;
+  date: string;
+  transactionId: string;
+  note?: string;
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+function isoDate(s: string): string | undefined {
+  const m = s.match(/([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/);
+  const month = m ? MONTHS.indexOf(m[1]!.toLowerCase()) : -1;
+  return m && month >= 0 ? `${m[3]}-${String(month + 1).padStart(2, '0')}-${m[2]!.padStart(2, '0')}` : undefined;
+}
+
+const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#x9;': ' ', '&nbsp;': ' ' };
+
+/** Plain text from an email body that may be HTML. */
+export function emailText(body: string): string {
+  let t = body;
+  if (/<\/?(html|body|div|table|p|br|td|tr|span)\b/i.test(t)) {
+    t = t.replace(/<(style|script)[\s\S]*?<\/\1>/gi, '').replace(/<\/(p|div|tr|td|th|h\d|li|table)>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '');
+  }
+  return t.replace(/&(amp|lt|gt|quot|nbsp|#39|#x9);/g, (e) => ENTITIES[e] ?? e).replace(/[ \t]+/g, ' ').replace(/\r/g, '').replace(/\n\s*\n+/g, '\n\n');
+}
+
+const after = (text: string, label: string) => text.match(new RegExp(`${label}\\s*\\n+\\s*([^\\n]+)`, 'i'))?.[1]?.trim();
+
+/** Read a payment out of a Venmo or PayPal email body. Undefined when it is not a "paid you" email. */
+export function parsePaymentEmail(body: string): ParsedPayment | undefined {
+  const text = emailText(body);
+  const paypal = text.match(/^\s*(.+?) sent you \$\s*([\d,]+(?:\.\d{2})?)\s*(?:USD)?/im);
+  if (paypal) {
+    const amountCents = parseCents(paypal[2]);
+    const date = isoDate(after(text, 'Transaction date') ?? '');
+    const transactionId = after(text, 'Transaction ID');
+    if (!amountCents || !date || !transactionId) return undefined;
+    const note = text.match(/Note from [^\n]*\n+\s*([^\n]+)/i)?.[1]?.trim();
+    return { provider: 'PAYPAL', payerName: paypal[1]!.trim(), amountCents, date, transactionId, ...(note ? { note: note.slice(0, 300) } : {}) };
+  }
+  // Venmo shows the amount as "$", dollars and cents on separate lines, then the payer's note.
+  const venmo = text.match(/^\s*(.+?) paid you\s*\n+\s*\$\s*\n?\s*([\d,]+)\s*(?:\n\s*|\.)(\d{2})\b[ \t]*\n*([^\n]*)/im);
+  if (venmo) {
+    const amountCents = parseCents(`${venmo[2]}.${venmo[3]}`);
+    const date = isoDate(after(text, 'Date') ?? '');
+    const transactionId = after(text, 'Transaction ID');
+    if (!amountCents || !date || !transactionId) return undefined;
+    const note = venmo[4]!.trim();
+    return { provider: 'VENMO', payerName: venmo[1]!.trim(), amountCents, date, transactionId, ...(note && !/^see transaction/i.test(note) ? { note: note.slice(0, 300) } : {}) };
+  }
+  return undefined;
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+const senderOk = (from: string) => /@([a-z0-9-]+\.)*(venmo|paypal)\.com>?\s*$/i.test(from.trim());
+
+export interface InboundEmail {
+  from: string;
+  subject?: string;
+  text: string;
+  /** From the mail receiver's own checks: only mail that passed DKIM is trusted. */
+  dkimPass: boolean;
+}
+
+/**
+ * Called for each email that reaches the payments inbox. Returns what it did, for the log.
+ * Only DKIM-verified mail from venmo.com or paypal.com becomes a pending payment. Gmail's forwarding
+ * confirmation is kept as a notice so the commissioner can read the code on the dues page.
+ */
+export async function ingestEmail(mail: InboundEmail): Promise<'PENDING' | 'DUPLICATE' | 'NOTICE' | 'IGNORED'> {
+  if (/@(mail-noreply|forwarding-noreply)\.google\.com>?\s*$|forwarding-noreply@google\.com/i.test(mail.from)) {
+    const id = createHash('sha1').update(`${mail.subject}|${mail.text}`).digest('hex').slice(0, 16);
+    const notice: Record<string, unknown> = { id, subject: (mail.subject ?? '').slice(0, 200), text: emailText(mail.text).slice(0, 2000), receivedAt: new Date().toISOString() };
+    await putItem({ ...keys.inboxNotice(id), ...notice });
+    return 'NOTICE';
+  }
+  if (!mail.dkimPass || !senderOk(mail.from)) return 'IGNORED';
+  const p = parsePaymentEmail(mail.text);
+  if (!p) return 'IGNORED';
+  const key = keys.pendingPayment(p.provider, p.transactionId);
+  if (await getItem(key)) return 'DUPLICATE'; // forwarded twice, or already approved
+  const players = await loadPlayers();
+  const remembered = await getItem<{ playerId: string }>(keys.payerAlias(p.provider, norm(p.payerName)));
+  const exact = players.filter((pl) => [pl.displayName, pl.fullName, pl.nickname, ...(pl.aliases ?? [])].some((n) => n && norm(n) === norm(p.payerName)));
+  const suggestedPlayerId = remembered?.playerId ?? (exact.length === 1 ? exact[0]!.id : undefined);
+  const item: PendingPayment = { id: `${p.provider}-${p.transactionId}`, ...p, ...(suggestedPlayerId ? { suggestedPlayerId } : {}), status: 'PENDING', receivedAt: new Date().toISOString() };
+  await putItem({ ...(item as unknown as Record<string, unknown>), ...key }, { onlyIfNew: true }).catch((e) => {
+    if (e?.name !== 'ConditionalCheckFailedException') throw e;
+  });
+  return 'PENDING';
+}
+
+// ---------------------------------------------------------------------------
+// Commissioner routes
+
+type Handler = (event: HttpEvent, params: Record<string, string>) => Promise<HttpResult>;
+const admin = async (event: HttpEvent) => requireAdmin(await requireCaller(event));
+
+const listPending: Handler = async (event) => {
+  await admin(event);
+  const [items, players] = await Promise.all([query<PendingPayment & { subject?: string; text?: string }>(DUES_INBOX_PK, { prefix: 'PENDING#' }), loadPlayers()]);
+  const names = new Map(players.map((p) => [p.id, p.displayName]));
+  const pending = items
+    .filter((i) => i.status === 'PENDING')
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .map((i) => ({ ...(strip(i) as unknown as PendingPayment), suggestedName: i.suggestedPlayerId ? names.get(i.suggestedPlayerId) : undefined }));
+  const notices = (await query<{ id: string; subject: string; text: string; receivedAt: string }>(DUES_INBOX_PK, { prefix: 'NOTICE#' })).map((n) => strip(n));
+  return respond(200, { pending, notices });
+};
+
+/** The pending item saved again with a new status. */
+function setStatus(item: PendingPayment, status: PendingPayment['status'], playerId?: string): { PK: string; SK: string } {
+  const fields: Record<string, unknown> = { ...strip(item), status, ...(playerId ? { suggestedPlayerId: playerId } : {}) };
+  return { ...fields, ...keys.pendingPayment(item.provider, item.transactionId) };
+}
+
+async function load(id: string): Promise<PendingPayment> {
+  const [provider, ...rest] = id.split('-');
+  const item = await getItem<PendingPayment>(keys.pendingPayment(provider ?? '', rest.join('-')));
+  if (!item) throw new HttpError(404, 'That payment is no longer in the list');
+  return item;
+}
+
+const approve: Handler = async (event, { id }) => {
+  const c = await requireCaller(event);
+  requireAdmin(c);
+  const b = parseBody(event);
+  const item = await load(id!);
+  if (item.status !== 'PENDING') throw new HttpError(409, 'That payment was already handled');
+  const playerId = typeof b.playerId === 'string' ? b.playerId : '';
+  if (!(await loadPlayers()).some((p) => p.id === playerId)) throw new HttpError(400, 'Pick the player who paid');
+  const entry: DuesEntry = {
+    id: `pay-${item.id}`,
+    playerId,
+    kind: 'PAYMENT',
+    amountCents: item.amountCents,
+    date: item.date,
+    label: 'Payment',
+    method: item.provider === 'VENMO' ? 'Venmo' : 'PayPal',
+    ...(item.note ? { note: item.note } : {}),
+    createdAt: new Date().toISOString(),
+    createdBy: c.email,
+  };
+  const puts: Array<{ PK: string; SK: string }> = [
+    { ...entry, ...keys.dues(playerId, entry.date, entry.id) },
+    setStatus(item, 'APPROVED', playerId),
+  ];
+  if (b.remember !== false) puts.push({ ...keys.payerAlias(item.provider, norm(item.payerName)), playerId } as { PK: string; SK: string });
+  await batchWrite(puts);
+  return respond(200, { approved: true });
+};
+
+const dismiss: Handler = async (event, { id }) => {
+  await admin(event);
+  const item = await load(id!);
+  if (item.status !== 'PENDING') return respond(200, { dismissed: false });
+  await putItem(setStatus(item, 'DISMISSED'));
+  return respond(200, { dismissed: true });
+};
+
+const clearNotice: Handler = async (event, { id }) => {
+  await admin(event);
+  await batchWrite([], [keys.inboxNotice(id!)]);
+  return respond(200, { removed: true });
+};
+
+export const paymentEmailRoutes: Array<[string, string, Handler]> = [
+  ['GET', '/admin/dues/pending', listPending],
+  ['POST', '/admin/dues/pending/:id/approve', approve],
+  ['POST', '/admin/dues/pending/:id/dismiss', dismiss],
+  ['DELETE', '/admin/dues/notices/:id', clearNotice],
+];

@@ -192,3 +192,7 @@ Each player has a ledger of charges and payments in the `DUES` partition (never 
 | `DELETE /admin/dues/:playerId/:entryId` | admin | Remove an entry |
 
 Site: `#/dues` (player), `#/admin/dues` (admin), and a banner on every page for a signed-in player with a balance. Starting balances come from pasting the spreadsheet's Balances tab into the import box, so no real names or amounts live in the repo.
+
+### Payments from Venmo and PayPal emails
+
+Venmo and PayPal "paid you" emails are forwarded to a payments inbox. `ingestEmail` (`src/api/payment-email.ts`) accepts only DKIM-verified mail from venmo.com or paypal.com, reads the payer, amount, date and transaction id, and queues it in the `DUESIN` partition. Nothing is recorded until an admin approves it on Manage dues, picking the player (the payer name is remembered next time). Gmail's forwarding confirmation mail is kept as a notice on the same page. The inbox itself (SES receiving, S3, Lambda) is set up in `infra/`.

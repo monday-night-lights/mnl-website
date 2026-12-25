@@ -450,3 +450,20 @@ export interface DuesEntry {
   createdAt: string;
   createdBy: string;
 }
+
+/** A payment found in a Venmo or PayPal email. It counts for nothing until the commissioner approves it. */
+export interface PendingPayment {
+  id: string;
+  provider: 'VENMO' | 'PAYPAL';
+  /** The name on the email, e.g. "Pat Example". */
+  payerName: string;
+  amountCents: number;
+  date: string;
+  transactionId: string;
+  /** The note the payer wrote, if any. */
+  note?: string;
+  /** A guess at who paid, from a name already matched before or an exact name match. */
+  suggestedPlayerId?: string;
+  status: 'PENDING' | 'APPROVED' | 'DISMISSED';
+  receivedAt: string;
+}

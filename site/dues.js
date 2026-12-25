@@ -70,8 +70,8 @@ export async function pageDuesAdmin(playerId) {
     app.innerHTML = '<div class="sk"><h1>Dues</h1><div class="note">Only admins can open this page.</div></div>';
     return;
   }
-  const [{ players }, all] = await Promise.all([call('GET', '/admin/players'), call('GET', '/admin/dues')]);
-  st = { players, rows: all.players, owed: all.owedCents, q: '', mode: playerId ? 'player' : 'list', playerId, detail: null, preview: null };
+  const [{ players }, all, inbox] = await Promise.all([call('GET', '/admin/players'), call('GET', '/admin/dues'), call('GET', '/admin/dues/pending')]);
+  st = { players, rows: all.players, owed: all.owedCents, pending: inbox.pending, notices: inbox.notices, q: '', mode: playerId ? 'player' : 'list', playerId, detail: null, preview: null };
   if (playerId) st.detail = await call('GET', `/admin/dues/${encodeURIComponent(playerId)}`);
   draw();
 }
@@ -85,10 +85,20 @@ function draw() {
   const rows = st.rows.filter((r) => !needle || r.displayName.toLowerCase().includes(needle));
   app.innerHTML = `<div class="sk" style="max-width:760px"><h1>Dues</h1>
     <p class="muted">Players can see only their own balance. Total owed across the league: <b>${money(st.owed)}</b>.</p>
+    ${pendingBlock()}
     <div class="bar"><input type="search" data-d-q placeholder="Search by name" value="${esc(st.q)}" autocomplete="off">
       <button class="btn" data-d-mode="add">Record a charge or payment</button> <button class="btn" data-d-mode="import">Import balances</button></div>
     <div class="card"><table><tbody>${rows.map((r) => `<tr><td class="l"><a href="#/admin/dues/${esc(r.playerId)}">${esc(r.displayName)}</a></td><td>${status(r.balanceCents)}</td></tr>`).join('') || '<tr><td class="l muted">No one has dues recorded yet.</td></tr>'}</tbody></table></div>
     ${st.mode === 'add' ? addForm() : ''}${st.mode === 'import' ? importForm() : ''}</div>`;
+}
+
+function pendingBlock() {
+  const opts = (sel) => `<option value="">Who paid?</option>${st.players.filter((p) => !p.hidden || p.id === sel).sort((a, b) => a.displayName.localeCompare(b.displayName)).map((p) => `<option value="${esc(p.id)}"${p.id === sel ? ' selected' : ''}>${esc(p.displayName)}</option>`).join('')}`;
+  return `${(st.notices || []).map((n) => `<div class="note"><b>${esc(n.subject)}</b><br>${esc(n.text).replace(/\n/g, '<br>')}<br><button class="btn small" data-d-notice="${esc(n.id)}">Done</button></div>`).join('')}
+    ${st.pending?.length ? `<h2>Payments to review (${st.pending.length})</h2><p class="muted">Found in Venmo and PayPal emails. Nothing counts until you approve it.</p>
+    <div class="card">${st.pending.map((x) => `<div class="pend"><div><b>${money(x.amountCents)}</b> from ${esc(x.payerName)}<br><small class="muted">${x.provider === 'VENMO' ? 'Venmo' : 'PayPal'} \u00b7 ${day(x.date)}${x.note ? ` \u00b7 ${esc(x.note)}` : ''}</small></div>
+      <div class="pend-act"><select data-d-who="${esc(x.id)}" aria-label="Player who paid">${opts(x.suggestedPlayerId)}</select>
+      <button class="btn small primary" data-d-approve="${esc(x.id)}">Approve</button> <button class="btn small" data-d-dismiss="${esc(x.id)}">Dismiss</button></div></div>`).join('')}</div>` : ''}`;
 }
 
 function addForm(fixed) {
@@ -172,6 +182,23 @@ document.addEventListener('click', async (e) => {
   if (d.dMode) {
     st.mode = d.dMode;
     draw();
+  } else if (d.dApprove || d.dDismiss || d.dNotice) {
+    try {
+      if (d.dApprove) {
+        const playerId = app.querySelector(`[data-d-who="${CSS.escape(d.dApprove)}"]`).value;
+        if (!playerId) return toast('Pick who paid first', true);
+        await call('POST', `/admin/dues/pending/${encodeURIComponent(d.dApprove)}/approve`, { playerId });
+        toast('Payment recorded');
+      } else if (d.dDismiss) await call('POST', `/admin/dues/pending/${encodeURIComponent(d.dDismiss)}/dismiss`, {});
+      else await call('DELETE', `/admin/dues/notices/${encodeURIComponent(d.dNotice)}`);
+      const inbox = await call('GET', '/admin/dues/pending');
+      st.pending = inbox.pending;
+      st.notices = inbox.notices;
+      await refresh();
+      draw();
+    } catch (err) {
+      toast(err.message, true);
+    }
   } else if (d.dDel) {
     if (!confirm('Remove this entry?')) return;
     try {

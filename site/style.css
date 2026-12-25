@@ -705,3 +705,8 @@ body.has-hero main { padding-top: 0; }
 .good { color: var(--good); }
 .dues-alert span { flex: 1 1 auto; }
 .dues-alert a { white-space: nowrap; }
+
+.pend { padding: 10px 12px; display: grid; gap: 8px; }
+.pend + .pend { border-top: 1px solid var(--line); }
+.pend-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pend-act select { flex: 1 1 160px; min-width: 0; }

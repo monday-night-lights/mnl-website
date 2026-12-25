@@ -1,7 +1,7 @@
 // Game page: a preview before the game, the box score after it.
 // Plain JavaScript, no build step. Called from app.js with a few shared helpers.
 
-import { matchupNotes, lastMeeting } from './matchup.js';
+import { matchupNotes, lastMeeting, seriesInfo, roundName, TWITCH_URL } from './matchup.js';
 import { teamLogo, playerAvatar } from './teams.js';
 
 const ordinal = (n) => {
@@ -253,12 +253,12 @@ export async function pageGame(ctx, gameId) {
   };
 
   const formCol = (id) => `<div class="gm-col side-${sideOf(g, id)}"><h3>${teamLink(id)}</h3>${recent(id).map((x) => outcome(x, id)).join('') || '<p class="muted">No games played yet.</p>'}</div>`;
-  const stake = g.type === 'PLAYOFF' ? 'A playoff game.' : '';
+  const ser = seriesInfo(g, games, Object.fromEntries(Object.keys(rankOf).map((id) => [id, tn(id)])));
   const view = (id) => { const r = rankOf[id]; return { id, name: tn(id), rank: r ? r.rank : 99, points: r ? r.points : 0, streak: r ? r.streak || 0 : 0 }; };
   const notes = matchupNotes(view(g.awayTeamId), view(g.homeTeamId), { playoffTeams: season ? season.playoffTeams : 0, inSeason: rows.some((r) => r.gamesRemaining > 0), meeting: lastMeeting(games, g.awayTeamId, g.homeTeamId, g.date) });
   const watch4 = notes.length ? `<h2>What to watch</h2><div class="card gm-pad">${notes.map((n) => `<div class="gm-note"><b>${esc(n.tag)}.</b> ${esc(n.text)}</div>`).join('')}</div>` : '';
   app.innerHTML = `${scoreboard}
-    ${stake ? `<p class="muted">${esc(stake)}</p>` : ''}
+    ${ser ? `<div class="po-banner"><span class="po-pill">Playoffs</span><b>${esc(ser.text)}</b><span>${esc(ser.status)}</span>${ser.isFinals ? `<span class="po-stream">The Finals stream live on Twitch${final ? '' : ` &middot; <a class="uline" href="${TWITCH_URL}" target="_blank" rel="noopener">Watch on Twitch</a>`}</span>` : ''}</div>` : ''}
     ${watch4}
     <h2>Matchup</h2>${compare}
     <h2>Players to watch</h2>

@@ -1,4 +1,4 @@
-import { matchupNotes, lastMeeting } from './matchup.js';
+import { matchupNotes, lastMeeting, seriesInfo, roundName, TWITCH_URL } from './matchup.js';
 import { teamLogo } from './teams.js';
 
 // Home page: this Monday's slate, latest results, standings, scoring race and news.
@@ -26,7 +26,6 @@ const PHOTOS = [
 
 const NEWS_URL = 'https://news.mnlhl.com/wp-json/wp/v2/posts?per_page=3&_embed=wp:featuredmedia,author&_fields=id,date,link,title,excerpt,_embedded,_links';
 const SHOP_URL = 'https://shop.mnlhl.com';
-const TWITCH_URL = 'https://www.twitch.tv/mnlhl';
 
 // ---------------------------------------------------------------------------
 // Pure helpers (also used by tests)
@@ -193,10 +192,13 @@ export async function pageHome(ctx) {
         : live ? '<span class="hg-live"><i></i>Live</span>'
         : g.date < todayIso ? `<span>${esc(shortDate(g.date))} · Pending</span>` : `<span class="hg-time">${esc(shortDate(g.date))}</span>`;
       const where = [g.time ? clock(g.time) : '', g.rink ? `${g.rink} rink` : ''].filter(Boolean).join(' · ');
-      const notes = g.status === 'SCHEDULED' && g.date >= todayIso ? notesFor(g).slice(0, 2).map((n) => `<div><b>${esc(n.tag)}.</b> ${esc(n.text)}</div>`).join('') : '';
-      const cta = g.status !== 'FINAL' && g.time ? `<a class="hg-score" href="#/score/${esc(g.id)}" data-game="${esc(g.id)}" ${scoreWindowOpen(g) ? '' : 'hidden'}>Keep score</a>` : '';
-      return `<div class="hg-cell${live ? ' is-live' : ''}"><a class="hg-card" href="#/game/${esc(g.id)}">
+      const series = seriesInfo(g, games, names);
+      const notes = g.status === 'SCHEDULED' && g.date >= todayIso && !series ? notesFor(g).slice(0, 2).map((n) => `<div><b>${esc(n.tag)}.</b> ${esc(n.text)}</div>`).join('') : '';
+      const watch = series && series.isFinals && g.status !== 'FINAL' ? `<a class="hg-watch" href="${TWITCH_URL}" target="_blank" rel="noopener">Watch on Twitch</a>` : '';
+      const cta = watch + (g.status !== 'FINAL' && g.time ? `<a class="hg-score" href="#/score/${esc(g.id)}" data-game="${esc(g.id)}" ${scoreWindowOpen(g) ? '' : 'hidden'}>Keep score</a>` : '');
+      return `<div class="hg-cell${live ? ' is-live' : ''}${series ? ' is-playoff' : ''}"><a class="hg-card" href="#/game/${esc(g.id)}">
         <div class="hg-top"><span>${status}</span><span>${esc(where)}</span></div>
+        ${series ? `<div class="hg-series"><b>${esc(series.text)}</b><span>${esc(series.status)}</span>${series.isFinals ? '<span class="hg-stream">Streaming live on Twitch</span>' : ''}</div>` : ''}
         ${line(g.awayTeamId, g.awayScore, final && g.winnerTeamId === g.awayTeamId)}
         ${line(g.homeTeamId, g.homeScore, final && g.winnerTeamId === g.homeTeamId)}
         ${notes ? `<div class="hg-note">${notes}</div>` : ''}
@@ -204,7 +206,7 @@ export async function pageHome(ctx) {
     };
     const group = (title, night) => {
       const g0 = night.games[0];
-      return `<div class="hg-group"><div class="hero-head"><div><div class="kicker">${esc(longDate(night.date).replace(/, \d{4}$/, ''))}${g0.week ? ` · ${esc(g0.week)}` : ''}</div><h1>${esc(title)}</h1></div></div>
+      return `<div class="hg-group"><div class="hero-head"><div><div class="kicker">${night.games.some((x) => x.type === 'PLAYOFF') ? '<span class="po-pill">Playoffs</span> ' : ''}${esc(longDate(night.date).replace(/, \d{4}$/, ''))}${g0.week ? ` · ${esc(roundName(g0.week))}` : ''}</div><h1>${esc(title)}</h1></div></div>
         <div class="hg">${night.games.map(card).join('')}</div></div>`;
     };
     const slate = document.getElementById('slate');

@@ -133,3 +133,15 @@ body.is-home main { width: 100%; }
   border: 2px solid transparent; background: linear-gradient(#e03a3e, #c42b2f) padding-box, var(--rainbow) border-box; animation: rb-spin 3s linear infinite; }
 .hg-score::before { content: ''; position: absolute; inset: -4px; z-index: -1; border-radius: 12px; background: var(--rainbow); filter: blur(8px); opacity: .6; }
 @media (prefers-reduced-motion: reduce) { .hg-score { animation-duration: 12s; } }
+
+/* Playoff series */
+.po-pill { display: inline-block; background: #e03a3e; color: #fff; border-radius: 4px; padding: 1px 8px; font-size: .85em; letter-spacing: .1em; vertical-align: 1px; }
+.hg-cell.is-playoff, .hg-cell.is-playoff .hg-card { border-color: #e0b13a; }
+.hg-series { display: flex; flex-direction: column; gap: 2px; background: rgba(224,177,58,.12); border: 1px solid rgba(224,177,58,.45); border-radius: 8px; padding: 8px 12px; font-size: 15px; color: #f1d58c; }
+.hg-series b { font-family: Oswald, sans-serif; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; color: #ffd466; }
+.po-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 12px 0; padding: 10px 14px; border: 1px solid rgba(224,177,58,.55); background: rgba(224,177,58,.12); border-radius: 10px; }
+.po-banner b { font-family: Oswald, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.hg-stream { margin-top: 2px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #ffd466; }
+.hg-watch { display: block; text-align: center; margin: 0 22px 18px; padding: 10px 14px; border-radius: 8px; background: #9146ff; color: #fff; font-family: Oswald, sans-serif; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; }
+.hg-watch:hover { filter: brightness(1.1); color: #fff; }
+.po-banner .po-stream { flex-basis: 100%; }

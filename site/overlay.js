@@ -128,8 +128,8 @@ function goalHtml(goal, { game, home, away }) {
   const { scorer, assists } = goal;
   const colors = teamColors(team.id, game.seasonId);
   return `<div class="lower-photo" style="background:${esc(colors.primary)}">${playerAvatar({ playerId: scorer.id, name: scorer.name, jersey: scorer.jersey, teamId: team.id, seasonId: game.seasonId }, esc).replace(' loading="lazy"', '')}</div>
-    <div class="lower-text">
-      <div class="lower-name" style="background:${esc(colors.primary)}"><span>${esc(scorer.name)} (${scorer.total})</span>
+    <div class="lower-text" style="--team:${esc(colors.primary)}">
+      <div class="lower-name"><span>${esc(scorer.name)} (${scorer.total})</span>
         <img alt="" src="${esc(logoSrc(logoFile(team.id, game.seasonId)))}" onerror="this.remove()"></div>
       <div class="lower-assists"><b>Goal</b><span>${assists.length ? `Assists: ${assists.map((a) => `${esc(a.name)} (${a.total})`).join(', ')}` : 'Unassisted'}</span></div>
     </div>`;

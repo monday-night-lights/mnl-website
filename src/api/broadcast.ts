@@ -238,9 +238,18 @@ export function teamRecord(teamId: string, games: Game[]): string {
   return `${wins}-${played.length - wins - late}-${late}`;
 }
 
-/** Each team's record and top three scorers going into the game. */
+/** A team's goalie tonight with their goals-against average over these lines; '' before their first decision. */
+function goalieOf(teamId: string, lineups: Lineup[], lines: StatLine[], name: (id: string) => string) {
+  const goalie = lineups.find((l) => l.teamId === teamId && l.role === 'GOALIE');
+  if (!goalie) return null;
+  const totals = aggregatePlayerStats(lines.filter((l) => l.playerId === goalie.playerId), { gameType: 'ALL' })[0]?.[goalie.isSub ? 'sub' : 'rostered'];
+  return { name: name(goalie.playerId), gaa: totals && totals.gs > 0 ? totals.gaa.toFixed(2) : '' };
+}
+
+/** Each team's record, top three scorers and goalie going into the game. */
 async function matchupCard(game: Game, games: Game[]) {
-  const [lines, players] = await Promise.all([seasonStatLines(game.seasonId, games), loadPlayers()]);
+  const [lines, players, lineups] = await Promise.all([seasonStatLines(game.seasonId, games), loadPlayers(), lineupsOf(game.id)]);
+  const name = (id: string) => players.find((p) => p.id === id)?.displayName ?? id;
   const earlier = lines.filter((l) => l.gameId !== game.id);
   const before = games.filter((g) => g.id !== game.id && g.date <= game.date);
   const side = (teamId: string) => ({
@@ -249,7 +258,8 @@ async function matchupCard(game: Game, games: Game[]) {
       .filter((s) => s.rostered.points > 0)
       .sort((a, b) => b.rostered.points - a.rostered.points || b.rostered.goals - a.rostered.goals)
       .slice(0, 3)
-      .map((s) => ({ name: players.find((p) => p.id === s.playerId)?.displayName ?? s.playerId, points: s.rostered.points })),
+      .map((s) => ({ name: name(s.playerId), points: s.rostered.points })),
+    goalie: goalieOf(teamId, lineups, earlier, name),
   });
   return { home: side(game.homeTeamId), away: side(game.awayTeamId) };
 }
@@ -257,14 +267,13 @@ async function matchupCard(game: Game, games: Game[]) {
 const ORDINALS = ['1st', '2nd', '3rd'];
 
 /** Scorers and goalies, for between periods and after the game. */
-async function summaryCard(state: StreamState, game: Game, plays: Play[]) {
-  const [lineups, players] = await Promise.all([lineupsOf(game.id), loadPlayers()]);
+async function summaryCard(state: StreamState, game: Game, games: Game[], plays: Play[]) {
+  const [lineups, players, lines] = await Promise.all([lineupsOf(game.id), loadPlayers(), seasonStatLines(game.seasonId, games)]);
   const name = (id: string) => players.find((p) => p.id === id)?.displayName ?? id;
   const side = (teamId: string) => {
     const goals = new Map<string, number>();
     for (const p of plays) if (p.type === 'GOAL' && p.teamId === teamId && p.scorerId) goals.set(p.scorerId, (goals.get(p.scorerId) ?? 0) + 1);
-    const goalie = lineups.find((l) => l.teamId === teamId && l.role === 'GOALIE');
-    return { scorers: [...goals].map(([id, n]) => ({ name: name(id), goals: n })), goalie: goalie ? name(goalie.playerId) : '' };
+    return { scorers: [...goals].map(([id, n]) => ({ name: name(id), goals: n })), goalie: goalieOf(teamId, lineups, lines, name) };
   };
   const late = game.result === 'OT' || game.result === 'SO' ? ` (${game.result})` : '';
   const label = game.status === 'FINAL' ? `Final${late}` : `End of ${ORDINALS[state.period - 1] ?? 'OT'}`;
@@ -286,7 +295,7 @@ async function lowerThird(state: StreamState, game: Game, games: Game[], plays: 
     return card && { type: 'spotlight' as const, ...card };
   }
   if (state.lower === 'matchup') return { type: 'matchup' as const, ...(await matchupCard(game, games)) };
-  if (state.lower === 'summary') return { type: 'summary' as const, ...(await summaryCard(state, game, plays)) };
+  if (state.lower === 'summary') return { type: 'summary' as const, ...(await summaryCard(state, game, games, plays)) };
   if (state.lower === 'announcers') {
     const people = (await cached('stream:announcers', 3000, savedAnnouncers)).filter((a) => a.show && a.name);
     return people.length ? { type: 'announcers' as const, people: people.map(({ show: _s, ...p }) => p) } : null;

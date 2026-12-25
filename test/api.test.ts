@@ -231,7 +231,7 @@ describe('stream overlay API', () => {
     await call('PUT', '/games/g1/stream', { lower: 'matchup' });
     expect(await lower()).toMatchObject({ type: 'matchup', home: { record: '0-0-0' }, away: { record: '0-0-0' } });
     await call('PUT', '/games/g1/stream', { lower: 'summary' });
-    expect(await lower()).toMatchObject({ type: 'summary', label: 'End of 2nd', home: { scorers: [{ name: 'Ann', goals: 2 }] }, away: { scorers: [] } });
+    expect(await lower()).toMatchObject({ type: 'summary', label: 'End of 2nd', home: { scorers: [{ name: 'Ann', goals: 2 }] }, away: { scorers: [], goalie: null } });
 
     // A third goal is a hat trick.
     await call('POST', '/games/g1/events', { kind: 'ADD', play: { type: 'GOAL', teamId: 'whalers', scorerId: 'ann' } });

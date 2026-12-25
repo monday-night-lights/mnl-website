@@ -27,8 +27,8 @@ today's scheduled one. Dates are Detroit time.
 - **Spotlight** shows one player from tonight's lineup with this season's and career numbers (Fall or
   Spring, to match the season; sub numbers stay apart). A skater's numbers include tonight so far.
 - **Matchup** shows both teams' records (wins, losses, overtime or shootout losses, regular season),
-  top three scorers and the series line.
-- **Summary** shows the score, scorers and goalies, headed "End of" the period set on the Stream tab,
+  top three scorers, goalie with GAA and the series line.
+- **Summary** shows the score, scorers and goalies with their season GAA, headed "End of" the period set on the Stream tab,
   or "Final" once the game is finished.
 - A player's third goal of the night reads **Hat Trick** on the goal banner and the goal card.
 - **Goal** always shows the latest goal entered: scorer's photo, scorer with their goal total and

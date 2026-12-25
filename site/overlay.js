@@ -172,16 +172,19 @@ function teamHead(team, game, extra) {
   return `<div class="thead" style="--team:${esc(teamColors(team.id, game.seasonId).primary)}">${logo(team, game)}<span>${esc(team.name)}</span>${extra}</div>`;
 }
 
+/** The goalie's row under the skaters, with their goals-against average once they have one. */
+const goalieRow = (goalie) => (goalie ? `<li class="tgoalie"><span>${esc(goalie.name)}</span><b>${goalie.gaa ? `${goalie.gaa} GAA` : 'in goal'}</b></li>` : '');
+
 function matchupHtml(card, { game, home, away }) {
   const side = (team, info) => `<div class="tside">${teamHead(team, game, `<i>${esc(info.record)}</i>`)}
-    <ul>${info.leaders.map((l) => `<li><span>${esc(l.name)}</span><b>${l.points} pts</b></li>`).join('') || '<li><span>&nbsp;</span></li>'}</ul></div>`;
+    <ul>${info.leaders.map((l) => `<li><span>${esc(l.name)}</span><b>${l.points} pts</b></li>`).join('') || '<li><span>&nbsp;</span></li>'}${goalieRow(info.goalie)}</ul></div>`;
   return `<div class="tmid">${esc(seriesText(home, away) || 'Tonight')}</div>${side(away, card.away)}${side(home, card.home)}`;
 }
 
 function summaryHtml(card, { game, home, away }) {
   const side = (team, info) => `<div class="tside">${teamHead(team, game, `<em>${team.score}</em>`)}
     <ul class="${info.scorers.length > 3 ? 'two' : ''}">${info.scorers.map((p) => `<li><span>${esc(p.name)}</span><b>${p.goals > 1 ? `${p.goals} goals` : 'goal'}</b></li>`).join('') || '<li><span>No goals</span></li>'}
-    ${info.goalie ? `<li class="tgoalie"><span>${esc(info.goalie)}</span><b>in goal</b></li>` : ''}</ul></div>`;
+    ${goalieRow(info.goalie)}</ul></div>`;
   return `<div class="tmid">${esc(card.label)}</div>${side(away, card.away)}${side(home, card.home)}`;
 }
 

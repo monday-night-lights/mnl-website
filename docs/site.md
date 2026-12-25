@@ -52,11 +52,11 @@ of it. Pushing to `main` publishes `site/` and clears the CloudFront cache.
 
 ## Finals night stream
 
-On the day of a Finals game, the home page hero shows the Twitch player beside the headline
-(`site/live.js`; below the headline on a phone). It is there all day; before the stream starts Twitch
-shows its offline screen. Only games in a round named "Finals" count. The player starts muted, and
-phones may need a tap to play.
+On the day of a Finals game (a playoff game in a week named "Finals"), the home page hero shows the
+preshow and puck drop times beside the headline. 30 minutes before puck drop the Twitch player takes
+their place (`site/live.js`; below the headline on a phone). Times are Eastern. A game with no time
+set shows the player all day. The player starts muted, and phones may need a tap to play.
 
-Once the game is Live in the scorekeeper (its first lineup entry or play), the headline becomes a
-**Live now** board with the score and the player is lit up in red. An open page picks this up by
-itself. After the game is finished the board reads **Final**.
+Once the game is Live in the scorekeeper (its first lineup entry or play), and the preshow time has
+come, the headline becomes a **Live now** board with the score and the player is lit up in red. An
+open page picks all of this up by itself. After the game is finished the board reads **Final**.

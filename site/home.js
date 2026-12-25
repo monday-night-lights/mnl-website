@@ -1,4 +1,4 @@
-import { isStreamNight, mountStream } from './live.js';
+import { isStreamNight, leagueNow, mountStream } from './live.js';
 import { matchupNotes, lastMeeting, seriesInfo, roundName, TWITCH_URL } from './matchup.js';
 import { teamLogo } from './teams.js';
 
@@ -227,7 +227,7 @@ export async function pageHome(ctx) {
       + `<p class="hg-more"><a class="uline" href="#/schedule/${esc(season.id)}">Full schedule</a></p>`;
 
     // On a Finals night the stream sits in the hero, and says so loudly once the game is Live.
-    const onAir = games.filter((g) => isStreamNight(g, games, todayIso));
+    const onAir = games.filter((g) => isStreamNight(g, games, leagueNow().date));
     const streamed = onAir.find((g) => g.status === 'LIVE') || onAir[0];
     if (streamed) mountStream(ctx.fresh, streamed, names);
 

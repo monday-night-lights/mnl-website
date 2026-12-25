@@ -4,6 +4,8 @@ export function isStreamNight(
   games: object[],
   today: string,
 ): boolean;
+export function leagueNow(now?: Date): { date: string; minutes: number };
+export function beforePreshow(game: { date: string; time?: string }, now: { date: string; minutes: number }): boolean;
 export function streamPlayer(host: string): string;
 export function stageHtml(
   status: string,

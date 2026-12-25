@@ -3,6 +3,26 @@
 import { seriesInfo, TWITCH_URL } from './matchup.js';
 
 const CHANNEL = TWITCH_URL.split('/').pop();
+/** The stream opens with a preshow this long before puck drop. */
+const PRESHOW_MIN = 30;
+
+/** Today's date and the minutes since midnight where the league plays, wherever the visitor is. */
+export function leagueNow(now = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Detroit', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) };
+}
+
+const minutesOf = (time) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
+const clockET = (minutes) => `${((Math.floor(minutes / 60) + 11) % 12) + 1}:${String(minutes % 60).padStart(2, '0')} ${minutes < 720 ? 'AM' : 'PM'} ET`;
+
+/** True on game day before the preshow. A game with no time set is on all day. */
+export function beforePreshow(game, now) {
+  return !!game.time && game.date === now.date && now.minutes < minutesOf(game.time) - PRESHOW_MIN;
+}
+
+/** What stands in the player's place until the preshow. */
+const comingUp = (game) => `<p><b><i></i><span>Finals tonight</span></b></p>
+  <div class="live-wait"><span>Preshow</span><strong>${clockET(minutesOf(game.time) - PRESHOW_MIN)}</strong><span>Puck drop ${clockET(minutesOf(game.time))}</span></div>`;
 
 /** Is this a Finals game being played today? One still Live just after midnight counts too. */
 export function isStreamNight(game, games, today) {
@@ -20,7 +40,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 /**
  * What the hero says for a game status. LIVE is only claimed once the scorekeeper has started the
- * game; before that the league headline stays, and after it the final score takes its place.
+ * game (and not before the preshow, however early the lineups went in); until then the league
+ * headline stays, and afterwards the final score takes its place.
  */
 export function stageHtml(status, score, away, home) {
   const state = status === 'LIVE' ? 'live' : status === 'FINAL' ? 'final' : 'soon';
@@ -36,29 +57,37 @@ export function stageHtml(status, score, away, home) {
 }
 
 /**
- * Put the player into the hero (#hero-top) and keep the headline beside it current. The player is
- * made once, so the video keeps playing as the score and status change.
+ * Set up the hero (#hero-top) for a Finals day and keep it current: the preshow time, then the
+ * player, then the score beside it. The player is made once, so the video keeps playing.
  */
 export function mountStream(fresh, game, names) {
   const top = document.getElementById('hero-top');
   const box = document.getElementById('live');
-  box.innerHTML = streamPlayer(location.hostname);
   box.hidden = false;
   top.classList.add('has-live');
   const stage = document.getElementById('live-stage');
-  const draw = (status, score) => {
-    const s = stageHtml(status, score, names[game.awayTeamId] || game.awayTeamId, names[game.homeTeamId] || game.homeTeamId);
+  let status = game.status;
+  let score = { home: game.homeScore ?? 0, away: game.awayScore ?? 0 };
+  const draw = () => {
+    const waiting = status !== 'FINAL' && beforePreshow(game, leagueNow());
+    const s = stageHtml(waiting ? 'SCHEDULED' : status, score, names[game.awayTeamId] || game.awayTeamId, names[game.homeTeamId] || game.homeTeamId);
     top.classList.toggle('is-live', s.state === 'live');
     top.classList.toggle('is-over', s.state !== 'soon');
     if (stage.innerHTML !== s.headline) stage.innerHTML = s.headline;
-    box.querySelector('b span').textContent = s.label;
+    if (waiting) {
+      if (!box.querySelector('.live-wait')) box.innerHTML = comingUp(game);
+      return;
+    }
+    if (!box.querySelector('iframe')) box.innerHTML = streamPlayer(location.hostname);
+    const preshow = status !== 'FINAL' && s.state === 'soon' && game.time && game.date === leagueNow().date && leagueNow().minutes < minutesOf(game.time);
+    box.querySelector('b span').textContent = preshow ? 'Preshow' : s.label;
   };
   const refresh = () => fresh(`/games/${encodeURIComponent(game.id)}`).then((d) => {
-    const final = d.game.status === 'FINAL';
+    status = d.game.status;
     // A shootout winner's extra goal is only on the finished game, not in the plays.
-    draw(d.game.status, final ? { home: d.game.homeScore ?? d.score.home, away: d.game.awayScore ?? d.score.away } : d.score);
-  }).catch(() => {});
-  draw(game.status, { home: game.homeScore ?? 0, away: game.awayScore ?? 0 });
+    score = status === 'FINAL' ? { home: d.game.homeScore ?? d.score.home, away: d.game.awayScore ?? d.score.away } : d.score;
+  }).catch(() => {}).then(draw);
+  draw();
   refresh();
   const timer = setInterval(() => (top.isConnected ? refresh() : clearInterval(timer)), 8000);
 }

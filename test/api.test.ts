@@ -114,6 +114,14 @@ describe('scorekeeping API', () => {
     expect((await call('POST', '/games/g1/events', { kind: 'ADD', play: { type: 'GOAL', teamId: 'whalers', scorerId: 'ann' } })).status).toBe(409);
   });
 
+  it('puts a mistaken LIVE game in the future back to scheduled by itself', async () => {
+    vi.setSystemTime(new Date('2027-04-05T20:00:00-04:00'));
+    await call('POST', '/games/g1/start', {}); // started on game night, then the clock goes back as if it was set early
+    vi.setSystemTime(new Date('2027-03-29T12:00:00-04:00'));
+    expect((await call('GET', `/seasons/${season.id}/games`)).body.games[0].status).toBe('SCHEDULED');
+    expect((await call('GET', '/games/g1')).body.game.status).toBe('SCHEDULED');
+  });
+
   it('keeps score from lineup to Final and shows standings', async () => {
     const lineup = [
       ['whalers', 'ann', 'SKATER'], ['whalers', 'gus', 'GOALIE'],

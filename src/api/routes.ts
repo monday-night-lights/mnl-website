@@ -100,8 +100,21 @@ const seasonPlayersRoute: Handler = async (event, { id }) => {
   return respond(200, { season: strip(season), gameType, players: data }, READ_CACHE_SECONDS);
 };
 
+/**
+ * A game marked LIVE before its night with no plays logged was started by mistake (for example a lineup set
+ * on an old version of the app). Put it back to Scheduled so nobody has to fix it by hand.
+ */
+async function healFutureLive<T extends Game>(game: T): Promise<T> {
+  if (game.status !== 'LIVE' || game.date <= todayET()) return game;
+  if ((await loadEvents(game.id)).length) return game;
+  const back = { ...(strip(game) as Game), status: 'SCHEDULED' as const };
+  await saveGame(back);
+  return { ...game, status: 'SCHEDULED' };
+}
+
 const seasonGamesRoute: Handler = async (_e, { id }) => {
-  const [games, slots] = await Promise.all([seasonGames(id!), seasonSlots(id!)]);
+  const [rawGames, slots] = await Promise.all([seasonGames(id!), seasonSlots(id!)]);
+  const games = await Promise.all(rawGames.map((g) => healFutureLive(g)));
   return respond(200, { games: games.map(strip), slots: slots.map(strip) }, READ_CACHE_SECONDS);
 };
 
@@ -232,7 +245,7 @@ async function loadEvents(id: string, after?: string) {
 }
 
 const gameRoute: Handler = async (_e, { id }) => {
-  const game = await loadGame(id!);
+  const game = await healFutureLive(await loadGame(id!));
   const [lineups, events, players, stream, lines] = await Promise.all([
     query<Lineup>(`GAME#${id}`, { prefix: prefixes.lineups }),
     loadEvents(id!),

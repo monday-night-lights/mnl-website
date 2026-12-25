@@ -64,9 +64,13 @@ body { font-size: 16px; line-height: 1.5; color: #212529; }
 @keyframes beat { 10% { transform: scale(1.14); } 0%, 20%, 100% { transform: none; } }
 @keyframes shine-pass { 0% { left: -30%; } 40%, 100% { left: 120%; } }
 
-/* Lower third for the latest goal: the name panels' slanted shape, centered near the bottom, slides up when switched on. */
+/* Lower third for the latest goal: the name panels' slanted shape, centered near the bottom. */
 .lower { position: fixed; left: 50%; bottom: 25px; width: 900px; height: 150px; margin-left: -450px; display: flex; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.55)); opacity: 0; transform: translateY(40px); transition: opacity 0.4s, transform 0.4s; }
 .lower.visible { opacity: 1; transform: none; }
+/* The goal card wipes on and off from left to right. The negative insets leave room for its shadow. */
+.lower.goal { opacity: 1; transform: none; clip-path: inset(-20px -20px -20px calc(100% + 20px)); transition: clip-path 0.5s cubic-bezier(0.6, 0, 0.3, 1); }
+.lower.goal.visible { clip-path: inset(-20px); animation: card-wipe-in 0.5s cubic-bezier(0.6, 0, 0.3, 1); }
+@keyframes card-wipe-in { from { clip-path: inset(-20px calc(100% + 20px) -20px -20px); } to { clip-path: inset(-20px); } }
 .lower-photo { width: 180px; height: 150px; flex: none; overflow: hidden; clip-path: polygon(20px 0, 100% 0, calc(100% - 32px) 100%, 0 100%); }
 .lower-photo .pl-av { display: flex; align-items: center; justify-content: center; position: relative; width: 100%; height: 100%; font-size: 64px; font-weight: 700; background: transparent !important; }
 .lower-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

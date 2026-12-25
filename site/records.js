@@ -72,11 +72,11 @@ export async function pageRecords(ctx, a, b, c, d) {
       card('Most goals in a season', s.goals),
       card('Most assists in a season', s.assists),
       card('Most points in a season', s.points),
-      card('Most points per game', s.pointsPerGame, fmt.two, `At least ${Math.round(min.seasonPpgShare * 100)}% of the team's games. Seasons with a game log only.`),
+      card('Most points per game', s.pointsPerGame, fmt.two, `At least ${min.seasonPpgGp} games played. Seasons with a game log only.`),
       card('Most penalty minutes in a season', s.pim),
       card('Most goalie wins in a season', s.goalieWins),
       card('Most shutouts in a season', s.goalieShutouts),
-      card('Lowest goals against average', s.goalieGaa, fmt.two, `At least ${Math.round(min.seasonGoalieShare * 100)}% of the team's games started.`),
+      card('Lowest goals against average', s.goalieGaa, fmt.two, `At least ${min.seasonGoalieGs} games started.`),
     ]);
   } else if (tab === 'career') {
     const cr = (playoffs ? book.career.playoffs : book.career.regular);

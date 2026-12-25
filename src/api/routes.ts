@@ -427,18 +427,6 @@ const finalizeRoute: Handler = async (event, { id }) => {
   return respond(200, { game: scored, statLines: done.statLines });
 };
 
-/** Put a game that was started by mistake back to Scheduled. Only allowed while no plays are logged. */
-const unstartRoute: Handler = async (event, { id }) => {
-  await requireCaller(event);
-  const game = await loadGame(id!);
-  if (game.status === 'SCHEDULED') return respond(200, { game });
-  if (game.status !== 'LIVE') throw new HttpError(409, 'Only a game in progress can go back to scheduled.', 'GAME_NOT_LIVE');
-  if (applyEvents(await loadEvents(id!)).length) throw new HttpError(409, 'This game has plays logged, so it cannot go back to scheduled.', 'GAME_HAS_PLAYS');
-  const back: Game = { ...game, status: 'SCHEDULED' };
-  await saveGame(back);
-  return respond(200, { game: back });
-};
-
 /** Undo Final so a mistake can be fixed: stat lines are removed and the game goes back to Live. */
 const reopenRoute: Handler = async (event, { id }) => {
   await requireCaller(event);
@@ -799,7 +787,6 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['POST', '/games/:id/events', addEventRoute],
   ['POST', '/games/:id/finalize', finalizeRoute],
   ['POST', '/games/:id/reopen', reopenRoute],
-  ['POST', '/games/:id/unstart', unstartRoute],
   ['POST', '/players', addPlayerRoute],
   ['PATCH', '/me/profile', patchMyProfileRoute],
   ['PUT', '/players/:id/photo', photoRoute],

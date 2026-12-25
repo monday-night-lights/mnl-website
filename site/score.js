@@ -456,8 +456,6 @@ function viewFinish(final) {
       <p><a href="#/standings">See standings</a></p>
       <p><button class="btn wide" data-act="reopen">${S.confirm === 'reopen' ? 'Tap again to reopen' : 'Reopen to fix a mistake'}</button></p>`;
   }
-  const unstart = !S.data.plays.length
-    ? `<p style="margin-top:24px"><button class="btn wide" data-act="unstart">Started by mistake? Back to scheduled</button></p>` : '';
   const goalies = (t) => lineups.filter((l) => l.teamId === t && l.role === 'GOALIE').length === 1;
   const ok = goalies(game.homeTeamId) && goalies(game.awayTeamId);
   const tied = score.home === score.away;
@@ -470,7 +468,7 @@ function viewFinish(final) {
     <div class="chips">${[...kinds, ['FORFEIT', 'Forfeit']].map(([k, label]) => `<button class="chip${R.kind === k ? ' on' : ''}" data-result="${k}">${label}</button>`).join('')}</div>
     ${needWinner ? `<label class="muted">Winner</label><div class="chips">${[game.awayTeamId, game.homeTeamId].map((t) => `<button class="chip${R.winner === t ? ' on' : ''}" data-winner="${esc(t)}">${esc(tname(t))}</button>`).join('')}</div>` : ''}
     <p style="margin-top:18px"><button class="btn primary wide" data-act="finalize" ${ok && (!needWinner || R.winner) ? '' : 'disabled'}>${S.confirm === 'finalize' ? 'Tap again to make it final' : 'Make it final'}</button></p>
-    <p class="muted">Final saves everyone's stats. You can reopen it later if something was wrong.</p>${unstart}`;
+    <p class="muted">Final saves everyone's stats. You can reopen it later if something was wrong.</p>`;
 }
 
 // Bottom sheets ----------------------------------------------------------
@@ -647,7 +645,6 @@ document.addEventListener('click', async (e) => {
     S.result = { ...(S.result || {}), winner: d.winner };
     return renderGame();
   }
-  if (d.act === 'unstart') return act(() => call('POST', `/games/${encodeURIComponent(S.gameId)}/unstart`, {}), 'Back to scheduled');
   if (d.act === 'finalize' || d.act === 'reopen') {
     if (S.confirm !== d.act) {
       S.confirm = d.act;

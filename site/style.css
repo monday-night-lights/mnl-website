@@ -697,3 +697,13 @@ body.has-hero main { padding-top: 0; }
   .table-actions .btn { margin: 2px 4px 2px 0; }
   .a-email { width: 100%; display: block; margin-bottom: 6px; }
 }
+
+/* Record book */
+.rb-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.rb-card h3 { margin: 0; }
+.rb-card .rb-note { margin: 0; padding: 6px 12px 0; font-size: 13px; }
+.rb-card td.who small { display: inline-block; margin-left: 6px; }
+.rb-card td.muted { text-align: right; }
+.rb-card td.muted small { display: block; margin: 0; }
+.rb-h { margin: 22px 0 10px; font-size: 18px; }
+.rb-foot { margin-top: 18px; font-size: 13px; }

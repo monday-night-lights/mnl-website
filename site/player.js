@@ -69,7 +69,7 @@ export async function pagePlayer(ctx, id) {
   }
   document.body.classList.add('has-hero');
   const tc = accentColor(teamId, latest?.seasonId);
-  const header = `<div class="ph ph-team" style="--tc:${tc}">${stint?.jersey ? `<span class="ph-mark" aria-hidden="true">${esc(stint.jersey)}</span>` : ''}<div class="ph-in"><header class="pp-head">
+  const header = `<div class="ph ph-team" style="--tc:${tc}">${stint?.jersey ? `<span class="ph-mark" aria-hidden="true">${esc(stint.jersey)}</span>` : ''}<div class="ph-in">${teamId ? `<div class="pp-cal">${subscribeButton(`/calendar/players/${encodeURIComponent(id)}.ics`, { title: `Subscribe: ${p.displayName}'s games`, note: 'Their team\'s games. Add it once and it follows trades and future seasons.', alerts: true, icon: true })}</div>` : ''}<header class="pp-head">
     <div class="pp-photo">${playerAvatar({ playerId: id, name: p.displayName, jersey: stint?.jersey, teamId, seasonId: latest?.seasonId, size: 'lg' }, esc)}
       ${canPhoto ? '<button type="button" class="pp-photo-btn" data-photo-pick>Change photo</button><button type="button" class="pp-photo-btn alt" data-photo-remove>Remove</button><input type="file" accept="image/*" hidden data-photo-file>' : ''}</div>
     <div class="pp-id">
@@ -79,7 +79,6 @@ export async function pagePlayer(ctx, id) {
       ${isGm ? `<div class="pp-sub">${isGm ? '<span class="pp-gm" title="General manager: drafts and runs the team">GM</span>' : ''}</div>` : ''}
       ${details.length ? `<dl class="pp-bio">${details.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
       ${aka.length ? `<p class="muted pp-aka">Also listed as ${esc(aka.join(', '))}</p>` : ''}
-      ${teamId ? `<p class="pp-cal">${subscribeButton(`/calendar/players/${encodeURIComponent(id)}.ics`, { title: `Subscribe: ${p.displayName}'s games`, note: 'Their team\'s games. Add it once and it follows trades and future seasons.', alerts: true })}</p>` : ''}
       ${own ? `<p class="pp-edit"><a href="#/signin">${details.length ? 'Edit your details' : 'Add your position, shoots, goal song and more'}</a></p>` : ''}
     </div></header></div></div>`;
   if (!data.seasons.length) {

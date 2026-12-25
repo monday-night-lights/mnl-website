@@ -719,4 +719,7 @@ body.has-hero main { padding-top: 0; }
 .cal-links .btn { text-decoration: none; }
 .cal-body { padding: 14px 16px 18px; }
 .cal-alert { display: flex; align-items: center; gap: 10px; margin: 8px 0 12px; font-weight: 600; }
-.pp-cal { margin: 10px 0 0; }
+.pp-cal { position: absolute; top: 0; right: 0; z-index: 2; }
+.cal-icon { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.25); color: #fff; cursor: pointer; }
+.cal-icon:hover { background: rgba(0,0,0,.45); }
+.ph-team .pp-head .pp-id { padding-right: 50px; }

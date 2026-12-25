@@ -432,3 +432,21 @@ export interface Award {
   note?: string;
   createdAt: ISOTimestamp;
 }
+
+/** One line in a player's dues ledger. A charge raises what they owe, a payment lowers it. Amounts are whole cents. */
+export interface DuesEntry {
+  id: string;
+  playerId: string;
+  kind: 'CHARGE' | 'PAYMENT';
+  amountCents: number;
+  /** YYYY-MM-DD the charge was made or the payment was received. */
+  date: string;
+  /** What it is for, e.g. "Fall 2026 dues". */
+  label: string;
+  /** For payments: how it was paid (Venmo, cash, ...). */
+  method?: string;
+  note?: string;
+  seasonId?: string;
+  createdAt: string;
+  createdBy: string;
+}

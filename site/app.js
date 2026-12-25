@@ -17,6 +17,7 @@ import { me } from './api-auth.js';
 import { leave, pageAnnouncers, pageScoreGame, pageScoreList } from './score.js';
 import { pageSignIn } from './account.js';
 import { pageAdmin } from './admin.js';
+import { pageDues, pageDuesAdmin, duesAlert } from './dues.js';
 import { pageSeasons } from './seasons.js';
 import { pageScheduleBuilder } from './schedule-admin.js';
 import { pageAwards } from './awards.js';
@@ -121,7 +122,7 @@ function pageHero({ kicker = '', title, sub = '', controls = '' }) {
 
 // Pages that start with a plain <h1> get the shared hero without each one being rewritten: the title and the
 // season/filter bar right under it move into it, and team pages take the team's color.
-const HERO_PAGES = new Set(['stats', 'leaders', 'schedule', 'team', 'players', 'history', 'trades', 'draft', 'awards', 'records', 'stars', 'fantasy', 'admin', 'signin', 'account']);
+const HERO_PAGES = new Set(['stats', 'leaders', 'schedule', 'team', 'players', 'history', 'trades', 'draft', 'awards', 'records', 'stars', 'fantasy', 'admin', 'signin', 'account', 'dues']);
 function heroify(page, a, b) {
   let h1 = app.firstElementChild;
   let sk = null;
@@ -404,14 +405,15 @@ async function drawAccount() {
   const name = p?.displayName || who?.name || user.email;
   const avatar = p ? playerAvatar({ playerId: p.id, name: p.displayName, jersey: info.jersey, teamId: info.teamId, seasonId: info.seasonId, size: 'sm' }, esc) : `<span class="pl-av sm">${esc((name || '?')[0].toUpperCase())}</span>`;
   const items = [
-    p ? `<a href="#/player/${esc(p.id)}">My player page</a>` : '',
+    p ? `<a href="#/player/${esc(p.id)}">My player page</a><a href="#/dues">My dues</a>` : '',
     '<a href="#/account">Account and details</a>',
-    who?.isAdmin ? '<a href="#/admin/seasons">Manage seasons</a><a href="#/admin/awards">Manage awards</a><a href="#/admin/teams">Manage teams</a><a href="#/admin">Manage people</a>' : '',
+    who?.isAdmin ? '<a href="#/admin/seasons">Manage seasons</a><a href="#/admin/awards">Manage awards</a><a href="#/admin/teams">Manage teams</a><a href="#/admin">Manage people</a><a href="#/admin/dues">Manage dues</a>' : '',
   ].filter(Boolean).join('');
   box.innerHTML = `<button type="button" class="acct-btn" aria-expanded="false" aria-haspopup="true">${avatar}<span class="acct-name">${esc(name)}</span><span class="acct-caret" aria-hidden="true">\u25BE</span></button>
     <div class="acct-menu" hidden><div class="acct-who"><b>${esc(name)}</b><small>${esc(user.email)}</small>${who?.isAdmin ? '<small class="acct-tag">Admin</small>' : ''}</div>${items}${themeToggle()}<button type="button" class="acct-out" data-act="signout">Sign out</button></div>`;
 }
 drawAccount();
+if (currentUser()) duesAlert();
 
 function closeAcct() {
   const m = document.querySelector('.acct-menu');
@@ -474,7 +476,8 @@ async function route() {
     else if (page === 'score') (a === 'announcers' ? await pageAnnouncers() : a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());
     else if (page === 'awards') await pageAwards({ app, api, esc, shortDate }, a);
     else if (page === 'records') await pageRecords({ app, api, esc, shortDate }, a, b, c, d);
-    else if (page === 'admin') (a === 'seasons' ? (c === 'schedule' ? await pageScheduleBuilder(b) : await pageSeasons(b)) : a === 'awards' ? await pageAwardsAdmin() : a === 'teams' ? await pageTeamStyles(b) : await pageAdmin());
+    else if (page === 'dues') await pageDues();
+    else if (page === 'admin') (a === 'dues' ? await pageDuesAdmin(b) : a === 'seasons' ? (c === 'schedule' ? await pageScheduleBuilder(b) : await pageSeasons(b)) : a === 'awards' ? await pageAwardsAdmin() : a === 'teams' ? await pageTeamStyles(b) : await pageAdmin());
     else notFound();
     heroify(page, a, b);
     clearTimeout(skelTimer);

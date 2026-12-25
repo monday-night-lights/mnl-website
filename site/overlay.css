@@ -65,11 +65,16 @@ body { font-size: 16px; line-height: 1.5; color: #212529; }
 @keyframes shine-pass { 0% { left: -30%; } 40%, 100% { left: 120%; } }
 
 /* Lower third for the latest goal: the name panels' slanted shape, centered near the bottom. */
-.lower { position: fixed; left: 50%; bottom: 25px; width: 900px; height: 150px; margin-left: -450px; display: flex; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.55)); opacity: 0; transform: translateY(40px); transition: opacity 0.4s, transform 0.4s; }
-.lower.visible { opacity: 1; transform: none; }
-/* The goal card wipes on and off from left to right. The negative insets leave room for its shadow. */
-.lower.goal { opacity: 1; transform: none; clip-path: inset(-20px -20px -20px calc(100% + 20px)); transition: clip-path 0.5s cubic-bezier(0.6, 0, 0.3, 1); }
-.lower.goal.visible { clip-path: inset(-20px); animation: card-wipe-in 0.5s cubic-bezier(0.6, 0, 0.3, 1); }
+.lower { position: fixed; left: 50%; bottom: 25px; width: 900px; height: 150px; margin-left: -450px; display: flex; }
+/* Lower thirds wipe on and off from left to right: the goal card as one piece, name panels each in turn.
+   The negative insets leave room for the shadow. overlay.js adds .entering when one comes on. */
+.lower.goal { filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.55)); }
+.lower.goal, .lower .person { clip-path: inset(-20px -20px -20px calc(100% + 20px)); transition: clip-path 0.5s cubic-bezier(0.6, 0, 0.3, 1); }
+.lower.goal.visible, .lower.visible .person { clip-path: inset(-20px); }
+.lower.goal.entering, .lower.entering .person { animation: card-wipe-in 0.5s cubic-bezier(0.6, 0, 0.3, 1) backwards; }
+.lower .person:nth-child(2) { transition-delay: 0.12s; animation-delay: 0.12s; }
+.lower .person:nth-child(3) { transition-delay: 0.24s; animation-delay: 0.24s; }
+.lower .person:nth-child(4) { transition-delay: 0.36s; animation-delay: 0.36s; }
 @keyframes card-wipe-in { from { clip-path: inset(-20px calc(100% + 20px) -20px -20px); } to { clip-path: inset(-20px); } }
 .lower-photo { width: 180px; height: 150px; flex: none; overflow: hidden; clip-path: polygon(20px 0, 100% 0, calc(100% - 32px) 100%, 0 100%); }
 .lower-photo .pl-av { display: flex; align-items: center; justify-content: center; position: relative; width: 100%; height: 100%; font-size: 64px; font-weight: 700; background: transparent !important; }
@@ -83,7 +88,7 @@ body { font-size: 16px; line-height: 1.5; color: #212529; }
 .lower-assists span { font-weight: 700; overflow: hidden; text-overflow: ellipsis; padding: 0 40px 0 14px; }
 
 /* Announcers, interview and announcement: slanted broadcast name panels in the scorebug's black, white and yellow. */
-.lower.announcers, .lower.interview, .lower.announcement { left: 30px; right: 30px; width: auto; height: auto; margin: 0; bottom: 30px; justify-content: center; align-items: stretch; gap: 30px; background: none; box-shadow: none; border-radius: 0; overflow: visible; }
+.lower.announcers, .lower.interview, .lower.announcement { left: 30px; right: 30px; width: auto; height: auto; margin: 0; bottom: 30px; justify-content: center; align-items: stretch; gap: 30px; }
 .person { display: flex; height: 116px; min-width: 0; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.55)); }
 .pbadge { flex: none; width: 122px; display: flex; align-items: center; justify-content: center; padding-right: 6px; background: #000; clip-path: polygon(14px 0, 100% 0, calc(100% - 26px) 100%, 0 100%); }
 .pbadge span { width: 76px; height: 76px; border-radius: 50%; background: #fff; color: #000; display: flex; align-items: center; justify-content: center; padding-right: 4px; font: 700 34px/1 "Figtree", "Titillium Web", sans-serif; letter-spacing: -4px; }

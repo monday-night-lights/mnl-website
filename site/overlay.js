@@ -124,6 +124,8 @@ function draw({ game, period, home, away, goals }) {
 // whichever the scorekeeper has switched on.
 let card = null; // the element, kept so it can slide back out
 let cardShown = '';
+let enteringTimer = 0;
+const ENTER_MS = 1000; // covers the last name panel's wipe
 
 /** A name panel: the MNL badge, a big line, and a strip with a yellow tag and a note under it. */
 const panel = (big, tag, note) => `<div class="person"><div class="pbadge"><span>MNL</span></div><div class="pmain"><h1>${esc(big)}</h1>
@@ -159,7 +161,11 @@ function drawLowerThird(now) {
   const next = JSON.stringify(lower);
   if (next !== cardShown) {
     cardShown = next;
-    card.className = `lower ${lower.type}${card.classList.contains('visible') ? ' visible' : ''}`;
+    // Wipe on when switched on or swapped for another kind, not when the words on it change.
+    const entering = !card.classList.contains('visible') || !card.classList.contains(lower.type);
+    card.className = `lower ${lower.type}${card.classList.contains('visible') ? ' visible' : ''}${entering ? ' entering' : ''}`;
+    clearTimeout(enteringTimer);
+    enteringTimer = setTimeout(() => card.classList.remove('entering'), ENTER_MS);
     card.innerHTML =
       lower.type === 'goal' ? goalHtml(lower, now)
       : lower.type === 'announcers' ? lower.people.map(person).join('')

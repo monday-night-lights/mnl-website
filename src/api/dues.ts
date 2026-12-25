@@ -11,6 +11,7 @@ import { DUES_PK, keys } from '../model/keys.js';
 import { loadPlayers, requireAdmin, requireCaller } from './auth.js';
 import { batchWrite, query, strip } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
+import { createHash } from 'node:crypto';
 import { newId } from './ids.js';
 
 type Params = Record<string, string>;
@@ -176,6 +177,7 @@ const importRoute: Handler = async (event) => {
   const b = parseBody(event);
   const raw = typeof b.text === 'string' ? b.text : '';
   if (!raw.trim()) throw new HttpError(400, 'Paste the balances first');
+  if (/\t(CHARGE|PAYMENT)\t/i.test(raw)) return respond(200, await importLedger(raw, b.commit === true, c.email));
   const label = text(b.label)?.slice(0, 80) ?? 'Balance carried over';
   const date = b.date === undefined || b.date === '' ? today() : b.date;
   if (!isDate(date)) throw new HttpError(400, 'date must be YYYY-MM-DD');
@@ -198,6 +200,42 @@ const importRoute: Handler = async (event) => {
   }
   return respond(200, { committed: b.commit === true, written, rows });
 };
+
+/**
+ * Whole ledger history pasted as tab separated lines: player id, CHARGE or PAYMENT, amount, date, what for, note.
+ * Ids come from the line's content, so pasting the same history twice changes nothing.
+ */
+async function importLedger(raw: string, commit: boolean, by: string) {
+  const lines = raw.split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length > 3000) throw new HttpError(400, 'That is too many lines at once');
+  const known = new Set((await loadPlayers()).map((p) => p.id));
+  const seen = new Map<string, number>();
+  const entries: DuesEntry[] = [];
+  const problems: Array<{ line: string; reason: string }> = [];
+  for (const line of lines) {
+    const [playerId = '', kind = '', amount = '', date = '', label = '', note = ''] = line.split('\t').map((x) => x.trim());
+    if (/^player id$/i.test(playerId)) continue; // the header row
+    const reason = !playerId ? 'No player picked' : !known.has(playerId) ? `No player ${playerId}` : undefined;
+    const cents = parseCents(amount);
+    const k = kind.toUpperCase();
+    if (reason || !cents || (k !== 'CHARGE' && k !== 'PAYMENT') || !isDate(date) || !label) {
+      problems.push({ line: line.slice(0, 120), reason: reason ?? 'Needs a player, CHARGE or PAYMENT, an amount, a YYYY-MM-DD date and what it is for' });
+      continue;
+    }
+    const base = [playerId, k, cents, date, label, note].join('|');
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    const id = `imp-${createHash('sha1').update(`${base}|${n}`).digest('hex').slice(0, 16)}`;
+    entries.push(build(playerId, { kind: k, amountCents: cents, date, label: label.slice(0, 80), ...(note ? { note: note.slice(0, 300) } : {}) }, by, id));
+  }
+  if (commit && !problems.length) await batchWrite(entries.map((e) => ({ ...e, ...keys.dues(e.playerId, e.date, e.id) })));
+  const sum = (kind: string) => entries.filter((e) => e.kind === kind).reduce((t, e) => t + e.amountCents, 0);
+  return {
+    committed: commit && !problems.length,
+    written: commit && !problems.length ? entries.length : 0,
+    ledger: { lines: entries.length + problems.length, ok: entries.length, chargeCents: sum('CHARGE'), paymentCents: sum('PAYMENT'), players: new Set(entries.map((e) => e.playerId)).size, problems: problems.slice(0, 20), problemCount: problems.length },
+  };
+}
 
 export const duesRoutes: Array<[string, string, Handler]> = [
   ['GET', '/me/dues', myDuesRoute],

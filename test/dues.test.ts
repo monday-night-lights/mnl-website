@@ -128,4 +128,24 @@ describe('dues', () => {
     await call('POST', '/admin/dues/import', boss, { text, label: 'Carried over', date: '2026-12-25', commit: true });
     expect((await call('GET', '/me/dues', ann)).body.balanceCents).toBe(131000);
   });
+
+  it('imports a whole ledger history, safely and only once', async () => {
+    const T = '\t';
+    const text = ['Player id', 'Type', 'Amount', 'Date', 'What for', 'Note'].join(T) + '\n' + [
+      ['ann', 'CHARGE', '455', '2024-09-01', 'Fall dues', ''],
+      ['ann', 'PAYMENT', '200', '2024-10-01', 'Payment', 'cash'],
+      ['ann', 'PAYMENT', '200', '2024-10-01', 'Payment', 'cash'],
+      ['bob', 'CHARGE', '100', '2024-09-01', 'Fall dues', ''],
+    ].map((r) => r.join(T)).join('\n');
+    const bad = await call('POST', '/admin/dues/import', boss, { text: text + `\n${['', 'PAYMENT', '5', '2024-10-01', 'x', ''].join(T)}`, commit: true });
+    expect(bad.body.committed).toBe(false);
+    expect(bad.body.ledger.problemCount).toBe(1);
+    expect((await call('GET', '/me/dues', ann)).body.entries).toHaveLength(0);
+    const preview = await call('POST', '/admin/dues/import', boss, { text });
+    expect(preview.body.ledger).toMatchObject({ ok: 4, players: 2, chargeCents: 55500, paymentCents: 40000 });
+    for (let i = 0; i < 2; i++) await call('POST', '/admin/dues/import', boss, { text, commit: true });
+    const mine = await call('GET', '/me/dues', ann);
+    expect(mine.body.entries).toHaveLength(3);
+    expect(mine.body.balanceCents).toBe(5500);
+  });
 });

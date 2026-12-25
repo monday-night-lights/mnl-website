@@ -105,12 +105,21 @@ function addForm(fixed) {
 
 function importForm() {
   const p = st.preview;
-  return `<h2>Import balances</h2><p class="muted">Paste one player per line as <code>name, amount owed</code>, for example from the Balances tab. Names are matched to players by name, nickname or alias. Each becomes a charge, so running it twice does not double up.</p>
+  return `<h2>Import balances</h2><p class="muted">Paste either one player per line as <code>name, amount owed</code>, or the full history copied from the matching sheet's Ledger tab (columns Player id to Note). Names are matched to players by name, nickname or alias. Each becomes a charge, so running it twice does not double up.</p>
     <form class="pf" data-d-import><label>Balances<textarea name="text" rows="8" placeholder="Name, 310">${esc(p?.text || '')}</textarea></label>
     <label>Label<input name="label" value="${esc(p?.label || 'Balance carried over')}" maxlength="80"></label>
     <label>Date<input type="date" name="date" value="${todayISO()}"></label>
-    <p><button class="btn" type="submit" data-d-preview>Preview</button>${p?.rows.some((r) => r.status === 'OK') ? ' <button class="btn primary" type="submit" data-d-commit>Import the matched lines</button>' : ''}</p></form>
-    ${p ? `<div class="card"><table><tbody>${p.rows.map((r) => `<tr><td class="l">${esc(r.name)}</td><td>${r.status === 'OK' ? `${esc(r.displayName)} ${money(r.amountCents)}` : `<span class="tag bad">${{ NO_MATCH: 'No player found', AMBIGUOUS: 'More than one match', BAD_LINE: 'Skipped' }[r.status]}</span>`}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+    <p><button class="btn" type="submit" data-d-preview>Preview</button>${(p?.ledger ? p.ledger.ok > 0 && !p.ledger.problemCount : p?.rows.some((r) => r.status === 'OK')) ? ' <button class="btn primary" type="submit" data-d-commit>Import the matched lines</button>' : ''}</p></form>
+    ${p?.ledger ? ledgerPreview(p.ledger) : ''}${p && !p.ledger ? `<div class="card"><table><tbody>${p.rows.map((r) => `<tr><td class="l">${esc(r.name)}</td><td>${r.status === 'OK' ? `${esc(r.displayName)} ${money(r.amountCents)}` : `<span class="tag bad">${{ NO_MATCH: 'No player found', AMBIGUOUS: 'More than one match', BAD_LINE: 'Skipped' }[r.status]}</span>`}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+}
+
+function ledgerPreview(l) {
+  return `<div class="card"><table><tbody>
+    <tr><td class="l">Entries ready</td><td>${l.ok} for ${l.players} players</td></tr>
+    <tr><td class="l">Charges</td><td>${money(l.chargeCents)}</td></tr><tr><td class="l">Payments</td><td>${money(l.paymentCents)}</td></tr>
+    <tr><td class="l">Owed after import</td><td>${money(l.chargeCents - l.paymentCents)}</td></tr>
+    ${l.problems.map((x) => `<tr><td class="l">${esc(x.line)}</td><td><span class="tag bad">${esc(x.reason)}</span></td></tr>`).join('')}
+    ${l.problemCount > l.problems.length ? `<tr><td class="l muted" colspan="2">and ${l.problemCount - l.problems.length} more with problems</td></tr>` : ''}</tbody></table></div>`;
 }
 
 function drawPlayer() {
@@ -142,10 +151,11 @@ document.addEventListener('submit', async (e) => {
       const body = { text: f.get('text'), label: f.get('label'), date: f.get('date') };
       const r = await call('POST', '/admin/dues/import', { ...body, commit });
       if (commit) {
-        toast(`Imported ${r.written} balances`);
+        if (!r.committed) throw new Error('Some lines have problems. Fix them in the sheet and paste again.');
+        toast(`Imported ${r.written} entries`);
         st.preview = null;
         st.mode = 'list';
-      } else st.preview = { ...body, rows: r.rows };
+      } else st.preview = { ...body, rows: r.rows, ledger: r.ledger };
     }
     await refresh();
     draw();

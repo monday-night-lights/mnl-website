@@ -148,3 +148,14 @@ export function seriesInfo(game, games, names = {}) {
   else if (bestOf > 1 && !over && hi !== null && wins[hi] === need - 1 && winnerOf(game) === null) status += ` · ${nm(hi)} can clinch`;
   return { round, isFinals: isFinalsRound(round), bestOf, gameNumber, wins, leaderId: hi, over, winnerId: over ? hi : null, text: bestOf === 1 ? `${round} · Single game` : `${round} · Best of ${bestOf} · Game ${Math.min(gameNumber, bestOf)}`, status };
 }
+
+const STAT_WORDS = { goals: 'goals', assists: 'assists', points: 'points', gp: 'games played', w: 'wins', so: 'shutouts' };
+
+/** One line for a milestone from /games/:id/milestones, e.g. "2 goals away from 100 career goals". */
+export function milestoneText(m) {
+  const one = m.needed === 1;
+  const word = m.stat === 'gp' ? (one ? 'game' : 'games') : STAT_WORDS[m.stat].replace(/s$/, one ? '' : 's');
+  const goal = m.stat === 'gp' ? `${m.target} career games` : `${m.target} career ${STAT_WORDS[m.stat]}`;
+  const have = m.stat === 'gp' ? `${m.current} games so far` : `${m.current} so far`;
+  return { need: `${m.needed} ${word} from ${goal}`, have };
+}

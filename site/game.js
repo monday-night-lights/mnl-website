@@ -1,7 +1,7 @@
 // Game page: a preview before the game, the box score after it.
 // Plain JavaScript, no build step. Called from app.js with a few shared helpers.
 
-import { matchupNotes, lastMeeting, seriesInfo, roundName, TWITCH_URL } from './matchup.js';
+import { matchupNotes, lastMeeting, milestoneText, seriesInfo, roundName, TWITCH_URL } from './matchup.js';
 import { teamLogo, playerAvatar } from './teams.js';
 
 const ordinal = (n) => {
@@ -257,9 +257,12 @@ export async function pageGame(ctx, gameId) {
   const view = (id) => { const r = rankOf[id]; return { id, name: tn(id), rank: r ? r.rank : 99, points: r ? r.points : 0, streak: r ? r.streak || 0 : 0 }; };
   const notes = matchupNotes(view(g.awayTeamId), view(g.homeTeamId), { playoffTeams: season ? season.playoffTeams : 0, inSeason: rows.some((r) => r.gamesRemaining > 0), meeting: lastMeeting(games, g.awayTeamId, g.homeTeamId, g.date) });
   const watch4 = notes.length ? `<h2>What to watch</h2><div class="card gm-pad">${notes.map((n) => `<div class="gm-note"><b>${esc(n.tag)}.</b> ${esc(n.text)}</div>`).join('')}</div>` : '';
+  const ms = await api(`/games/${g.id}/milestones`).then((r) => r.milestones || []).catch(() => []);
+  const milestoneHtml = ms.length ? `<h2>Milestone watch</h2><div class="card gm-pad">${ms.map((m) => { const t = milestoneText(m); return `<div class="gm-note"><a href="#/player/${esc(m.playerId)}"><b>${esc(m.displayName)}</b></a> (${esc(tn(m.teamId))}) is ${esc(t.need)}. <span class="muted">${esc(t.have)}</span></div>`; }).join('')}</div>` : '';
   app.innerHTML = `${scoreboard}
     ${ser ? `<div class="po-banner"><span class="po-pill">Playoffs</span><b>${esc(ser.text)}</b><span>${esc(ser.status)}</span>${ser.isFinals ? `<span class="po-stream">The Finals stream live on Twitch${final ? '' : ` &middot; <a class="uline" href="${TWITCH_URL}" target="_blank" rel="noopener">Watch on Twitch</a>`}</span>` : ''}</div>` : ''}
     ${watch4}
+    ${milestoneHtml}
     <h2>Matchup</h2>${compare}
     <h2>Players to watch</h2>
     <div class="gm-sw">${tabsHtml(g, tn, esc)}<div class="gm-cols"><div class="gm-col side-away"><h3>${teamLink(g.awayTeamId)}</h3>${watch(g.awayTeamId)}</div><div class="gm-col side-home"><h3>${teamLink(g.homeTeamId)}</h3>${watch(g.homeTeamId)}</div></div>

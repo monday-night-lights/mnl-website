@@ -16,6 +16,7 @@ import { PREFERRED_POSITIONS, SKATE_DAYS } from '../model/types.js';
 import { keys, prefixes } from '../model/keys.js';
 import { scoreFromLines } from '../engine/scores.js';
 import { aggregatePlayerStats, skaterOrder, type PlayerStats } from '../engine/player-stats.js';
+import { milestonesFor, sortMilestones } from '../engine/milestones.js';
 import { applyEvents, possibleDuplicateGoals, score } from '../engine/plays.js';
 import { isSubFor } from '../engine/roster.js';
 import { computeStandings } from '../engine/standings.js';
@@ -269,6 +270,25 @@ const gameRoute: Handler = async (_e, { id }) => {
     possibleDuplicates: possibleDuplicateGoals(plays).map(([a, b]) => [a.id, b.id]),
     lastEventId: events.length ? strip(events[events.length - 1]!).eventId : null,
   });
+};
+
+/** Career milestones the players on a game's two teams are close to, for the game preview. */
+const gameMilestonesRoute: Handler = async (_e, { id }) => {
+  const game = await loadGame(id!);
+  const body = await cached(`game:${id}:milestones`, PLAYER_CACHE_SECONDS * 1000, async () => {
+    if (game.status === 'FINAL') return { milestones: [] };
+    const [stints, season] = await Promise.all([query<RosterStint>(`SEASON#${game.seasonId}`, { prefix: prefixes.stints }), getSeason(game.seasonId)]);
+    const mine = stints.filter((s) => (s.teamId === game.homeTeamId || s.teamId === game.awayTeamId) && !s.endDate);
+    const type = season.type === 'SPRING' ? 'SPRING' : 'FALL';
+    const found = await Promise.all(
+      mine.map(async (s) => {
+        const p = await cached(`player:${s.playerId}`, PLAYER_CACHE_SECONDS * 1000, () => buildPlayer(s.playerId));
+        return milestonesFor(s.playerId, s.teamId, p.career[type].regular?.rostered ?? null, s.position === 'GOALIE').map((m) => ({ ...m, displayName: p.player.displayName }));
+      }),
+    );
+    return { milestones: sortMilestones(found.flat()) };
+  });
+  return respond(200, body, PLAYER_CACHE_SECONDS);
 };
 
 /** Polling: only events newer than the last one a phone has seen. */
@@ -777,6 +797,7 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['GET', '/players', listPlayersRoute],
   ['GET', '/players/:id', playerRoute],
   ['GET', '/games/:id', gameRoute],
+  ['GET', '/games/:id/milestones', gameMilestonesRoute],
   ['GET', '/games/:id/events', eventsRoute],
   ['GET', '/seasons/:id/stars', starNightsRoute],
   ['GET', '/seasons/:id/stars/:date', starNightRoute],

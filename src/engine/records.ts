@@ -1,7 +1,7 @@
 /**
  * The record book: single-game, season and career records, franchise honours and team rivalries.
  *
- * Pure functions over data already loaded by the API. Fall and Spring are never mixed, and
+ * Pure functions over data already loaded by the API. Only Fall seasons count (Spring is left out entirely), and
  * rostered and sub stats are never mixed. Old seasons that only have season totals (no game log)
  * count toward season and career records but cannot have single-game player records; the
  * coverage block says which seasons are which so the page can be honest about it.
@@ -491,5 +491,6 @@ export function buildRecordBook(all: RecordSeason[], lk: Lookup) {
       rivalries: rivalryRecords(ss, lk, min.rivalryGames),
     };
   };
-  return { fall: scope('FALL'), spring: scope('SPRING') };
+  // Spring is tracked on its own and never counts toward league records.
+  return { fall: scope('FALL') };
 }

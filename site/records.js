@@ -1,6 +1,6 @@
 // Record book: single-game, season and career records, franchise honours and team rivalries.
 // Plain JavaScript, no build step. Data comes from GET /records (see src/engine/records.ts).
-// URL: #/records/<fall|spring>/<game|season|career|teams|rivalries>[/playoffs][/subs]
+// URL: #/records/fall/<game|season|career|teams|rivalries>[/playoffs][/subs]. Only Fall counts toward records.
 
 const TABS = [
   ['game', 'Single game'],
@@ -24,7 +24,7 @@ export function pageRecordsHash({ scope = 'fall', tab = 'game', playoffs = false
 
 export async function pageRecords(ctx, a, b, c, d) {
   const { app, api, esc, shortDate } = ctx;
-  const scope = a === 'spring' ? 'spring' : 'fall';
+  const scope = 'fall';
   const tab = TABS.some(([k]) => k === b) ? b : 'game';
   const flags = [c, d];
   const playoffs = flags.includes('playoffs');
@@ -35,7 +35,6 @@ export async function pageRecords(ctx, a, b, c, d) {
   const go = (o) => pageRecordsHash({ scope, tab, playoffs, subs, ...o });
   const seg = (label, items) => `<div class="seg" role="group" aria-label="${esc(label)}">${items.map(([text, hash, on]) => `<button type="button" data-go="${esc(hash)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${esc(text)}</button>`).join('')}</div>`;
   const controls = [
-    seg('League', [['Fall', go({ scope: 'fall' }), scope === 'fall'], ['Spring', go({ scope: 'spring' }), scope === 'spring']]),
     ['game', 'career'].includes(tab) ? seg('Games', [['Regular season', go({ playoffs: false }), !playoffs], ['Playoffs', go({ playoffs: true }), playoffs]]) : '',
     ['game', 'season', 'career'].includes(tab) ? seg('Players', [['Players', go({ subs: false }), !subs], ['Subs', go({ subs: true }), subs]]) : '',
   ].join('');
@@ -58,7 +57,6 @@ export async function pageRecords(ctx, a, b, c, d) {
           .join('')}</tbody></table></div>`
       : '';
   const grid = (cards) => `<div class="grid rb-grid">${cards.join('')}</div>`;
-  const nothing = (what) => `<p class="muted">${esc(what)}</p>`;
 
   const min = cov.minimums;
   let body = '';
@@ -107,8 +105,7 @@ export async function pageRecords(ctx, a, b, c, d) {
       card('Longest losing streak', book.season.streaks.loseStreak),
     ]);
     const f = book.franchises;
-    body += `<h2 class="rb-h">${scope === 'fall' ? 'Franchises' : 'Teams'}, all time</h2>` + grid([card('Most championships', f.titles), card('Most finals appearances', f.finals), card('Most first place regular seasons', f.presidents), card('Most regular season wins', f.wins)]);
-    if (scope === 'spring') body += nothing('Spring teams are new every season, so these are one season each.');
+    body += `<h2 class="rb-h">Franchises, all time</h2>` + grid([card('Most championships', f.titles), card('Most finals appearances', f.finals), card('Most first place regular seasons', f.presidents), card('Most regular season wins', f.wins)]);
   } else {
     const r = book.rivalries;
     const rivalCard = (title, list, line) =>
@@ -132,7 +129,7 @@ export async function pageRecords(ctx, a, b, c, d) {
   if (tab === 'game' && cov.totalsOnly.length) notes.push(`Single-game player records start with ${cov.gameLog[0] || 'the first season with a game log'}. ${joinNames(cov.totalsOnly)} only kept season totals, so no single game from them can set a player record (team scores are still counted).`);
   if (tab === 'season' || tab === 'career') notes.push(`${joinNames(cov.totalsOnly)} only kept season totals. They count toward season and career counting stats, but not per-game rates. Games played there are taken as every team game for players on a roster.`);
   if (['season', 'teams'].includes(tab) && cov.inProgress.length) notes.push(`${joinNames(cov.inProgress)} is still in progress, so its team season records and streaks are left out until it is finished.`);
-  notes.push(scope === 'fall' ? 'Fall seasons only.' : 'Spring seasons only. They are tracked on their own and never mix with Fall.');
+  notes.push('Fall seasons only. Spring is tracked on its own and does not count toward records.');
   if (subs) notes.push('Subs are ranked among subs only.');
 
   app.innerHTML = `<h1>Records</h1><div class="bar">${controls}</div>${chips}${body}<p class="muted rb-foot">${notes.map(esc).join(' ')}</p>`;

@@ -42,12 +42,12 @@ for (const i of items) table.set(k(i.PK, i.SK), i);
 
 
 describe('record book', () => {
-  it('keeps Fall and Spring, and rostered and sub, apart', async () => {
+  it('counts only Fall, and keeps rostered and sub apart', async () => {
     const r = await get('/records');
     expect(r.status).toBe(200);
     const { fall, spring } = r.body;
+    expect(spring).toBeUndefined();
     expect(fall.coverage.seasons.every((n: string) => n.startsWith('Fall'))).toBe(true);
-    expect(spring.coverage.seasons.every((n: string) => n.startsWith('Spring'))).toBe(true);
     const rostered = new Set(fall.career.regular.players.goals.map((e: { playerId: string }) => e.playerId));
     expect(fall.career.regular.subs.goals.every((e: { value: number }) => e.value < fall.career.regular.players.goals[0].value)).toBe(true);
     expect(rostered.size).toBeGreaterThan(0);

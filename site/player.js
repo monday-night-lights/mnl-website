@@ -7,6 +7,7 @@ import { positionLabel, dayName } from './profile.js';
 import { wirePhoto } from './photo.js';
 import { wireNicknames } from './nick.js';
 import { awardsShelf } from './awards.js';
+import { subscribeButton } from './calendar.js';
 
 const ZERO = () => ({ gp: 0, goals: 0, assists: 0, points: 0, pim: 0, gs: 0, w: 0, l: 0, ga: 0, so: 0 });
 const add = (a, b) => Object.fromEntries(Object.keys(ZERO()).map((k) => [k, (a[k] || 0) + (b?.[k] || 0)]));
@@ -78,6 +79,7 @@ export async function pagePlayer(ctx, id) {
       ${isGm ? `<div class="pp-sub">${isGm ? '<span class="pp-gm" title="General manager: drafts and runs the team">GM</span>' : ''}</div>` : ''}
       ${details.length ? `<dl class="pp-bio">${details.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
       ${aka.length ? `<p class="muted pp-aka">Also listed as ${esc(aka.join(', '))}</p>` : ''}
+      ${teamId ? `<p class="pp-cal">${subscribeButton(`/calendar/players/${encodeURIComponent(id)}.ics`, { title: `Subscribe: ${p.displayName}'s games`, note: 'Their team\'s games. Add it once and it follows trades and future seasons.', alerts: true })}</p>` : ''}
       ${own ? `<p class="pp-edit"><a href="#/signin">${details.length ? 'Edit your details' : 'Add your position, shoots, goal song and more'}</a></p>` : ''}
     </div></header></div></div>`;
   if (!data.seasons.length) {

@@ -714,3 +714,9 @@ body.has-hero main { padding-top: 0; }
 .good { color: var(--good); }
 .dues-alert span { flex: 1 1 auto; }
 .dues-alert a { white-space: nowrap; }
+
+.cal-links { display: inline-flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.cal-links .btn { text-decoration: none; }
+.cal-body { padding: 14px 16px 18px; }
+.cal-alert { display: flex; align-items: center; gap: 10px; margin: 8px 0 12px; font-weight: 600; }
+.pp-cal { margin: 10px 0 0; }

@@ -20,6 +20,7 @@ import { pageAdmin } from './admin.js';
 import { pageDues, pageDuesAdmin, duesAlert } from './dues.js';
 import { pageSeasons } from './seasons.js';
 import { pageScheduleBuilder } from './schedule-admin.js';
+import { subscribeButton } from './calendar.js';
 import { pageAwards } from './awards.js';
 import { pageRecords } from './records.js';
 import { pageAwardsAdmin } from './awards-admin.js';
@@ -251,6 +252,7 @@ async function pageSchedule(id, mode = {}) {
     <div class="bar one-line">${seasonPicker(seasons, season, 'schedule')}
       ${hasPlayoffs ? `<button class="flip" data-go="${link({ playoffs: !mode.playoffs, team: teamFilter })}">${mode.playoffs ? 'Playoffs' : 'Regular season'} \u21C6</button>` : ''}
       <select data-team-filter="${esc(link({ playoffs: mode.playoffs }))}" aria-label="Team"><option value="">All teams</option>${teamOptions.map(([tid, n]) => `<option value="${esc(tid)}"${tid === teamFilter ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+    <div class="bar">${subscribeButton('/calendar/league.ics', { title: 'Subscribe: all teams', note: "Every team's games. They update on their own. For just one player's games, with an optional reminder, open their player page." })}</div>
     ${list.length || slotItems.length ? `<div class="bar"><span class="seg" id="view-seg"><button type="button" data-view="up">Upcoming</button><button type="button" data-view="res">Results</button></span></div><div id="sched-list"></div>` : '<p class="muted">No games for this selection.</p>'}`;
   const seg = document.getElementById('view-seg');
   if (!seg) return;

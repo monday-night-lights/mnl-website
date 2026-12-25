@@ -52,6 +52,7 @@ import { franchiseRoutes } from './franchise.js';
 import { recordsRoutes } from './records.js';
 import { fantasyRoutes } from './fantasy.js';
 import { pickemRoutes } from './pickems.js';
+import { calendarRoutes } from './calendar.js';
 import { broadcastRoutes, streamState } from './broadcast.js';
 
 type Params = Record<string, string>;
@@ -829,6 +830,7 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ...fantasyRoutes,
   ...pickemRoutes,
   ...broadcastRoutes,
+  ...calendarRoutes,
 ];
 
 export function match(method: string, path: string): { handler: Handler; params: Params } | 'METHOD' | undefined {

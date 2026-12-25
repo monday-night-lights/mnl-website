@@ -209,7 +209,7 @@ export async function pageHome(ctx) {
     };
     const slate = document.getElementById('slate');
     // Game nights are Mondays: the coming night is "Next Week's Games" until the day before, then "This Week's Games".
-    const upTitle = upcoming && daysBetween(todayIso, upcoming.date) <= 1 ? "This Week's Games" : "Next Week's Games";
+    const upTitle = upcoming && daysBetween(todayIso, upcoming.date) <= 1 ? "This Week's Games" : upcoming && daysBetween(todayIso, upcoming.date) > 8 ? 'Upcoming Games' : "Next Week's Games";
     // The two titles move together: on game day (and the day before) the games are "This Week's" and the scores "Last Week's".
     const gameWeek = upcoming && daysBetween(todayIso, upcoming.date) <= 1;
     const lastTitle = gameWeek ? "Last Week's Scores" : last && daysBetween(last.date, todayIso) <= 7 ? "This Week's Scores" : 'Latest Scores';

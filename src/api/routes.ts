@@ -290,10 +290,19 @@ async function saveGame(game: Game) {
   forgetCached('player:');
 }
 
+/** Today's date in the league's time zone (YYYY-MM-DD). */
+const todayET = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+
+/** A game only goes live on its own night or later; setting a lineup ahead of time must not make it LIVE. */
+const goLive = async (game: Game) => {
+  if (game.status === 'SCHEDULED' && game.date <= todayET()) await saveGame({ ...game, status: 'LIVE' });
+};
+
 const startRoute: Handler = async (event, { id }) => {
   await requireCaller(event);
   const game = await openGame(id!);
-  if (game.status === 'SCHEDULED') await saveGame({ ...game, status: 'LIVE' });
+  if (game.date > todayET()) throw new HttpError(409, `This game is on ${game.date}. It can be started on game night.`, 'GAME_NOT_YET');
+  await goLive(game);
   return respond(200, { game: { ...game, status: 'LIVE' } });
 };
 
@@ -306,7 +315,7 @@ const setLineupRoute: Handler = async (event, { id }) => {
   const role = b.role === 'GOALIE' ? 'GOALIE' : 'SKATER';
   if (teamId !== game.homeTeamId && teamId !== game.awayTeamId) throw new HttpError(400, 'teamId is not in this game');
   if (!playerId || !(await getItem<Player>(keys.player(playerId)))) throw new HttpError(404, `No player ${playerId}`);
-  if (game.status === 'SCHEDULED') await saveGame({ ...game, status: 'LIVE' });
+  await goLive(game);
 
   const stints = await query<RosterStint>(`SEASON#${game.seasonId}`, { prefix: prefixes.stints });
   const existing = await query<Lineup>(`GAME#${id}`, { prefix: prefixes.lineups });
@@ -347,7 +356,8 @@ const addEventRoute: Handler = async (event, { id }) => {
   const b = parseBody(event);
   const kind = b.kind;
   if (kind !== 'ADD' && kind !== 'EDIT' && kind !== 'DELETE') throw new HttpError(400, 'kind must be ADD, EDIT or DELETE');
-  if (game.status === 'SCHEDULED') await saveGame({ ...game, status: 'LIVE' });
+  if (game.date > todayET()) throw new HttpError(409, `This game is on ${game.date}. Plays can be added on game night.`, 'GAME_NOT_YET');
+  await goLive(game);
 
   const eventId = newId();
   const base = { eventId, gameId: game.id, enteredBy: who(caller), enteredAt: new Date().toISOString() };

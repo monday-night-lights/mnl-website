@@ -72,7 +72,7 @@ describe('record book', () => {
 
   it('uses minimums for rate records and leaves unfinished seasons out of team records', async () => {
     const { fall } = (await get('/records')).body;
-    for (const e of fall.career.regular.players.pointsPerGame) expect(Number(/in (\d+) GP/.exec(e.detail)![1])).toBeGreaterThanOrEqual(50);
+    for (const e of fall.career.regular.players.pointsPerGame) expect(Number(/in (\d+) GP/.exec(e.detail)![1])).toBeGreaterThanOrEqual(10);
     expect(fall.coverage.inProgress).toContain('Fall 2026');
     for (const e of fall.season.teams.pointsPct) expect(e.seasonName).not.toBe('Fall 2026');
   });

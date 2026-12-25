@@ -48,15 +48,12 @@ export interface RecordEntry {
   seasons?: number;
 }
 
-/**
- * Minimums so a lucky short stint cannot hold a rate record. Season ones are a share of the season's team games
- * (Fall seasons run 18 to 20 games, Spring seasons about 9 to 12); career and rivalry ones depend on the season type.
- */
+/** Minimums so a lucky short stint cannot hold a rate record: games played (skaters) or started (goalies), season and career. */
 export const MIN = {
-  seasonPpgShare: 0.6,
-  seasonGoalieShare: 0.5,
+  seasonPpgGp: 10,
+  seasonGoalieGs: 10,
   teamSeasonGp: 8,
-  career: { FALL: { ppgGp: 50, goalieGs: 40, rivalryGames: 8 }, SPRING: { ppgGp: 30, goalieGs: 20, rivalryGames: 3 } },
+  career: { FALL: { ppgGp: 10, goalieGs: 10, rivalryGames: 8 }, SPRING: { ppgGp: 10, goalieGs: 10, rivalryGames: 3 } },
 };
 type Mins = (typeof MIN.career)[SeasonType];
 const TOP = 10;
@@ -193,7 +190,6 @@ function goalieIds(ss: RecordSeason[]) {
 type Pick = (t: Totals) => number;
 
 function playerSeasonRecords(ss: RecordSeason[], which: 'rostered' | 'sub', lk: Lookup) {
-  const teamGames = (s: RecordSeason) => Math.max(0, ...s.standings.map((r) => r.gp));
   const goalies = goalieIds(ss);
   type Row = { playerId: string; s: RecordSeason; t: Totals };
   const rows: Row[] = [];
@@ -223,7 +219,7 @@ function playerSeasonRecords(ss: RecordSeason[], which: 'rostered' | 'sub', lk: 
     pim: top(skaters, (t) => t.pim, gp),
     // Only seasons with a real game log know who played each game.
     pointsPerGame: rankEntries(
-      skaters.filter((r) => r.s.lines.length > 0 && r.t.gp >= Math.max(5, MIN.seasonPpgShare * teamGames(r.s))).map((r) => make(r, r.t.points / r.t.gp, `${r.t.points} PTS in ${r.t.gp} GP`)),
+      skaters.filter((r) => r.s.lines.length > 0 && r.t.gp >= MIN.seasonPpgGp).map((r) => make(r, r.t.points / r.t.gp, `${r.t.points} PTS in ${r.t.gp} GP`)),
     ),
   };
   const gk = rows.filter((r) => goalies.has(r.playerId) && r.t.gs > 0);
@@ -232,7 +228,7 @@ function playerSeasonRecords(ss: RecordSeason[], which: 'rostered' | 'sub', lk: 
     goalieWins: top(gk, (t) => t.w, (r) => `${r.t.w}-${r.t.l}`),
     goalieShutouts: top(gk, (t) => t.so, (r) => `${r.t.gs} GS`),
     goalieGaa: rankEntries(
-      gk.filter((r) => r.t.gs >= Math.max(4, MIN.seasonGoalieShare * teamGames(r.s))).map((r) => make(r, r.t.ga / r.t.gs, `${r.t.gs} GS`)),
+      gk.filter((r) => r.t.gs >= MIN.seasonGoalieGs).map((r) => make(r, r.t.ga / r.t.gs, `${r.t.gs} GS`)),
       true,
     ),
   };
@@ -556,7 +552,7 @@ export function buildRecordBook(all: RecordSeason[], lk: Lookup) {
         gameLog: gameLog.map((s) => s.season.name),
         totalsOnly: totalsOnly.map((s) => s.season.name),
         inProgress: ss.filter((s) => s.inProgress).map((s) => s.season.name),
-        minimums: { seasonPpgShare: MIN.seasonPpgShare, seasonGoalieShare: MIN.seasonGoalieShare, teamSeasonGp: MIN.teamSeasonGp, ...min },
+        minimums: { seasonPpgGp: MIN.seasonPpgGp, seasonGoalieGs: MIN.seasonGoalieGs, teamSeasonGp: MIN.teamSeasonGp, ...min },
       },
       singleGame: { regular: singleGame('REGULAR'), playoffs: singleGame('PLAYOFF') },
       season: { players: playerSeasonRecords(ss, 'rostered', lk), subs: playerSeasonRecords(ss, 'sub', lk), teams: teamSeasonRecords(ss, lk), streaks: streakRecords(ss, lk) },

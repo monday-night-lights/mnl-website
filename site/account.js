@@ -5,6 +5,7 @@ import { me, call, forgetMe, API } from './api-auth.js';
 import { POSITIONS, DAYS } from './profile.js';
 import { playerAvatar } from './teams.js';
 import { wirePhoto } from './photo.js';
+import { subscribeLinks } from './calendar.js';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -69,7 +70,8 @@ async function drawProfile() {
   // One row per night. With nothing saved yet, Monday starts ticked with MNL and the player's team.
   const night = (code) => saved.find((n) => n.day === code) || (!saved.length && code === 'MON' ? { day: 'MON', location: 'MNL', team: defaultTeam } : null);
   const picked = new Set(pr.positions || []);
-  box.innerHTML = `<h2>Your details</h2><p class="muted">Shown on your public player page. All optional.</p>
+  const cal = `<div class="pf-set"><h2>My game calendar</h2><p class="muted">Add it once and your games stay up to date all season, through trades and into future seasons.</p>${subscribeLinks(`/calendar/players/${who.player.id}.ics`)}</div>`;
+  box.innerHTML = `${cal}<h2>Your details</h2><p class="muted">Shown on your public player page. All optional.</p>
     <div class="pf-set pf-photo"><h2>Photo</h2><div class="pp-photo">${playerAvatar({ playerId: who.player.id, name: who.player.displayName, size: 'lg' }, esc)}
       <button type="button" class="pp-photo-btn" data-photo-pick>Change photo</button><button type="button" class="pp-photo-btn alt" data-photo-remove>Remove</button><input type="file" accept="image/*" hidden data-photo-file></div></div>
     <form class="pf" id="pf">

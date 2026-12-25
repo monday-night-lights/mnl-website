@@ -79,6 +79,11 @@ function showBanner(side, goal) {
   const word = goal.hatTrick ? 'Hat Trick' : 'Goal';
   banner.classList.toggle('hat', !!goal.hatTrick);
   banner.querySelector('h1').innerHTML = [...word].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+  // A short team name makes a narrow row: size the word down until it fits between the white lines.
+  const h1 = banner.querySelector('h1');
+  h1.style.fontSize = '';
+  const room = banner.offsetWidth - 230;
+  for (let size = parseFloat(getComputedStyle(h1).fontSize); h1.offsetWidth - parseFloat(getComputedStyle(h1).paddingLeft) > room && size > 24; ) h1.style.fontSize = `${--size}px`;
   banners[side] = { goalId: goal.id, timer: setTimeout(() => hideBanner(side), BANNER_MS) };
   void banner.offsetWidth; // restart the animation when the same team scores again
   banner.classList.add('visible');

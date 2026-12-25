@@ -43,7 +43,8 @@ body { font-size: 16px; line-height: 1.5; color: #212529; }
 .goal-banner .s3 { right: 40px; width: 16px; background: rgba(255, 255, 255, 0.75); }
 .goal-banner .s4 { right: -20px; width: 46px; background: #0b0d11; }
 .goal-banner img { position: absolute; left: 42px; top: 5px; height: 50px; width: 66px; object-fit: contain; }
-.goal-banner h1 { display: flex; margin: 0; padding-left: 60px; color: #fff; font-size: 56px; line-height: 1; font-weight: 900; font-style: italic; text-shadow: 0 3px 4px rgba(0, 0, 0, 0.65); }
+/* 100px of padding centers the word between the two white lines (.s2 and .s3). */
+.goal-banner h1 { display: flex; margin: 0; padding-left: 100px; color: #fff; font-size: 56px; line-height: 1; font-weight: 900; font-style: italic; text-shadow: 0 3px 4px rgba(0, 0, 0, 0.65); }
 .goal-banner h1 span { display: inline-block; padding: 0 5px; font-weight: inherit; }
 .goal-banner.hat h1 { font-size: 42px; }
 .goal-banner.hat h1 span { padding: 0 2px; }

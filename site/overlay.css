@@ -1,44 +1,68 @@
-/* Stream overlay. Carries over the look of the old broadcast scorebug, including the Bootstrap
-   defaults it was built on, so keep sizes as they are: OBS scenes are laid out around them. */
+/* Stream overlay. The scorebug keeps the footprint of the old broadcast one (750 x 128, 40px in from the
+   corner), including the Bootstrap defaults it was built on: OBS scenes are laid out around it. */
 *, *::before, *::after { box-sizing: border-box; }
 * { font-family: "Titillium Web", "Open Sans", "Helvetica Neue", sans-serif; text-transform: uppercase; font-weight: 500; }
 html, body { margin: 0; background: transparent; overflow: hidden; }
 body { font-size: 16px; line-height: 1.5; color: #212529; }
 
-.score-overlay { width: 750px; height: 128px; border-radius: 2px; margin: 40px 0 0 40px; display: flex; }
+/* Scorebug: the slanted shape of the name panels. Every slanted edge leans 28px over the 128px height. */
+.score-overlay { width: 750px; height: 128px; margin: 40px 0 0 40px; display: flex; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.55)); }
 .score-overlay[hidden] { display: none; }
-.logo-wrap { background: #000; padding: 20px; border-radius: 7px 0 0 7px; }
-.logo-wrap .badge { height: 90px; width: 90px; border-radius: 100px; background: #fff; text-align: center; padding-top: 6px; }
-.logo-wrap .badge span { color: #000; font-size: 49px; line-height: 1.5; font-weight: 700; position: relative; left: -2px; font-family: "Figtree", "Titillium Web", sans-serif; letter-spacing: -5px; }
+.logo-wrap { background: #000; padding: 19px 36px 19px 22px; clip-path: polygon(14px 0, 100% 0, calc(100% - 26px) 100%, 0 100%); }
+.logo-wrap .badge { height: 90px; width: 90px; border-radius: 100px; background: #fff; display: flex; align-items: center; justify-content: center; padding-right: 4px; }
+.logo-wrap .badge span { color: #000; font-size: 42px; line-height: 1; font-weight: 700; font-family: "Figtree", "Titillium Web", sans-serif; letter-spacing: -4px; }
 
-.scores { min-width: 400px; display: flex; flex-direction: column; }
-.team { display: flex; position: relative; align-items: center; height: 50%; font-size: 36px; }
-.name-container { display: flex; align-items: center; padding: 0 24px 0 14px; gap: 14px; }
-.logo-wrapper { height: 64px; width: 64px; padding: 5px; display: flex; align-items: center; justify-content: center; }
+.scores { min-width: 400px; margin-left: -20px; display: flex; flex-direction: column; border-top: 5px solid #ffea2b; clip-path: polygon(28px 0, 100% 0, calc(100% - 28px) 100%, 0 100%); }
+.team { display: flex; position: relative; align-items: center; height: 50%; font-size: 36px; border-bottom: 1px solid rgba(0, 0, 0, 0.45); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.22)); }
+.name-container { display: flex; align-items: center; padding: 0 24px 0 34px; gap: 14px; }
+.logo-wrapper { height: 56px; width: 60px; padding: 3px; display: flex; align-items: center; justify-content: center; }
 .logo-wrapper img { max-height: 100%; max-width: 100%; }
-.outlined, .name, .goals, .period, .series { font-weight: 700; color: #fff; -webkit-text-stroke: 1px #000; }
-.name { white-space: nowrap; }
-.score-container { margin-left: auto; align-self: stretch; flex: 0 0 100px; background: rgba(0, 0, 0, 0.5); display: flex; align-items: center; justify-content: center; }
+.name, .goals, .period, .series { color: #fff; font-style: italic; font-weight: 900; }
+.name { font-size: 34px; white-space: nowrap; text-shadow: 0 0 3px rgba(0, 0, 0, 0.6), 0 2px 3px rgba(0, 0, 0, 0.6); }
+.goals { font-size: 42px; }
+/* The two score boxes sit on one continuous slant: the top one starts half a lean further right. */
+.score-container { margin-left: auto; align-self: stretch; flex: 0 0 112px; display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, #2b323d, #0b0d11); }
+.team[data-side="away"] .score-container { padding-left: 10px; clip-path: polygon(28px 0, 100% 0, 100% 100%, 14px 100%); }
+.team[data-side="home"] .score-container { padding-right: 18px; clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%); }
 
-.period-series { height: 100%; width: 120px; background: #000; border-radius: 0 7px 7px 0; text-align: center; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+.period-series { height: 100%; width: 140px; margin-left: -24px; background: linear-gradient(180deg, #2b323d, #0b0d11); border-top: 5px solid #ffea2b; text-align: center; display: flex; flex-direction: column; justify-content: space-between; align-items: center; clip-path: polygon(28px 0, 100% 0, calc(100% - 28px) 100%, 0 100%); }
 .period, .series, .pp { height: 50%; }
-.period { padding: 7px; font-size: 35px; }
-.series { font-size: 20px; line-height: 1.5; }
-.pp { width: 100%; padding: 11px; background: yellow; color: #000; font-size: 25px; font-weight: 700; white-space: nowrap; }
-.pp.away { border-top-right-radius: 6px; }
-.pp.home { border-bottom-right-radius: 7px; }
+.period { padding: 7px 14px 7px 0; font-size: 32px; }
+.series { font-size: 17px; line-height: 1.3; padding: 4px 22px 0 14px; }
+.pp { width: 100%; padding: 14px 20px 0 0; background: #ffea2b; color: #000; font-size: 22px; font-style: italic; font-weight: 900; white-space: nowrap; }
+.pp.away { padding-left: 10px; padding-right: 8px; }
 .pp[hidden], .series[hidden] { display: none; }
 
-/* Goal banner: covers the scoring team's row for ten seconds. */
-.goal-banner { position: absolute; inset: 0; overflow: hidden; display: flex; justify-content: space-around; align-items: center; background: rgb(255, 234, 43); opacity: 0; transition: opacity 1s cubic-bezier(0.68, -0.55, 0.265, 1.55); }
-.goal-banner.visible { opacity: 1; }
-.goal-banner h1 { margin: 0 0 0.5rem; font-size: 72px; line-height: 1.2; font-weight: 900; font-style: oblique; }
-.goal-light { width: 46px; height: 46px; flex: none; border-radius: 50%; position: relative; overflow: hidden; border: 3px solid #000; background: #d40000; box-shadow: 0 0 16px 4px rgba(255, 0, 0, 0.65); }
-.goal-light::after { content: ""; position: absolute; inset: 0; background: conic-gradient(rgba(255, 255, 255, 0.95), transparent 70deg, transparent 180deg, rgba(255, 255, 255, 0.95), transparent 250deg); animation: spin 0.7s linear infinite; }
-.goal-banner .shine { position: absolute; top: 0; left: 0; width: 40%; height: 100%; opacity: 0; transform: skew(-10deg); pointer-events: none; background: linear-gradient(to right, rgba(40, 40, 40, 0), rgba(40, 40, 40, 0.6) 30%, rgba(40, 40, 40, 0.85) 50%, rgba(40, 40, 40, 0.85) 71%, rgba(40, 40, 40, 0)); }
-.goal-banner.visible .shine { animation: shine 2s 1s infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-@keyframes shine { 0% { left: 0; opacity: 0; } 5% { opacity: 0; } 48% { opacity: 0.2; } 80% { opacity: 0; } 100% { left: 82%; } }
+/* Goal banner: team-color wipe over the scoring team's row for ten seconds (BANNER_MS in overlay.js). */
+.goal-banner { position: absolute; inset: 0; z-index: 1; overflow: hidden; display: flex; align-items: center; justify-content: center; visibility: hidden; background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.28)), var(--team); }
+.goal-banner.visible { visibility: visible; animation: wipe-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both, wipe-out 0.35s cubic-bezier(0.6, 0, 0.8, 0.2) 9.65s forwards; }
+.goal-banner i { position: absolute; top: 0; bottom: 0; transform: skew(-14deg); }
+.goal-banner .edge { left: -40px; width: 30px; background: #ffea2b; }
+.goal-banner .s1 { left: 34px; width: 92px; background: linear-gradient(180deg, #2b323d, #0b0d11); border-right: 6px solid #ffea2b; }
+.goal-banner .s2 { left: 140px; width: 16px; background: rgba(255, 255, 255, 0.75); }
+.goal-banner .s3 { right: 40px; width: 16px; background: rgba(255, 255, 255, 0.75); }
+.goal-banner .s4 { right: -20px; width: 46px; background: #0b0d11; }
+.goal-banner img { position: absolute; left: 42px; top: 5px; height: 50px; width: 66px; object-fit: contain; }
+.goal-banner h1 { display: flex; margin: 0; padding-left: 60px; color: #fff; font-size: 56px; line-height: 1; font-weight: 900; font-style: italic; text-shadow: 0 3px 4px rgba(0, 0, 0, 0.65); }
+.goal-banner h1 span { display: inline-block; padding: 0 5px; font-weight: inherit; }
+.goal-banner .shine { left: -30%; width: 22%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent); }
+.goal-banner.visible .edge { animation: sweep 0.55s ease-in both; }
+.goal-banner.visible .s1 { animation: from-left 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both; }
+.goal-banner.visible .s2 { animation: from-left 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s both; }
+.goal-banner.visible .s3 { animation: from-right 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s both; }
+.goal-banner.visible .s4 { animation: from-right 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both; }
+.goal-banner.visible img { animation: pop 0.45s cubic-bezier(0.3, 1.8, 0.5, 1) 0.45s both; }
+.goal-banner.visible h1 span { animation: drop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) calc(0.4s + var(--i) * 0.1s) both, beat 2.6s ease-in-out calc(2s + var(--i) * 0.08s) infinite; }
+.goal-banner.visible .shine { animation: shine-pass 2s ease-in-out 1.2s infinite both; }
+@keyframes wipe-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes wipe-out { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 0 100%); } }
+@keyframes sweep { from { transform: translateX(0) skew(-14deg); } to { transform: translateX(560px) skew(-14deg); } }
+@keyframes from-left { from { transform: translateX(-220px) skew(-14deg); } to { transform: skew(-14deg); } }
+@keyframes from-right { from { transform: translateX(220px) skew(-14deg); } to { transform: skew(-14deg); } }
+@keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-48px) scale(1.5); } to { opacity: 1; transform: none; } }
+@keyframes beat { 10% { transform: scale(1.14); } 0%, 20%, 100% { transform: none; } }
+@keyframes shine-pass { 0% { left: -30%; } 40%, 100% { left: 120%; } }
 
 /* Lower third for the latest goal: the name panels' slanted shape, centered near the bottom, slides up when switched on. */
 .lower { position: fixed; left: 50%; bottom: 25px; width: 900px; height: 150px; margin-left: -450px; display: flex; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.55)); opacity: 0; transform: translateY(40px); transition: opacity 0.4s, transform 0.4s; }

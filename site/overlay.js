@@ -37,11 +37,16 @@ const banners = {}; // side -> { goalId, timer }
 let seen = null; // goal ids already on the board when we first saw this game
 
 function build(game, home, away) {
-  const row = (side, t) => `<div class="team" data-side="${side}" style="background-color:${esc(teamColors(t.id, game.seasonId).primary)}">
-      <div class="name-container"><div class="logo-wrapper"><img alt="" src="${esc(logoSrc(logoFile(t.id, game.seasonId)))}"></div><div class="name">${esc(t.name)}</div></div>
+  const row = (side, t) => {
+    const color = esc(teamColors(t.id, game.seasonId).primary);
+    const logo = `<img alt="" src="${esc(logoSrc(logoFile(t.id, game.seasonId)))}">`;
+    return `<div class="team" data-side="${side}" style="background-color:${color};--team:${color}">
+      <div class="name-container"><div class="logo-wrapper">${logo}</div><div class="name">${esc(t.name)}</div></div>
       <div class="score-container"><div class="goals"></div></div>
-      <div class="goal-banner"><span class="goal-light"></span><h1>Goal</h1><span class="goal-light"></span><i class="shine"></i></div>
+      <div class="goal-banner"><i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i>${logo}
+        <h1>${[...'Goal'].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}</h1><i class="shine"></i><i class="edge"></i></div>
     </div>`;
+  };
   root.innerHTML = `<div class="score-overlay">
     <div class="logo-wrap"><div class="badge"><span>MNL</span></div></div>
     <div class="scores">${row('away', away)}${row('home', home)}</div>
@@ -53,11 +58,12 @@ function build(game, home, away) {
     </div>
   </div>`;
   for (const t of [away, home]) {
-    const img = root.querySelector(`[data-side="${t === home ? 'home' : 'away'}"] img`);
-    img.onerror = () => {
-      img.onerror = null;
-      img.src = logoSrc(primaryFile(t.id));
-    };
+    for (const img of root.querySelectorAll(`[data-side="${t === home ? 'home' : 'away'}"] img`)) {
+      img.onerror = () => {
+        img.onerror = null;
+        img.src = logoSrc(primaryFile(t.id));
+      };
+    }
   }
 }
 
@@ -71,6 +77,7 @@ function showBanner(side, goal) {
   hideBanner(side);
   const banner = root.querySelector(`[data-side="${side}"] .goal-banner`);
   banners[side] = { goalId: goal.id, timer: setTimeout(() => hideBanner(side), BANNER_MS) };
+  void banner.offsetWidth; // restart the animation when the same team scores again
   banner.classList.add('visible');
 }
 

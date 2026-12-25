@@ -27,7 +27,7 @@ describe('milestones', () => {
     expect(milestonesFor('p', 't', null, false)).toEqual([]);
     expect(milestonesFor('p', 't', emptyTotals(), false)).toEqual([]);
     const list = sortMilestones([
-      ...milestonesFor('a', 't', totals({ goals: 97 }), false),
+      ...milestonesFor('a', 't', totals({ goals: 98 }), false),
       ...milestonesFor('b', 't', totals({ goals: 99 }), false),
     ]);
     expect(list.map((x) => x.playerId)).toEqual(['b', 'a']);

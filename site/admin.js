@@ -40,7 +40,7 @@ function draw() {
       <td class="l"><b>${esc(p.displayName)}</b>${p.fullName && p.fullName !== p.displayName ? ` <span class="muted">${esc(p.fullName)}</span>` : ''}
         ${p.isAdmin ? ' <span class="tag good">Admin</span>' : ''}${p.hidden ? ' <span class="tag">Hidden</span>' : ''}${p.subOnly ? ' <span class="tag">Sub</span>' : ''}${p.hasEmail ? ' <span class="tag">Email linked</span>' : ''}</td>
       <td class="table-actions">${editing === p.id
-        ? `<input type="text" class="field" style="width:230px;display:inline-block" data-a-email placeholder="name@example.com" autocomplete="off">
+        ? `<input type="text" class="field a-email" data-a-email placeholder="name@example.com" autocomplete="off">
            <button class="btn small primary" data-a-save="${esc(p.id)}">Save</button> <button class="btn small" data-a-cancel>Cancel</button>`
         : `<button class="btn small" data-a-sub="${esc(p.id)}" data-on="${p.subOnly ? '' : '1'}">${p.subOnly ? 'Not a sub' : 'Make sub'}</button>
            <button class="btn small" data-a-hide="${esc(p.id)}" data-on="${p.hidden ? '' : '1'}">${p.hidden ? 'Unhide' : 'Hide'}</button>

@@ -668,3 +668,25 @@ body.has-hero main { padding-top: 0; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pl-av { text-shadow: 0 0 2px rgba(0,0,0,.6); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+/* Phones: every column stays, so wide tables scroll sideways. Keep the player name in view while
+   scrolling, show a shadow on the edge that has more to scroll to, and let admin buttons wrap. */
+.a-email { width: 230px; display: inline-block; }
+@media (max-width: 720px) {
+  .card, .scroll {
+    background:
+      linear-gradient(to right, var(--card) 30%, rgba(0, 0, 0, 0)) 0 0 / 40px 100% no-repeat local,
+      linear-gradient(to left, var(--card) 30%, rgba(0, 0, 0, 0)) 100% 0 / 40px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, .45), rgba(0, 0, 0, 0)) 0 0 / 12px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .45), rgba(0, 0, 0, 0)) 100% 0 / 12px 100% no-repeat scroll,
+      var(--card);
+  }
+  .sx-tbl th.rank, .sx-tbl td.rank { width: 34px; min-width: 34px; padding-left: 8px; }
+  .sx-tbl th:nth-child(-n+2), .sx-tbl td:nth-child(-n+2) { position: sticky; background: var(--card); z-index: 1; }
+  .sx-tbl th:nth-child(1), .sx-tbl td:nth-child(1) { left: 0; }
+  .sx-tbl th:nth-child(2), .sx-tbl td:nth-child(2) { left: 34px; box-shadow: 4px 0 6px -4px rgba(0, 0, 0, .5); }
+  .sx-tbl td:nth-child(n+4) { padding-right: 16px; }
+  .table-actions { white-space: normal; }
+  .table-actions .btn { margin: 2px 4px 2px 0; }
+  .a-email { width: 100%; display: block; margin-bottom: 6px; }
+}

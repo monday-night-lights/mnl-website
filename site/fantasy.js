@@ -37,7 +37,9 @@ export async function pageFantasy(ctx, seasonId, b, c) {
   const over = nights.every((n) => n < today);
   const finalNote = over ? `<div class="note fa-status">Final results from ${esc(season.name)}. Fantasy returns with the next Fall season.</div>` : '';
   const night = nights.includes(date) ? date : nights.find((d) => d >= today) || nights[nights.length - 1];
-  const picker = `<select class="pick" data-fa-night aria-label="Game night">${nights.map((n) => `<option value="${esc(n)}"${n === night ? ' selected' : ''}>${esc(ctx.longDate(n))}</option>`).join('')}</select>`;
+  // Short label so the dropdown fits on one row with the season on a phone.
+  const nightLabel = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const picker = `<select class="pick" data-fa-night aria-label="Game night">${nights.map((n) => `<option value="${esc(n)}"${n === night ? ' selected' : ''}>${esc(nightLabel(n))}</option>`).join('')}</select>`;
   const teamName = (id) => (teamData.teams.find((t) => t.id === id) || {}).name || id;
 
   const [{ currentUser }, { call, me }, { toast }] = await Promise.all([import('./auth.js'), import('./api-auth.js'), import('./account.js')]);

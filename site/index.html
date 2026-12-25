@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="theme.css">
 </head>
 <body>
+  <a class="skip" href="#app" onclick="event.preventDefault();document.getElementById('app').focus()">Skip to content</a>
   <header class="top">
     <a class="brand" href="#/" aria-label="Monday Night Lights Hockey League"><img class="brand-logo" src="img/logo.png" alt="" onload="this.parentNode.classList.add('has-logo')" onerror="this.remove()"><span class="brand-text">MNL<span> Hockey</span></span></a>
     <button type="button" id="navbtn" class="navbtn" aria-expanded="false" aria-controls="nav" aria-label="Open menu"><svg class="burger" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="b-t" d="M3 6h18"/><path class="b-m" d="M3 12h18"/><path class="b-b" d="M3 18h18"/></svg></button>
@@ -27,7 +28,7 @@
       <a href="#/awards" data-nav="awards">Awards</a>
     </nav>
   </header>
-  <main id="app" aria-live="polite"><div class="boot" aria-label="Loading"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></main>
+  <main id="app" tabindex="-1" aria-live="polite"><div class="boot" aria-label="Loading"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></main>
   <footer class="foot">
     <div class="foot-in">
       <div class="foot-id"><b>Monday Night Lights Hockey League</b><span>Hazel Park, Michigan</span></div>

@@ -49,3 +49,14 @@ of it. Pushing to `main` publishes `site/` and clears the CloudFront cache.
 - CloudFront adds HSTS, nosniff, frame, referrer and Content-Security-Policy headers to every page (`aws_cloudfront_response_headers_policy.site` in `infra/site.tf`). `connect-src` only allows this site, the API's Lambda URL and the Cognito sign-in domain. `script-src` still allows `'unsafe-inline'` because a few `onerror=` image handlers are written inline; moving them into script files would let that be tightened.
 - `API_MAX_CONCURRENCY` (repository variable, optional) caps how many copies of the API run at once. Unset means 25. Use -1 for no cap. Before setting it, check the account's Lambda limit in Git Bash: `aws lambda get-account-settings --region us-east-2 --query AccountLimit.UnreservedConcurrentExecutions`. The cap must leave at least 10 unreserved, so a new account on the default of 10 cannot use it. A value like 20 is plenty for this league.
 - `bootstrap/` can create a monthly AWS budget alert: `tofu apply -var budget_email=you@example.com` (needs the IAM user to be allowed `budgets:*`).
+
+## Finals night stream
+
+On the day of a Finals game (a playoff game in a week named "Finals"), the home page hero shows the
+preshow and puck drop times beside the headline. 30 minutes before puck drop the Twitch player takes
+their place (`site/live.js`; below the headline on a phone). Times are Eastern. A game with no time
+set shows the player all day. The player starts muted, and phones may need a tap to play.
+
+Once the game is Live in the scorekeeper (its first lineup entry or play), and the preshow time has
+come, the headline becomes a **Live now** board with the score and the player is lit up in red. An
+open page picks all of this up by itself. After the game is finished the board reads **Final**.

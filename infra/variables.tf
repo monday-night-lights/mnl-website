@@ -67,3 +67,9 @@ variable "ses_from_email" {
   type        = string
   default     = ""
 }
+
+variable "api_max_concurrency" {
+  description = "Most copies of the API that may run at once (a cost safety cap). -1 means no cap. Must leave at least 10 of the account's Lambda concurrency unreserved."
+  type        = number
+  default     = -1
+}

@@ -43,3 +43,9 @@ of it. Pushing to `main` publishes `site/` and clears the CloudFront cache.
 - Every deploy copies `site/` and tags each local file reference with the commit (`app.js?v=<commit>`, imports too) using `scripts/stamp-site.ts`, so a new deploy can never be mixed with files a browser kept. `/version.txt` shows which commit is live.
 - Site files are uploaded with `Cache-Control: no-cache`, and CloudFront is cleared on each deploy.
 - When you save a change on a device, the site adds a tag to its data reads (`mnl.dv` in local storage), so pages show the change right away instead of a copy the browser kept for up to a minute. Reads of the player list and team logos always check for a newer copy.
+
+## Security headers and the API cap
+
+- CloudFront adds HSTS, nosniff, frame, referrer and Content-Security-Policy headers to every page (`aws_cloudfront_response_headers_policy.site` in `infra/site.tf`). `connect-src` only allows this site, the API's Lambda URL and the Cognito sign-in domain. `script-src` still allows `'unsafe-inline'` because a few `onerror=` image handlers are written inline; moving them into script files would let that be tightened.
+- `API_MAX_CONCURRENCY` (repository variable, optional) caps how many copies of the API run at once. Unset means no cap. Before setting it, check the account's Lambda limit in Git Bash: `aws lambda get-account-settings --region us-east-2 --query AccountLimit.UnreservedConcurrentExecutions`. The cap must leave at least 10 unreserved, so a new account on the default of 10 cannot use it. A value like 20 is plenty for this league.
+- `bootstrap/` can create a monthly AWS budget alert: `tofu apply -var budget_email=you@example.com` (needs the IAM user to be allowed `budgets:*`).

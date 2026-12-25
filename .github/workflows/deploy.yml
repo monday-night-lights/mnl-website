@@ -29,6 +29,7 @@ jobs:
       TF_VAR_admin_emails: ${{ vars.ADMIN_EMAILS }}
       TF_VAR_site_domain: ${{ vars.SITE_DOMAIN }}
       TF_VAR_site_certificate_arn: ${{ vars.SITE_CERTIFICATE_ARN }}
+      TF_VAR_api_max_concurrency: ${{ vars.API_MAX_CONCURRENCY || '-1' }}
       TF_VAR_region: ${{ vars.AWS_REGION }}
     steps:
       # This repository uses SHA-256 git objects, which actions/checkout cannot

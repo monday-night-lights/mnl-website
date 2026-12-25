@@ -723,3 +723,11 @@ body.has-hero main { padding-top: 0; }
 .cal-icon { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.25); color: #fff; cursor: pointer; }
 .cal-icon:hover { background: rgba(0,0,0,.45); }
 .ph-team .pp-head .pp-id { padding-right: 50px; }
+
+/* Player hero: room for the calendar icon, and the team logo centred on the name line. */
+.ph-player { padding-top: 34px; padding-bottom: 28px; }
+.ph-player .ph-in { min-height: 84px; }
+.ph-player .pp-cal { top: -10px; right: 2px; }
+.ph-player .pp-title h1 { line-height: 1; }
+.ph-player .pp-title { align-items: center; }
+.ph-player .pp-team { align-self: center; line-height: 0; }

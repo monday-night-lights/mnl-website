@@ -81,6 +81,8 @@ export const keys = {
     PK: `GAME#${gameId}`,
     SK: `LINEUP#${teamId}#${playerId}`,
   }),
+  announcers: () => ({ PK: LEAGUE_PK, SK: 'BROADCAST#ANNOUNCERS' }),
+  stream: (gameId: string) => ({ PK: `GAME#${gameId}`, SK: 'STREAM' }),
   playEvent: (gameId: string, eventId: string) => ({ PK: `GAME#${gameId}`, SK: `EVENT#${eventId}` }),
   gameStatLine: (gameId: string, teamId: string, playerId: string) => ({
     PK: `GAME#${gameId}`,

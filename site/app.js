@@ -14,7 +14,7 @@ import { pageDraft } from './draft.js';
 import { pageTrades } from './trades.js';
 import { currentUser } from './auth.js';
 import { me } from './api-auth.js';
-import { leave, pageScoreGame, pageScoreList } from './score.js';
+import { leave, pageAnnouncers, pageScoreGame, pageScoreList } from './score.js';
 import { pageSignIn } from './account.js';
 import { pageAdmin } from './admin.js';
 import { pageSeasons } from './seasons.js';
@@ -470,7 +470,7 @@ async function route() {
     else if (page === 'trades') await pageTrades({ app, api, fresh, esc, longDate, pickSeason, seasonPicker, empty }, a);
     else if (page === 'draft') await pageDraft({ app, api, fresh, esc, pickSeason, seasonPicker, empty }, a, b === 'trade' ? c : null);
     else if (page === 'signin' || page === 'account') pageSignIn();
-    else if (page === 'score') (a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());
+    else if (page === 'score') (a === 'announcers' ? await pageAnnouncers() : a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());
     else if (page === 'awards') await pageAwards({ app, api, esc, shortDate }, a);
     else if (page === 'admin') (a === 'seasons' ? (c === 'schedule' ? await pageScheduleBuilder(b) : await pageSeasons(b)) : a === 'awards' ? await pageAwardsAdmin() : a === 'teams' ? await pageTeamStyles(b) : await pageAdmin());
     else notFound();

@@ -38,7 +38,9 @@ Open `#/score`, pick the game, then:
    outside sub; they are marked as a sub automatically.
 2. **Plays** tab: Goal (scorer, up to two assists, empty net, period and time
    if you want them) and Penalty (player, minutes). Edit or Delete any play.
-3. **Finish** tab: pick Regulation or Overtime (a tied score offers Shootout and
+3. **Stream** tab (only needed when the game is streamed): period and skaters on the ice for
+   the [scorebug](broadcast.md).
+4. **Finish** tab: pick Regulation or Overtime (a tied score offers Shootout and
    asks who won; Forfeit asks for the winner), then tap Make it final twice. Stats
    and standings update from the plays. Reopen undoes Final.
 

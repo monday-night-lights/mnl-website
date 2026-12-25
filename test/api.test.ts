@@ -180,6 +180,72 @@ describe('scorekeeping API', () => {
   });
 });
 
+describe('stream overlay API', () => {
+  beforeEach(() => {
+    signedIn = true;
+    seed();
+  });
+
+  it('serves the score, goals and stream settings, and only signed-in players can change them', async () => {
+    for (const [teamId, playerId] of [['whalers', 'ann'], ['bruins', 'bo']]) await call('POST', '/games/g1/lineup', { teamId, playerId, role: 'SKATER' });
+    await call('POST', '/games/g1/events', { kind: 'ADD', play: { type: 'GOAL', teamId: 'whalers', scorerId: 'ann' } });
+    expect((await call('PUT', '/games/g1/stream', { period: 2, awaySkaters: 4 })).status).toBe(200);
+    expect((await call('PUT', '/games/g1/stream', { period: 9 })).status).toBe(400);
+
+    const now = await call('GET', '/broadcast/now', undefined, { game: 'g1' });
+    expect(now.body).toMatchObject({
+      period: 2,
+      home: { id: 'whalers', score: 1, skaters: 5, seriesWins: null },
+      away: { id: 'bruins', score: 0, skaters: 4 },
+      goals: [{ teamId: 'whalers' }],
+      lower: null,
+    });
+    expect((await call('GET', '/broadcast/now', undefined, { game: 'g1', preview: 'goal' })).body.lower).toMatchObject({ type: 'goal' });
+    await call('PUT', '/games/g1/stream', { lower: 'goal' });
+    await call('POST', '/games/g1/events', { kind: 'ADD', play: { type: 'GOAL', teamId: 'whalers', scorerId: 'ann' } });
+    expect((await call('GET', '/broadcast/now', undefined, { game: 'g1' })).body.lower).toMatchObject({ type: 'goal', scorer: { name: 'Ann', total: 2 }, assists: [] });
+    expect((await call('GET', '/games/g1')).body.stream).toMatchObject({ period: 2, awaySkaters: 4 });
+
+    const lower = async () => (await call('GET', '/broadcast/now', undefined, { game: 'g1' })).body.lower;
+    await call('PUT', '/broadcast/announcers', { announcers: [{ name: ' Pat ', title: 'Play by Play', show: true }, { name: 'Off Air', show: false }] });
+    await call('PUT', '/games/g1/stream', { lower: 'announcers' });
+    expect(await lower()).toEqual({ type: 'announcers', people: [{ name: 'Pat', title: 'Play by Play', subtitle: '' }] });
+    await call('PUT', '/games/g1/stream', { interview: { name: 'Bo', title: 'Captain' } });
+    expect((await lower()).type).toBe('announcers'); // saving does not switch
+    await call('PUT', '/games/g1/stream', { lower: 'interview' });
+    expect(await lower()).toMatchObject({ type: 'interview', name: 'Bo', title: 'Captain' });
+    await call('PUT', '/games/g1/stream', { lower: 'announcement', announcement: { title: 'Tigers win the Keg' } });
+    expect(await lower()).toMatchObject({ type: 'announcement', title: 'Tigers win the Keg' });
+    expect((await call('PUT', '/games/g1/stream', { lower: 'nope' })).status).toBe(400);
+
+    await call('PUT', '/games/g1/stream', { lower: 'penalty' });
+    expect(await lower()).toBeNull();
+    await call('POST', '/games/g1/events', { kind: 'ADD', play: { type: 'PENALTY', teamId: 'bruins', penalizedId: 'bo', minutes: 2, infraction: ' Tripping ' } });
+    expect(await lower()).toMatchObject({ type: 'penalty', player: { name: 'Bo' }, minutes: 2, infraction: 'Tripping' });
+
+    await call('PUT', '/games/g1/stream', { lower: 'spotlight', spotlight: { playerId: 'ann' } });
+    expect(await lower()).toMatchObject({ type: 'spotlight', player: { name: 'Ann' }, rows: [{ label: 'This season', stats: [['GP', '1'], ['G', '2'], ['A', '0'], ['PTS', '2'], ['PIM', '0']] }, { label: 'Career' }] });
+    const other = await call('GET', '/broadcast/now', undefined, { game: 'g1', preview: 'spotlight', player: 'bo' });
+    expect(other.body.lower).toMatchObject({ player: { name: 'Bo' }, rows: [{ stats: [['GP', '1'], ['G', '0'], ['A', '0'], ['PTS', '0'], ['PIM', '2']] }, {}] });
+
+    await call('PUT', '/games/g1/stream', { lower: 'matchup' });
+    expect(await lower()).toMatchObject({ type: 'matchup', home: { record: '0-0-0' }, away: { record: '0-0-0' } });
+    await call('PUT', '/games/g1/stream', { lower: 'summary' });
+    expect(await lower()).toMatchObject({ type: 'summary', label: 'End of 2nd', home: { scorers: [{ name: 'Ann', goals: 2 }] }, away: { scorers: [], goalie: null } });
+
+    // A third goal is a hat trick.
+    await call('POST', '/games/g1/events', { kind: 'ADD', play: { type: 'GOAL', teamId: 'whalers', scorerId: 'ann' } });
+    const hat = await call('GET', '/broadcast/now', undefined, { game: 'g1', preview: 'goal' });
+    expect(hat.body.lower.hatTrick).toBe(true);
+    expect(hat.body.goals.map((g: { hatTrick: boolean }) => g.hatTrick)).toEqual([false, false, true]);
+
+    signedIn = false;
+    expect((await call('PUT', '/broadcast/announcers', { announcers: [] })).status).toBe(401);
+    expect((await call('PUT', '/games/g1/stream', { period: 3 })).status).toBe(401);
+    expect((await call('GET', '/broadcast/now', undefined, { game: 'g1' })).status).toBe(200);
+  });
+});
+
 describe('response compression', () => {
   it('gzips large responses only when the browser accepts it', async () => {
     const { gunzipSync } = await import('node:zlib');

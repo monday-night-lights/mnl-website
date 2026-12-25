@@ -281,6 +281,8 @@ export interface PlayFields {
   // penalty
   penalizedId?: string;
   minutes?: number;
+  /** What a penalty was for, e.g. "Tripping". Optional. */
+  infraction?: string;
   // optional for both
   period?: number;
   /** Game clock, "mm:ss". */

@@ -1,4 +1,4 @@
-import { isStreamNight, streamPlayer } from './live.js';
+import { isStreamNight, mountStream } from './live.js';
 import { matchupNotes, lastMeeting, seriesInfo, roundName, TWITCH_URL } from './matchup.js';
 import { teamLogo } from './teams.js';
 
@@ -112,6 +112,7 @@ export async function pageHome(ctx) {
         <div class="hero-in">
           <div class="hero-top" id="hero-top">
             <div class="intro">
+              <div class="live-stage" id="live-stage"></div>
               <p class="intro-h"><span class="nw">Monday Night Lights</span> <span class="nw">Hockey League</span></p>
               <p class="intro-d" id="tagline">Any Given Monday · Draft League · Hazel Park, Michigan</p>
             </div>
@@ -225,13 +226,10 @@ export async function pageHome(ctx) {
       + (!upcoming && !last ? '<p class="dim">Nothing is on the schedule yet.</p>' : '')
       + `<p class="hg-more"><a class="uline" href="#/schedule/${esc(season.id)}">Full schedule</a></p>`;
 
-    // On a Finals night the stream sits beside the headline.
-    if (games.some((g) => isStreamNight(g, games, todayIso))) {
-      const live = document.getElementById('live');
-      live.innerHTML = streamPlayer(location.hostname);
-      live.hidden = false;
-      document.getElementById('hero-top').classList.add('has-live');
-    }
+    // On a Finals night the stream sits in the hero, and says so loudly once the game is Live.
+    const onAir = games.filter((g) => isStreamNight(g, games, todayIso));
+    const streamed = onAir.find((g) => g.status === 'LIVE') || onAir[0];
+    if (streamed) mountStream(ctx.fresh, streamed, names);
 
     // Keep score buttons appear and disappear on the clock while the page stays open.
     const gameById = Object.fromEntries(games.map((g) => [g.id, g]));

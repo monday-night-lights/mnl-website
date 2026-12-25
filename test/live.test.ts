@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isStreamNight } from '../site/live.js';
+import { isStreamNight, stageHtml } from '../site/live.js';
 
 const game = (week: string, date: string, status = 'SCHEDULED') => ({ id: `${week}-${date}`, seasonId: 's', type: 'PLAYOFF', week, date, status, homeTeamId: 'a', awayTeamId: 'b' });
 const on = (g: ReturnType<typeof game>, today: string) => isStreamNight(g, [g], today);
@@ -14,5 +14,16 @@ describe('isStreamNight', () => {
   it('stays on for a game still Live just after midnight, not one left Live longer', () => {
     expect(on(game('Finals', '2026-12-31', 'LIVE'), '2027-01-01')).toBe(true);
     expect(on(game('Finals', '2026-12-21', 'LIVE'), '2026-12-28')).toBe(false);
+  });
+});
+
+describe('stageHtml', () => {
+  const score = { home: 2, away: 1 };
+  it('claims LIVE only for a Live game', () => {
+    expect(stageHtml('SCHEDULED', score, 'Scouts', 'Tigers')).toMatchObject({ state: 'soon', headline: '' });
+    expect(stageHtml('LIVE', score, 'Scouts', 'Tigers').headline).toContain('Live now');
+    const over = stageHtml('FINAL', score, 'Scouts', 'Tigers');
+    expect(over.state).toBe('final');
+    expect(over.headline).not.toContain('Live');
   });
 });

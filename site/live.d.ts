@@ -5,3 +5,10 @@ export function isStreamNight(
   today: string,
 ): boolean;
 export function streamPlayer(host: string): string;
+export function stageHtml(
+  status: string,
+  score: { home: number; away: number },
+  away: string,
+  home: string,
+): { state: 'soon' | 'live' | 'final'; headline: string; label: string };
+export function mountStream(fresh: (path: string) => Promise<unknown>, game: object, names: Record<string, string>): void;

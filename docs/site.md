@@ -52,6 +52,7 @@ of it. Pushing to `main` publishes `site/` and clears the CloudFront cache.
 
 ## Finals night stream
 
-On the day of a Finals game, the home page and that game's page show the Twitch player above the
-content (`site/live.js`). It is there all day; before the stream starts Twitch shows its offline screen.
-Only games in a round named "Finals" count. The player starts muted, and phones may need a tap to play.
+On the day of a Finals game, the home page hero shows the Twitch player beside the headline
+(`site/live.js`; below the headline on a phone). It is there all day; before the stream starts Twitch
+shows its offline screen. Only games in a round named "Finals" count. The player starts muted, and
+phones may need a tap to play.

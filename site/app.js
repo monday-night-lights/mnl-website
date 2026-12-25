@@ -2,7 +2,6 @@
 // Reads the public API (see docs/backend.md) and draws everything in the browser.
 
 import { pageHome } from './home.js';
-import { showStream } from './live.js';
 import { pageStats } from './stats.js';
 import { pagePlayer } from './player.js';
 import { pageGame } from './game.js';
@@ -454,7 +453,6 @@ async function route() {
   document.querySelectorAll('#nav a').forEach((el) => el.classList.toggle('on', el.dataset.nav === (page === 'team' ? 'standings' : page === 'leaders' ? 'stats' : page === 'game' ? 'schedule' : page === 'player' ? 'players' : page)));
   navPill.sync();
   window.scrollTo(0, 0);
-  if (page !== 'home' && page !== 'game') showStream(false); // those two decide for themselves
   // Show placeholders only if the page is not ready almost instantly, so cached pages do not flash.
   // A page that has already started drawing is left alone: replacing it would pull the page out from under its own code.
   const before = app.firstChild;

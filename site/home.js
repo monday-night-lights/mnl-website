@@ -1,4 +1,4 @@
-import { isStreamNight, showStream } from './live.js';
+import { isStreamNight, streamPlayer } from './live.js';
 import { matchupNotes, lastMeeting, seriesInfo, roundName, TWITCH_URL } from './matchup.js';
 import { teamLogo } from './teams.js';
 
@@ -110,9 +110,12 @@ export async function pageHome(ctx) {
         <div class="hero-photos" id="hero-photos"></div>
         <div class="hero-shade"></div>
         <div class="hero-in">
-          <div class="intro">
-            <p class="intro-h"><span class="nw">Monday Night Lights</span> <span class="nw">Hockey League</span></p>
-            <p class="intro-d" id="tagline">Any Given Monday · Draft League · Hazel Park, Michigan</p>
+          <div class="hero-top" id="hero-top">
+            <div class="intro">
+              <p class="intro-h"><span class="nw">Monday Night Lights</span> <span class="nw">Hockey League</span></p>
+              <p class="intro-d" id="tagline">Any Given Monday · Draft League · Hazel Park, Michigan</p>
+            </div>
+            <div class="live" id="live" hidden></div>
           </div>
           <div id="slate"><div class="hg">${sk(3)}</div></div>
           <div class="hero-ctl">
@@ -221,7 +224,14 @@ export async function pageHome(ctx) {
       + '<div class="hs" id="home-stars"></div>'
       + (!upcoming && !last ? '<p class="dim">Nothing is on the schedule yet.</p>' : '')
       + `<p class="hg-more"><a class="uline" href="#/schedule/${esc(season.id)}">Full schedule</a></p>`;
-    showStream(games.some((g) => isStreamNight(g, games, todayIso)));
+
+    // On a Finals night the stream sits beside the headline.
+    if (games.some((g) => isStreamNight(g, games, todayIso))) {
+      const live = document.getElementById('live');
+      live.innerHTML = streamPlayer(location.hostname);
+      live.hidden = false;
+      document.getElementById('hero-top').classList.add('has-live');
+    }
 
     // Keep score buttons appear and disappear on the clock while the page stays open.
     const gameById = Object.fromEntries(games.map((g) => [g.id, g]));

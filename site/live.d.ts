@@ -4,4 +4,4 @@ export function isStreamNight(
   games: object[],
   today: string,
 ): boolean;
-export function showStream(on: boolean): void;
+export function streamPlayer(host: string): string;

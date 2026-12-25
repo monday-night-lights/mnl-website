@@ -23,8 +23,8 @@ export async function pageFantasy(ctx, seasonId, b, c) {
   const season = falls[0];
   if (!season) return empty();
   const seasons = [season];
-  const tabs = `<span class="seg"><button type="button" data-go="#/fantasy/${esc(season.id)}"${pickem ? '' : ' class="on"'}>Daily</button><button type="button" data-go="#/fantasy/${esc(season.id)}/pickem"${pickem ? ' class="on"' : ''}>Pick'Em</button></span>`;
-  const head = (extra = '') => `<h1>Fantasy</h1><div class="bar">${seasonPicker(seasons, season, 'fantasy')}${tabs}${extra}</div>`;
+  const tabs = `<span class="row-break"></span><span class="seg"><button type="button" data-go="#/fantasy/${esc(season.id)}"${pickem ? '' : ' class="on"'}>Daily</button><button type="button" data-go="#/fantasy/${esc(season.id)}/pickem"${pickem ? ' class="on"' : ''}>Pick'Em</button></span>`;
+  const head = (extra = '') => `<h1>Fantasy</h1><div class="bar">${seasonPicker(seasons, season, 'fantasy')}${extra}${tabs}</div>`;
   const [{ games }, teamData] = await Promise.all([api(`/seasons/${season.id}/games`), api(`/seasons/${season.id}/standings`).catch(() => ({ teams: [] }))]);
   // Daily fantasy is regular season only; Pick'Em covers every game in the Fall season, playoffs too.
   const nights = [...new Set(games.filter((g) => pickem || g.type === 'REGULAR').map((g) => g.date))].sort();
@@ -37,7 +37,9 @@ export async function pageFantasy(ctx, seasonId, b, c) {
   const over = nights.every((n) => n < today);
   const finalNote = over ? `<div class="note fa-status">Final results from ${esc(season.name)}. Fantasy returns with the next Fall season.</div>` : '';
   const night = nights.includes(date) ? date : nights.find((d) => d >= today) || nights[nights.length - 1];
-  const picker = `<select class="pick" data-fa-night aria-label="Game night">${nights.map((n) => `<option value="${esc(n)}"${n === night ? ' selected' : ''}>${esc(ctx.longDate(n))}</option>`).join('')}</select>`;
+  // Short label so the dropdown fits on one row with the season on a phone.
+  const nightLabel = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const picker = `<select class="pick" data-fa-night aria-label="Game night">${nights.map((n) => `<option value="${esc(n)}"${n === night ? ' selected' : ''}>${esc(nightLabel(n))}</option>`).join('')}</select>`;
   const teamName = (id) => (teamData.teams.find((t) => t.id === id) || {}).name || id;
 
   const [{ currentUser }, { call, me }, { toast }] = await Promise.all([import('./auth.js'), import('./api-auth.js'), import('./account.js')]);

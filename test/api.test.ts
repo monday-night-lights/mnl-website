@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game, Player, RosterStint, Season, SeasonTeam, Team } from '../src/model/types.js';
 import { DEFAULT_POINTS } from '../src/model/types.js';
 import { LEAGUE_PK, keys } from '../src/model/keys.js';
@@ -96,10 +96,22 @@ function seed() {
   put(keys.seasonGame(season.id, game.date, game.id), game);
 }
 
+// Game night: starting a game or adding plays is refused before the game's date.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-04-05T20:00:00-04:00') }); });
+afterEach(() => { vi.useRealTimers(); });
+
 describe('scorekeeping API', () => {
   beforeEach(() => {
     signedIn = true;
     seed();
+  });
+
+  it('keeps a future game scheduled when a lineup is set early, and refuses plays until game night', async () => {
+    vi.setSystemTime(new Date('2027-03-29T12:00:00-04:00'));
+    expect((await call('POST', '/games/g1/lineup', { teamId: 'whalers', playerId: 'ann', role: 'SKATER' })).status).toBe(200);
+    expect((await call('GET', '/games/g1')).body.game.status).toBe('SCHEDULED');
+    expect((await call('POST', '/games/g1/start', {})).status).toBe(409);
+    expect((await call('POST', '/games/g1/events', { kind: 'ADD', play: { type: 'GOAL', teamId: 'whalers', scorerId: 'ann' } })).status).toBe(409);
   });
 
   it('keeps score from lineup to Final and shows standings', async () => {

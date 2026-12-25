@@ -16,7 +16,7 @@ export interface Milestone {
 type Stat = Milestone['stat'];
 
 /** How close counts as "about to": a few goals, a game or two of games played, one shutout. */
-const REACH: Record<Stat, number> = { goals: 2, assists: 2, points: 3, gp: 2, w: 1, so: 1 };
+const REACH: Record<Stat, number> = { goals: 2, assists: 2, points: 3, gp: 1, w: 1, so: 1 };
 
 /** Round numbers worth marking, in steps that widen as the numbers grow. */
 const STEPS: Record<Stat, Array<[upTo: number, step: number]>> = {

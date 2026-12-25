@@ -141,3 +141,7 @@ body.is-home main { width: 100%; }
 .hg-series b { font-family: Oswald, sans-serif; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; color: #ffd466; }
 .po-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 12px 0; padding: 10px 14px; border: 1px solid rgba(224,177,58,.55); background: rgba(224,177,58,.12); border-radius: 10px; }
 .po-banner b { font-family: Oswald, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.hg-stream { margin-top: 2px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #ffd466; }
+.hg-watch { display: block; text-align: center; margin: 0 22px 18px; padding: 10px 14px; border-radius: 8px; background: #9146ff; color: #fff; font-family: Oswald, sans-serif; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; }
+.hg-watch:hover { filter: brightness(1.1); color: #fff; }
+.po-banner .po-stream { flex-basis: 100%; }

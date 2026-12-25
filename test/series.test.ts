@@ -39,6 +39,12 @@ describe('playoff series', () => {
     const done = [g('1', 'Semifinals', '2027-03-08', 'A', 'B', 3, 1), g('2', 'Semifinals', '2027-03-15', 'B', 'A', 1, 2)];
     expect(seriesInfo(done[1], done, names)).toMatchObject({ over: true, winnerId: 'A', status: 'Aces win the series 2-0' });
   });
+  it('marks the finals, not the semifinals, as the streamed round', () => {
+    const f = [g('1', 'Finals', '2027-03-29', 'A', 'C')];
+    expect(seriesInfo(f[0], f, names).isFinals).toBe(true);
+    const sf = [g('2', 'Semifinals', '2027-03-08', 'A', 'B')];
+    expect(seriesInfo(sf[0], sf, names).isFinals).toBe(false);
+  });
   it('ignores regular season games', () => {
     expect(seriesInfo({ ...g('1', 'Week 1', '2027-01-01', 'A', 'B'), type: 'REGULAR' }, [], names)).toBeNull();
   });

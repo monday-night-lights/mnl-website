@@ -86,6 +86,12 @@ export function roundName(week) {
   return String(week || 'Playoffs').split(':')[0].replace(/[\s,\-–]*game\s*\d+\s*$/i, '').trim() || 'Playoffs';
 }
 
+/** Where the finals stream. */
+export const TWITCH_URL = 'https://www.twitch.tv/mnlhl';
+
+/** True for the championship round ("Finals"), not the semifinals. */
+export const isFinalsRound = (round) => /final/i.test(round) && !/semi|quarter/i.test(round);
+
 /** Semifinals are best of 3. Wildcard games and the finals are a single game. */
 export function bestOfFor(round, gamesInSeries = 1) {
   if (/semi/i.test(round) || gamesInSeries >= 3) return 3;
@@ -140,5 +146,5 @@ export function seriesInfo(game, games, names = {}) {
   else status = `${nm(hi)} lead ${wins[hi]}-${wins[lo]}`;
   if (bestOf > 1 && !over && wins[a] === need - 1 && wins[b] === need - 1) status += ' · Winner takes all';
   else if (bestOf > 1 && !over && hi !== null && wins[hi] === need - 1 && winnerOf(game) === null) status += ` · ${nm(hi)} can clinch`;
-  return { round, bestOf, gameNumber, wins, leaderId: hi, over, winnerId: over ? hi : null, text: bestOf === 1 ? `${round} · Single game` : `${round} · Best of ${bestOf} · Game ${Math.min(gameNumber, bestOf)}`, status };
+  return { round, isFinals: isFinalsRound(round), bestOf, gameNumber, wins, leaderId: hi, over, winnerId: over ? hi : null, text: bestOf === 1 ? `${round} · Single game` : `${round} · Best of ${bestOf} · Game ${Math.min(gameNumber, bestOf)}`, status };
 }

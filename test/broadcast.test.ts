@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Game, Play, StatLine } from '../src/model/types.js';
-import { featuredGame, leagueDate, runningTotal, seriesWins } from '../src/api/broadcast.js';
+import { featuredGame, leagueDate, runningTotal, seriesWins, teamRecord } from '../src/api/broadcast.js';
 
 const game = (id: string, date: string, status: Game['status'], more: Partial<Game> = {}): Game => ({
   id,
@@ -56,5 +56,14 @@ describe('runningTotal', () => {
     const plays = [goal('ann', 'bo'), goal('bo', 'cy', 'ann')];
     expect(runningTotal('goals', 'ann', false, earlier, plays)).toBe(3);
     expect(runningTotal('assists', 'ann', false, earlier, plays)).toBe(3);
+  });
+});
+
+describe('teamRecord', () => {
+  it('counts wins, regulation losses and overtime or shootout losses in regular games', () => {
+    const final = (id: string, winnerTeamId: string, result: Game['result']) => game(id, '2026-10-05', 'FINAL', { winnerTeamId, result });
+    const games = [final('a', 'tigers', 'REG'), final('b', 'scouts', 'REG'), final('c', 'scouts', 'SO'), { ...final('d', 'tigers', 'REG'), type: 'PLAYOFF' as const }];
+    expect(teamRecord('tigers', games)).toBe('1-1-1');
+    expect(teamRecord('scouts', games)).toBe('2-1-0');
   });
 });

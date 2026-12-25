@@ -211,7 +211,10 @@ function showLowerPreview(box) {
   const frame = box.querySelector('.lower-frame');
   // Announcer cards sit side by side across the full picture (600px each, 30px apart); show just that part.
   const count = S.announcers.filter((a) => a.show && a.name).length;
-  if (S.panel === 'announcers' && count > 1) {
+  if (S.panel === 'matchup' || S.panel === 'summary') {
+    frame.dataset.offset = 'translate(0, 0)';
+    fitPreview(frame, 1240);
+  } else if (S.panel === 'announcers' && count > 1) {
     const shown = Math.min(1920, count * 600 + (count - 1) * 30 + 40);
     frame.dataset.offset = `translate(${-(1920 - shown) / 2}px, 0)`;
     fitPreview(frame, shown, 1920);
@@ -225,7 +228,7 @@ function showLowerPreview(box) {
 function sendPreview(box) {
   if (!S) return;
   const kind = S.panel;
-  const fields = { interview: ['name', 'title', 'subtitle'], announcement: ['title', 'text'] }[kind];
+  const fields = { interview: ['name', 'title', 'subtitle'], announcement: ['title', 'text'], spotlight: ['playerId'] }[kind];
   const value = fields && Object.fromEntries(fields.map((f) => [f, draftOf(kind, f).trim()]));
   box.querySelector('iframe').contentWindow?.postMessage({ type: 'mnl-preview', kind, value }, location.origin);
 }
@@ -235,7 +238,7 @@ function fitPreview(frame, width, page = width) {
   if (width) {
     frame.dataset.width = width;
     frame.firstElementChild.style.width = `${page}px`;
-    frame.style.aspectRatio = `${width} / 200`;
+    frame.style.aspectRatio = `${width} / ${LOWER_HEIGHT}`;
   }
   frame.firstElementChild.style.transform = `scale(${frame.clientWidth / Number(frame.dataset.width)}) ${frame.dataset.offset}`;
 }
@@ -250,7 +253,7 @@ function playText(p) {
       <div>${esc(pname(p.scorerId))}${assists.length ? ` <span class="muted">from ${esc(assists.join(', '))}</span>` : ' <span class="muted">unassisted</span>'}</div>
       ${when ? `<div class="meta">${esc(when)}</div>` : ''}`;
   }
-  return `<div class="who">Penalty · ${esc(tname(p.teamId))}</div><div>${esc(pname(p.penalizedId))} <span class="muted">${p.minutes} min</span></div>${when ? `<div class="meta">${esc(when)}</div>` : ''}`;
+  return `<div class="who">Penalty · ${esc(tname(p.teamId))}</div><div>${esc(pname(p.penalizedId))} <span class="muted">${p.minutes} min${p.infraction ? ` · ${esc(p.infraction)}` : ''}</span></div>${when ? `<div class="meta">${esc(when)}</div>` : ''}`;
 }
 
 function viewPlays(plays, dups, final) {
@@ -333,7 +336,9 @@ function viewStream() {
     ${uneven ? '<button class="btn small wide" data-act="even">Back to even strength</button>' : ''}`;
 }
 
-const LOWER_NAMES = { goal: 'Goal', interview: 'Interview', announcement: 'News', announcers: 'Announcers' };
+const LOWER_HEIGHT = 300; // how much of the bottom of the frame the preview shows
+const LOWER_NAMES = { goal: 'Goal', penalty: 'Penalty', spotlight: 'Spotlight', matchup: 'Matchup', summary: 'Summary', interview: 'Interview', announcement: 'News', announcers: 'Announcers' };
+const INFRACTIONS = ['Tripping', 'Hooking', 'Slashing', 'Holding', 'Interference', 'High-sticking', 'Roughing', 'Cross-checking', 'Delay of game', 'Too many men'];
 
 /** What has been typed for the interview or announcement, else what is saved. */
 const draftOf = (kind, field) => S.draft[kind]?.[field] ?? S.data.stream[kind]?.[field] ?? '';
@@ -346,12 +351,30 @@ function viewStreamFoot() {
   const input = (field, label, max) => `<input type="text" class="field" maxlength="${max}" placeholder="${label}" aria-label="${label}" data-draft="${panel}.${field}" value="${esc(draftOf(panel, field))}" autocomplete="off">`;
   const goal = plays.filter((p) => p.type === 'GOAL').at(-1);
   const shown = S.announcers.filter((a) => a.show && a.name);
+  const penalty = plays.filter((p) => p.type === 'PENALTY').at(-1);
+  const picked = draftOf('spotlight', 'playerId');
   let content = '';
   if (panel === 'goal') {
     const assists = goal ? [goal.assistId, goal.assist2Id].filter(Boolean).map(pname) : [];
     content = goal
       ? `<p><b>${esc(pname(goal.scorerId))}</b> · ${esc(tname(goal.teamId))}<br><span class="muted">${assists.length ? `from ${esc(assists.join(', '))}` : 'unassisted'}</span></p>`
       : '<p class="muted">No goals yet.</p>';
+  } else if (panel === 'penalty') {
+    content = penalty
+      ? `<p><b>${esc(pname(penalty.penalizedId))}</b> · ${esc(tname(penalty.teamId))}<br><span class="muted">${penalty.minutes} min${penalty.infraction ? ` · ${esc(penalty.infraction)}` : ''}</span></p>`
+      : '<p class="muted">No penalties yet.</p>';
+  } else if (panel === 'spotlight') {
+    const { game } = S.data;
+    const options = [game.awayTeamId, game.homeTeamId].map((teamId) => `<optgroup label="${esc(tname(teamId))}">${lineupOf(teamId)
+      .sort((a, b) => a.displayName.localeCompare(b.displayName))
+      .map((l) => `<option value="${esc(l.playerId)}"${picked === l.playerId ? ' selected' : ''}>${esc(l.displayName)}</option>`).join('')}</optgroup>`).join('');
+    content = S.data.lineups.length
+      ? `<select class="field" aria-label="Player" data-draft="spotlight.playerId"><option value="">Pick a player</option>${options}</select>`
+      : '<p class="muted">Set the lineups first.</p>';
+  } else if (panel === 'matchup') {
+    content = '<p class="muted">Records and top scorers for both teams. Good before puck drop.</p>';
+  } else if (panel === 'summary') {
+    content = `<p class="muted">Score, scorers and goalies. Reads ${S.data.game.status === 'FINAL' ? 'Final' : 'End of the period set above'}.</p>`;
   } else if (panel === 'interview') {
     content = `${input('name', 'Name', 40)}${input('title', 'Title', 40)}${input('subtitle', 'Subtitle', 60)}`;
   } else if (panel === 'announcement') {
@@ -361,19 +384,21 @@ function viewStreamFoot() {
       <p><a href="#/score/announcers">Edit announcers</a></p>`;
   }
   const typed = panel === 'interview' || panel === 'announcement';
-  const nothing = (panel === 'goal' && !goal) || (panel === 'announcers' && !shown.length);
+  const nothing = (panel === 'goal' && !goal) || (panel === 'penalty' && !penalty) || (panel === 'spotlight' && !picked) || (panel === 'announcers' && !shown.length);
+  // Swapping the spotlight while it is on air is an update, like the typed boxes.
+  const saves = typed || panel === 'spotlight';
   const main = live
     ? '<button class="btn dark" data-lower="off">Hide from stream</button>'
-    : `<button class="btn primary" ${typed ? `data-save="${panel}" data-show` : `data-lower="${panel}"`}${nothing ? ' disabled' : ''}>Show on stream</button>`;
+    : `<button class="btn primary" ${saves ? `data-save="${panel}" data-show` : `data-lower="${panel}"`}${nothing ? ' disabled' : ''}>Show on stream</button>`;
   return `<div class="seg boxes" role="tablist">${Object.entries(LOWER_NAMES).map(([k, name]) => `<button role="tab" aria-selected="${panel === k}" class="${panel === k ? 'on' : ''}" data-panel="${k}">${name}${stream.lower === k ? '<i class="onair" title="On the stream"></i>' : ''}</button>`).join('')}</div>
     <div class="lt-box">${content}
-      <div class="lt-acts">${typed ? `<button class="btn" data-save="${panel}">${live ? 'Update' : 'Save'}</button>` : ''}${main}</div></div>`;
+      <div class="lt-acts">${typed || (saves && live) ? `<button class="btn" data-save="${panel}">${live ? 'Update' : 'Save'}</button>` : ''}${main}</div></div>`;
 }
 
 function saveLower(kind, show) {
-  const fields = kind === 'interview' ? ['name', 'title', 'subtitle'] : ['title', 'text'];
+  const fields = { interview: ['name', 'title', 'subtitle'], announcement: ['title', 'text'], spotlight: ['playerId'] }[kind];
   const value = Object.fromEntries(fields.map((f) => [f, draftOf(kind, f).trim()]));
-  if (show && !value[fields[0]]) return toast(kind === 'interview' ? 'Type a name first' : 'Type a headline first', true);
+  if (show && !value[fields[0]]) return toast({ interview: 'Type a name first', announcement: 'Type a headline first', spotlight: 'Pick a player first' }[kind], true);
   delete S.draft[kind];
   return setStream({ [kind]: value, ...(show ? { lower: kind } : {}) }, 'Saved');
 }
@@ -492,6 +517,7 @@ function renderSheet() {
     body = `<h2>${s.editId ? 'Edit penalty' : 'Penalty'} · ${esc(tname(s.teamId))}</h2>
       <label>Player</label>${chips(lineupOf(s.teamId), s.penalizedId, 'penalizedId')}
       <label>Minutes</label><div class="chips">${[2, 4, 5, 10].map((m) => `<button class="chip${s.minutes === m ? ' on' : ''}" data-sheet-min="${m}">${m}</button>`).join('')}</div>
+      <label>What for (optional)</label><div class="chips">${INFRACTIONS.map((i) => `<button class="chip${s.infraction === i ? ' on' : ''}" data-sheet-inf="${i}">${i}</button>`).join('')}</div>
       ${periodChips}`;
   } else if (s.kind === 'sub') {
     const q = (s.query || '').trim().toLowerCase();
@@ -519,6 +545,7 @@ function playFromSheet(s) {
     if (s.emptyNet) out.emptyNet = true;
   } else {
     Object.assign(out, { penalizedId: s.penalizedId, minutes: s.minutes });
+    if (s.infraction) out.infraction = s.infraction;
   }
   return out;
 }
@@ -579,6 +606,7 @@ document.addEventListener('click', async (e) => {
       emptyNet: p.emptyNet,
       penalizedId: p.penalizedId,
       minutes: p.minutes,
+      infraction: p.infraction,
       period: p.period,
       time: p.time || '',
     });
@@ -654,6 +682,10 @@ document.addEventListener('click', async (e) => {
     s.minutes = Number(d.sheetMin);
     return renderSheet();
   }
+  if (d.sheetInf) {
+    s.infraction = s.infraction === d.sheetInf ? undefined : d.sheetInf;
+    return renderSheet();
+  }
   if (d.sheetEn !== undefined) {
     s.emptyNet = !s.emptyNet;
     return renderSheet();
@@ -679,6 +711,7 @@ document.addEventListener('input', (e) => {
   if (S && e.target.dataset?.draft) {
     const [kind, field] = e.target.dataset.draft.split('.');
     (S.draft[kind] ||= {})[field] = e.target.value;
+    if (e.target.tagName === 'SELECT') renderGame(); // turns the button on
     const box = app.querySelector(':scope > .sk-preview[data-view="lower-third"]');
     if (box) sendPreview(box);
   }

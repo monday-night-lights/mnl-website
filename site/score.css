@@ -60,8 +60,8 @@
 .sk-preview { padding-top: 0; margin-bottom: 14px; }
 .bug-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: 770 / 148; margin-top: 6px; border-radius: 10px; background: #8aa0b0; }
 .bug-frame iframe { position: absolute; top: 0; left: 0; width: 800px; height: 200px; border: 0; pointer-events: none; color-scheme: normal; transform-origin: 0 0; }
-.lower-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: 940 / 200; margin-top: 8px; border-radius: 10px; background: #8aa0b0; }
-.lower-frame iframe { position: absolute; top: 0; left: 0; width: 940px; height: 200px; border: 0; pointer-events: none; color-scheme: normal; transform-origin: 0 0; }
+.lower-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: 940 / 300; margin-top: 8px; border-radius: 10px; background: #8aa0b0; }
+.lower-frame iframe { position: absolute; top: 0; left: 0; width: 940px; height: 300px; border: 0; pointer-events: none; color-scheme: normal; transform-origin: 0 0; }
 input.field { margin-bottom: 4px; box-sizing: border-box; }
 label.muted input.field { display: block; margin-top: 2px; }
 fieldset.announcer { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 12px; padding: 8px 12px 12px; }
@@ -74,10 +74,12 @@ fieldset.announcer { border: 1px solid var(--line); border-radius: 10px; margin:
 .seg { display: flex; flex: 1; gap: 4px; }
 .seg button { flex: 1; min-width: 0; min-height: 44px; font: inherit; font-weight: 700; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); cursor: pointer; }
 .seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.seg.boxes { display: grid; grid-template-columns: repeat(4, 1fr); }
 .seg.boxes button { font-size: 13px; padding: 0 2px; position: relative; }
 .onair { position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 2px #fff; }
 .lt-box { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-top: 8px; }
 .lt-box p { margin: 0 0 10px; }
-.lt-box input.field { margin-bottom: 8px; }
+.lt-box input.field, .lt-box select.field { margin-bottom: 8px; }
+.lt-box select.field { width: 100%; min-height: 44px; }
 .lt-acts { display: flex; gap: 10px; margin-top: 4px; }
 .lt-acts .btn { flex: 1; margin: 0; padding: 10px 6px; white-space: nowrap; align-self: stretch; }

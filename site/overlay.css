@@ -45,6 +45,8 @@ body { font-size: 16px; line-height: 1.5; color: #212529; }
 .goal-banner img { position: absolute; left: 42px; top: 5px; height: 50px; width: 66px; object-fit: contain; }
 .goal-banner h1 { display: flex; margin: 0; padding-left: 60px; color: #fff; font-size: 56px; line-height: 1; font-weight: 900; font-style: italic; text-shadow: 0 3px 4px rgba(0, 0, 0, 0.65); }
 .goal-banner h1 span { display: inline-block; padding: 0 5px; font-weight: inherit; }
+.goal-banner.hat h1 { font-size: 42px; }
+.goal-banner.hat h1 span { padding: 0 2px; }
 .goal-banner .shine { left: -30%; width: 22%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent); }
 .goal-banner.visible .edge { animation: sweep 0.55s ease-in both; }
 .goal-banner.visible .s1 { animation: from-left 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both; }
@@ -66,12 +68,12 @@ body { font-size: 16px; line-height: 1.5; color: #212529; }
 
 /* Lower third for the latest goal: the name panels' slanted shape, centered near the bottom. */
 .lower { position: fixed; left: 50%; bottom: 25px; width: 900px; height: 150px; margin-left: -450px; display: flex; }
-/* Lower thirds wipe on and off from left to right: the goal card as one piece, name panels each in turn.
+/* Lower thirds wipe on and off from left to right: a card as one piece, name panels each in turn.
    The negative insets leave room for the shadow. overlay.js adds .entering when one comes on. */
-.lower.goal { filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.55)); }
-.lower.goal, .lower .person { clip-path: inset(-20px -20px -20px calc(100% + 20px)); transition: clip-path 0.5s cubic-bezier(0.6, 0, 0.3, 1); }
-.lower.goal.visible, .lower.visible .person { clip-path: inset(-20px); }
-.lower.goal.entering, .lower.entering .person { animation: card-wipe-in 0.5s cubic-bezier(0.6, 0, 0.3, 1) backwards; }
+.lower.card { filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.55)); }
+.lower.card, .lower .person { clip-path: inset(-20px -20px -20px calc(100% + 20px)); transition: clip-path 0.5s cubic-bezier(0.6, 0, 0.3, 1); }
+.lower.card.visible, .lower.visible .person { clip-path: inset(-20px); }
+.lower.card.entering, .lower.entering .person { animation: card-wipe-in 0.5s cubic-bezier(0.6, 0, 0.3, 1) backwards; }
 .lower .person:nth-child(2) { transition-delay: 0.12s; animation-delay: 0.12s; }
 .lower .person:nth-child(3) { transition-delay: 0.24s; animation-delay: 0.24s; }
 .lower .person:nth-child(4) { transition-delay: 0.36s; animation-delay: 0.36s; }
@@ -86,6 +88,36 @@ body { font-size: 16px; line-height: 1.5; color: #212529; }
 .lower-assists { height: 54px; display: flex; align-items: center; background: linear-gradient(180deg, #fff, #dfe3e8); color: #232a35; font-size: 23px; white-space: nowrap; }
 .lower-assists b { align-self: stretch; display: flex; align-items: center; padding: 0 34px 0 36px; font-size: 26px; font-weight: 900; font-style: italic; color: #000; background: #ffea2b; clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%); }
 .lower-assists span { font-weight: 700; overflow: hidden; text-overflow: ellipsis; padding: 0 40px 0 14px; }
+.lower.penalty .lower-assists b { background: #d6232a; color: #fff; }
+
+/* Player spotlight: the same card, one stat row for the season and one for the career. */
+.lower.spotlight { height: 200px; }
+.lower.spotlight .lower-photo { width: 220px; height: 200px; }
+.lower-stats { height: 52px; display: flex; align-items: center; background: linear-gradient(180deg, #fff, #dfe3e8); color: #232a35; white-space: nowrap; }
+.lower-stats + .lower-stats { border-top: 1px solid #b9c0ca; }
+.lower-stats b { align-self: stretch; width: 210px; flex: none; display: flex; align-items: center; padding-left: 34px; font-size: 20px; font-weight: 900; font-style: italic; color: #000; background: #ffea2b; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+.lower-stats span { flex: 1; text-align: center; font-size: 17px; font-weight: 700; }
+.lower-stats em { font-size: 30px; font-weight: 900; margin-right: 6px; }
+.lower-stats span:last-child { margin-right: 36px; }
+
+/* Matchup and summary: a title tab over the two teams side by side. */
+.lower.matchup, .lower.summary { width: 1200px; height: auto; margin-left: -600px; flex-wrap: wrap; justify-content: center; align-items: stretch; column-gap: 8px; }
+.tmid { flex-basis: 100%; text-align: center; margin: 0 420px; padding: 0 12px; height: 38px; line-height: 38px; background: #ffea2b; color: #000; font-size: 24px; font-weight: 900; font-style: italic; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.tside { flex: 1; min-width: 0; display: flex; flex-direction: column; background: linear-gradient(180deg, #fff, #dfe3e8); clip-path: polygon(20px 0, 100% 0, calc(100% - 20px) 100%, 0 100%); }
+.thead { height: 72px; display: flex; align-items: center; gap: 16px; padding: 0 40px; background: linear-gradient(180deg, #2b323d, #0b0d11); border-top: 6px solid var(--team); color: #fff; font-size: 34px; font-weight: 900; font-style: italic; }
+.thead img { height: 52px; width: 64px; object-fit: contain; }
+.thead span { flex: 1; min-width: 0; font-weight: 900; white-space: nowrap; overflow: hidden; }
+.thead i { font-size: 28px; font-weight: 700; }
+.thead em { font-size: 48px; }
+.tside ul { list-style: none; margin: 0; padding: 6px 40px 10px; color: #232a35; }
+.tside li { display: flex; justify-content: space-between; gap: 16px; font-size: 20px; line-height: 30px; }
+.tside li span { min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; }
+.tside li b { flex: none; }
+.tgoalie { border-top: 1px solid #b9c0ca; }
+/* A high-scoring night: two columns, so the summary stays low on the screen. */
+.tside ul.two { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; align-content: start; }
+.tside ul.two li { font-size: 18px; line-height: 26px; }
+.tside ul.two .tgoalie { grid-column: 1 / -1; }
 
 /* Announcers, interview and announcement: slanted broadcast name panels in the scorebug's black, white and yellow. */
 .lower.announcers, .lower.interview, .lower.announcement { left: 30px; right: 30px; width: auto; height: auto; margin: 0; bottom: 30px; justify-content: center; align-items: stretch; gap: 30px; }

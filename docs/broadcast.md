@@ -20,9 +20,17 @@ today's scheduled one. Dates are Detroit time.
 
 - The goal banner shows for 10 seconds. Goals already entered
   when the overlay loads do not replay. Deleting the goal takes the banner down.
-- One lower third shows at a time. On the Stream tab, pick a box (**Goal**, **Interview**, **News** or
-  **Announcers**), then **Show on stream**. Picking a box does not change the stream; a red dot marks
-  the one that is on. The preview always shows the picked box, on the stream or not. **News** is for announcements such as who won the Keg.
+- One lower third shows at a time. On the Stream tab, pick a box, then **Show on stream**. Picking a
+  box does not change the stream; a red dot marks the one that is on. The preview always shows the
+  picked box, on the stream or not. **News** is for announcements such as who won the Keg.
+- **Penalty** shows the latest penalty: player, minutes and, if the scorekeeper picked it, what for.
+- **Spotlight** shows one player from tonight's lineup with this season's and career numbers (Fall or
+  Spring, to match the season; sub numbers stay apart). A skater's numbers include tonight so far.
+- **Matchup** shows both teams' records (wins, losses, overtime or shootout losses, regular season),
+  top three scorers and the series line.
+- **Summary** shows the score, scorers and goalies, headed "End of" the period set on the Stream tab,
+  or "Final" once the game is finished.
+- A player's third goal of the night reads **Hat Trick** on the goal banner and the goal card.
 - **Goal** always shows the latest goal entered: scorer's photo, scorer with their goal total and
   assisters with their assist totals. Totals are this season's playoffs for a playoff game (regular
   season otherwise), including tonight.

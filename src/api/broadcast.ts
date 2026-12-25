@@ -1,12 +1,13 @@
 // The stream overlay (docs/broadcast.md): one public read that the overlay polls, and the few
 // things a scorekeeper sets for it that are not plays.
-import type { Game, Lineup, Play, PlayEvent, StatLine } from '../model/types.js';
+import type { Game, Lineup, Play, PlayEvent, SeasonTotal, StatLine } from '../model/types.js';
 import { keys, prefixes } from '../model/keys.js';
 import { applyEvents, score } from '../engine/plays.js';
+import { aggregatePlayerStats, type Totals } from '../engine/player-stats.js';
 import { loadPlayers, requireCaller } from './auth.js';
 import { getItem, putItem, query, strip } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
-import { cached, forgetCached, listSeasons, listTeams, seasonGames } from './read.js';
+import { cached, forgetCached, listSeasons, listTeams, seasonGames, seasonStatLines, seasonTotals } from './read.js';
 
 type Params = Record<string, string>;
 type Handler = (event: HttpEvent, params: Params) => Promise<HttpResult>;
@@ -22,9 +23,11 @@ export interface StreamState {
   /** Who is being interviewed, typed on the night. */
   interview: { name: string; title: string; subtitle: string };
   announcement: { title: string; text: string };
+  /** Whose photo and stats the spotlight shows. */
+  spotlight: { playerId: string };
 }
 
-const LOWER = ['off', 'announcers', 'goal', 'interview', 'announcement'] as const;
+const LOWER = ['off', 'announcers', 'goal', 'penalty', 'spotlight', 'matchup', 'summary', 'interview', 'announcement'] as const;
 export type LowerThird = (typeof LOWER)[number];
 
 /** A saved announcer. The list is league-wide and reused every game. */
@@ -43,12 +46,13 @@ function words<K extends string>(value: unknown, limits: Record<K, number>): Rec
 }
 const PERSON = { name: 40, title: 40, subtitle: 60 };
 const ANNOUNCEMENT = { title: 50, text: 90 };
+const SPOTLIGHT = { playerId: 80 };
 
 async function savedAnnouncers(): Promise<Announcer[]> {
   return (await getItem<{ announcers: Announcer[] }>(keys.announcers()))?.announcers ?? [];
 }
 
-const DEFAULT_STATE: StreamState = { period: 1, homeSkaters: 5, awaySkaters: 5, lower: 'off', interview: words(undefined, PERSON), announcement: words(undefined, ANNOUNCEMENT) };
+const DEFAULT_STATE: StreamState = { period: 1, homeSkaters: 5, awaySkaters: 5, lower: 'off', interview: words(undefined, PERSON), announcement: words(undefined, ANNOUNCEMENT), spotlight: words(undefined, SPOTLIGHT) };
 const LIMITS: Record<'period' | 'homeSkaters' | 'awaySkaters', [number, number]> = { period: [1, 4], homeSkaters: [3, 6], awaySkaters: [3, 6] };
 
 export async function streamState(gameId: string): Promise<StreamState> {
@@ -60,6 +64,7 @@ export async function streamState(gameId: string): Promise<StreamState> {
     lower: item?.lower ?? DEFAULT_STATE.lower,
     interview: item?.interview ?? DEFAULT_STATE.interview,
     announcement: item?.announcement ?? DEFAULT_STATE.announcement,
+    spotlight: item?.spotlight ?? DEFAULT_STATE.spotlight,
   };
 }
 
@@ -134,9 +139,136 @@ async function goalCard(game: Game, games: Game[], plays: Play[]) {
   return {
     id: goal.id,
     teamId: goal.teamId,
+    hatTrick: isHatTrick(goal, plays),
     scorer: person(goal.scorerId, 'goals'),
     assists: [goal.assistId, goal.assist2Id].filter((a): a is string => !!a).map((a) => person(a, 'assists')),
   };
+}
+
+/** True for a player's third (or later) goal of the night. */
+export function isHatTrick(goal: Play, plays: Play[]): boolean {
+  const theirs = plays.filter((p) => p.type === 'GOAL' && p.scorerId === goal.scorerId);
+  return !!goal.scorerId && theirs.findIndex((p) => p.id === goal.id) >= 2;
+}
+
+const lineupsOf = (gameId: string) => query<Lineup>(`GAME#${gameId}`, { prefix: prefixes.lineups });
+
+/** A player's name and jersey as they are in this game. */
+async function who(playerId: string, lineups: Lineup[]) {
+  const players = await loadPlayers();
+  return { id: playerId, name: players.find((p) => p.id === playerId)?.displayName ?? playerId, jersey: lineups.find((l) => l.playerId === playerId)?.jersey ?? null };
+}
+
+async function penaltyCard(game: Game, plays: Play[]) {
+  const penalty = plays.filter((p) => p.type === 'PENALTY').at(-1);
+  if (!penalty?.penalizedId) return null;
+  return {
+    id: penalty.id,
+    teamId: penalty.teamId,
+    player: await who(penalty.penalizedId, await lineupsOf(game.id)),
+    minutes: penalty.minutes ?? 0,
+    infraction: penalty.infraction ?? '',
+  };
+}
+
+/** The numbers shown for a skater or a goalie, as [label, value] pairs. */
+function statCells(t: Totals, goalie: boolean): [string, string][] {
+  const cells: [string, number | string][] = goalie
+    ? [['GP', t.gp], ['W', t.w], ['L', t.l], ['GAA', t.gaa.toFixed(2)], ['SO', t.so]]
+    : [['GP', t.gp], ['G', t.goals], ['A', t.assists], ['PTS', t.points], ['PIM', t.pim]];
+  return cells.map(([label, v]) => [label, String(v)]);
+}
+
+/**
+ * This season and career for one player in tonight's lineup. Career is Fall or Spring, matching the
+ * season, and sub stats stay apart. Before Final, a skater's numbers include tonight so far.
+ */
+async function spotlightCard(game: Game, games: Game[], plays: Play[], playerId: string) {
+  const lineups = await lineupsOf(game.id);
+  const line = lineups.find((l) => l.playerId === playerId);
+  if (!line) return null;
+  const goalie = line.role === 'GOALIE';
+  const [mine, seasons, lines, totals] = await Promise.all([
+    cached(`player:${playerId}:stream`, 30_000, () => query<Record<string, unknown>>(`PLAYER#${playerId}`)),
+    cached('stream:seasons', 60_000, listSeasons),
+    seasonStatLines(game.seasonId, games),
+    cached(`season:${game.seasonId}:stream-totals`, 60_000, () => seasonTotals(game.seasonId)),
+  ]);
+  const type = seasons.find((s) => s.id === game.seasonId)?.type;
+  const sameType = new Set(seasons.filter((s) => s.type === type).map((s) => s.id));
+  const career = <T extends { seasonId: string }>(prefix: string) =>
+    mine.filter((i) => String(i.SK).startsWith(prefix) && sameType.has((i as unknown as T).seasonId)) as unknown as T[];
+
+  const stats = (l: StatLine[], t: SeasonTotal[]) => {
+    const found = aggregatePlayerStats(l.filter((x) => x.playerId === playerId), { gameType: 'ALL' }, t.filter((x) => x.playerId === playerId))[0];
+    const sum = { ...(found ?? aggregatePlayerStats([blankLine(game, line)], { gameType: 'ALL' })[0]!)[line.isSub ? 'sub' : 'rostered'] };
+    if (!goalie && game.status !== 'FINAL') {
+      const goals = plays.filter((p) => p.type === 'GOAL');
+      const g = goals.filter((p) => p.scorerId === playerId).length;
+      const a = goals.filter((p) => p.assistId === playerId || p.assist2Id === playerId).length;
+      sum.gp++;
+      sum.goals += g;
+      sum.assists += a;
+      sum.points += g + a;
+      sum.pim += plays.filter((p) => p.type === 'PENALTY' && p.penalizedId === playerId).reduce((n, p) => n + (p.minutes ?? 0), 0);
+    }
+    return statCells(sum, goalie);
+  };
+  return {
+    teamId: line.teamId,
+    player: await who(playerId, lineups),
+    rows: [
+      { label: line.isSub ? 'Season (sub)' : 'This season', stats: stats(lines, totals) },
+      { label: 'Career', stats: stats(career<StatLine>(prefixes.lines), career<SeasonTotal>(prefixes.totals)) },
+    ],
+  };
+}
+
+/** An empty line, so a player with no games yet still gets a row of zeros. */
+const blankLine = (game: Game, l: Lineup): StatLine => ({
+  playerId: l.playerId, teamId: l.teamId, opponentId: '', isSub: l.isSub, gameId: game.id, seasonId: game.seasonId, date: game.date, gameType: game.type,
+  role: l.role, gp: false, goals: 0, assists: 0, assists2: 0, pim: 0, w: 0, l: 0, ga: 0, enga: 0, so: 0, gameResult: 'REG',
+});
+
+/** Win, regulation loss and overtime or shootout loss from the season's finished regular games. */
+export function teamRecord(teamId: string, games: Game[]): string {
+  const played = games.filter((g) => g.type === 'REGULAR' && g.status === 'FINAL' && (g.homeTeamId === teamId || g.awayTeamId === teamId));
+  const wins = played.filter((g) => g.winnerTeamId === teamId).length;
+  const late = played.filter((g) => g.winnerTeamId !== teamId && (g.result === 'OT' || g.result === 'SO')).length;
+  return `${wins}-${played.length - wins - late}-${late}`;
+}
+
+/** Each team's record and top three scorers going into the game. */
+async function matchupCard(game: Game, games: Game[]) {
+  const [lines, players] = await Promise.all([seasonStatLines(game.seasonId, games), loadPlayers()]);
+  const earlier = lines.filter((l) => l.gameId !== game.id);
+  const before = games.filter((g) => g.id !== game.id && g.date <= game.date);
+  const side = (teamId: string) => ({
+    record: teamRecord(teamId, before),
+    leaders: aggregatePlayerStats(earlier.filter((l) => l.teamId === teamId && !l.isSub), { gameType: 'ALL' })
+      .filter((s) => s.rostered.points > 0)
+      .sort((a, b) => b.rostered.points - a.rostered.points || b.rostered.goals - a.rostered.goals)
+      .slice(0, 3)
+      .map((s) => ({ name: players.find((p) => p.id === s.playerId)?.displayName ?? s.playerId, points: s.rostered.points })),
+  });
+  return { home: side(game.homeTeamId), away: side(game.awayTeamId) };
+}
+
+const ORDINALS = ['1st', '2nd', '3rd'];
+
+/** Scorers and goalies, for between periods and after the game. */
+async function summaryCard(state: StreamState, game: Game, plays: Play[]) {
+  const [lineups, players] = await Promise.all([lineupsOf(game.id), loadPlayers()]);
+  const name = (id: string) => players.find((p) => p.id === id)?.displayName ?? id;
+  const side = (teamId: string) => {
+    const goals = new Map<string, number>();
+    for (const p of plays) if (p.type === 'GOAL' && p.teamId === teamId && p.scorerId) goals.set(p.scorerId, (goals.get(p.scorerId) ?? 0) + 1);
+    const goalie = lineups.find((l) => l.teamId === teamId && l.role === 'GOALIE');
+    return { scorers: [...goals].map(([id, n]) => ({ name: name(id), goals: n })), goalie: goalie ? name(goalie.playerId) : '' };
+  };
+  const late = game.result === 'OT' || game.result === 'SO' ? ` (${game.result})` : '';
+  const label = game.status === 'FINAL' ? `Final${late}` : `End of ${ORDINALS[state.period - 1] ?? 'OT'}`;
+  return { label, home: side(game.homeTeamId), away: side(game.awayTeamId) };
 }
 
 /** What the overlay draws in the lower third, or null when there is nothing to show. */
@@ -145,6 +277,16 @@ async function lowerThird(state: StreamState, game: Game, games: Game[], plays: 
     const goal = await goalCard(game, games, plays);
     return goal && { type: 'goal' as const, ...goal };
   }
+  if (state.lower === 'penalty') {
+    const penalty = await penaltyCard(game, plays);
+    return penalty && { type: 'penalty' as const, ...penalty };
+  }
+  if (state.lower === 'spotlight') {
+    const card = state.spotlight.playerId ? await spotlightCard(game, games, plays, state.spotlight.playerId) : null;
+    return card && { type: 'spotlight' as const, ...card };
+  }
+  if (state.lower === 'matchup') return { type: 'matchup' as const, ...(await matchupCard(game, games)) };
+  if (state.lower === 'summary') return { type: 'summary' as const, ...(await summaryCard(state, game, plays)) };
   if (state.lower === 'announcers') {
     const people = (await cached('stream:announcers', 3000, savedAnnouncers)).filter((a) => a.show && a.name);
     return people.length ? { type: 'announcers' as const, people: people.map(({ show: _s, ...p }) => p) } : null;
@@ -170,12 +312,19 @@ async function pickGame(id: string | undefined): Promise<Game | undefined> {
   return g ? (strip(g) as Game) : pick;
 }
 
+/** The saved settings, with the previewed lower third (and spotlight player) swapped in. */
+function previewing(state: StreamState, preview?: string, player?: string): StreamState {
+  if (!preview || preview === 'off' || !LOWER.includes(preview as LowerThird)) return state;
+  return { ...state, lower: preview as LowerThird, spotlight: player ? { playerId: player.slice(0, SPOTLIGHT.playerId) } : state.spotlight };
+}
+
 /**
  * GET /broadcast/now?game=<id>: everything the overlay draws. Public and read-only.
- * `preview=goal` or `preview=announcers` returns that lower third whether or not it is switched on.
+ * `preview=<lower third>` returns that lower third whether or not it is switched on (`player=<id>`
+ * picks who the spotlight preview shows).
  */
 const nowRoute: Handler = async (event) => {
-  const preview = event.queryStringParameters?.preview;
+  const { preview, player } = event.queryStringParameters ?? {};
   const game = await pickGame(event.queryStringParameters?.game || undefined);
   if (!game) return respond(200, { game: null });
   const [events, state, games, teams] = await Promise.all([
@@ -199,8 +348,8 @@ const nowRoute: Handler = async (event) => {
     period: state.period,
     home: team(game.homeTeamId, 'home'),
     away: team(game.awayTeamId, 'away'),
-    goals: plays.filter((p) => p.type === 'GOAL').map((p) => ({ id: p.id, teamId: p.teamId })),
-    lower: await lowerThird(preview === 'goal' || preview === 'announcers' ? { ...state, lower: preview } : state, game, games, plays),
+    goals: plays.filter((p) => p.type === 'GOAL').map((p) => ({ id: p.id, teamId: p.teamId, hatTrick: isHatTrick(p, plays) })),
+    lower: await lowerThird(previewing(state, preview, player), game, games, plays),
   });
 };
 
@@ -223,6 +372,7 @@ const setStreamRoute: Handler = async (event, { id }) => {
   }
   if (body.interview !== undefined) next.interview = words(body.interview, PERSON);
   if (body.announcement !== undefined) next.announcement = words(body.announcement, ANNOUNCEMENT);
+  if (body.spotlight !== undefined) next.spotlight = words(body.spotlight, SPOTLIGHT);
   await putItem({ ...next, ...keys.stream(id!) });
   return respond(200, { stream: next });
 };

@@ -218,6 +218,27 @@ describe('stream overlay API', () => {
     expect(await lower()).toMatchObject({ type: 'announcement', title: 'Tigers win the Keg' });
     expect((await call('PUT', '/games/g1/stream', { lower: 'nope' })).status).toBe(400);
 
+    await call('PUT', '/games/g1/stream', { lower: 'penalty' });
+    expect(await lower()).toBeNull();
+    await call('POST', '/games/g1/events', { kind: 'ADD', play: { type: 'PENALTY', teamId: 'bruins', penalizedId: 'bo', minutes: 2, infraction: ' Tripping ' } });
+    expect(await lower()).toMatchObject({ type: 'penalty', player: { name: 'Bo' }, minutes: 2, infraction: 'Tripping' });
+
+    await call('PUT', '/games/g1/stream', { lower: 'spotlight', spotlight: { playerId: 'ann' } });
+    expect(await lower()).toMatchObject({ type: 'spotlight', player: { name: 'Ann' }, rows: [{ label: 'This season', stats: [['GP', '1'], ['G', '2'], ['A', '0'], ['PTS', '2'], ['PIM', '0']] }, { label: 'Career' }] });
+    const other = await call('GET', '/broadcast/now', undefined, { game: 'g1', preview: 'spotlight', player: 'bo' });
+    expect(other.body.lower).toMatchObject({ player: { name: 'Bo' }, rows: [{ stats: [['GP', '1'], ['G', '0'], ['A', '0'], ['PTS', '0'], ['PIM', '2']] }, {}] });
+
+    await call('PUT', '/games/g1/stream', { lower: 'matchup' });
+    expect(await lower()).toMatchObject({ type: 'matchup', home: { record: '0-0-0' }, away: { record: '0-0-0' } });
+    await call('PUT', '/games/g1/stream', { lower: 'summary' });
+    expect(await lower()).toMatchObject({ type: 'summary', label: 'End of 2nd', home: { scorers: [{ name: 'Ann', goals: 2 }] }, away: { scorers: [] } });
+
+    // A third goal is a hat trick.
+    await call('POST', '/games/g1/events', { kind: 'ADD', play: { type: 'GOAL', teamId: 'whalers', scorerId: 'ann' } });
+    const hat = await call('GET', '/broadcast/now', undefined, { game: 'g1', preview: 'goal' });
+    expect(hat.body.lower.hatTrick).toBe(true);
+    expect(hat.body.goals.map((g: { hatTrick: boolean }) => g.hatTrick)).toEqual([false, false, true]);
+
     signedIn = false;
     expect((await call('PUT', '/broadcast/announcers', { announcers: [] })).status).toBe(401);
     expect((await call('PUT', '/games/g1/stream', { period: 3 })).status).toBe(401);

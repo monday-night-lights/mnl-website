@@ -43,6 +43,8 @@ export function cleanPlay(raw: unknown, game: Game, lineups: Lineup[]): PlayFiel
     const minutes = Number(r.minutes);
     if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 60) throw new HttpError(400, 'minutes must be 1 to 60');
     out.minutes = minutes;
+    const infraction = str(r.infraction)?.trim().slice(0, 30);
+    if (infraction) out.infraction = infraction;
   }
   return out;
 }

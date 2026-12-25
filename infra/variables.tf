@@ -69,7 +69,7 @@ variable "ses_from_email" {
 }
 
 variable "api_max_concurrency" {
-  description = "Most copies of the API that may run at once (a cost safety cap). -1 means no cap. Must leave at least 10 of the account's Lambda concurrency unreserved."
+  description = "Most copies of the API that may run at once (a cost safety cap). -1 means no cap. The deploy workflow can override it with the API_MAX_CONCURRENCY repository variable. Must leave at least 10 of the account's Lambda concurrency unreserved."
   type        = number
-  default     = -1
+  default     = 25
 }

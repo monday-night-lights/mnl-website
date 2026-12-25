@@ -150,7 +150,7 @@ function seasonNote(season) {
 function table(head, rows, opts = {}) {
   const cols = head.map((h) => (typeof h === 'string' ? { t: h } : h));
   return `<div class="card"><table${opts.sortable ? ' data-sortable' : ''}><thead><tr>${cols
-    .map((c, i) => `<th class="${c.l ? 'l' : ''}${c.strong ? ' strong' : ''}" ${opts.sortable ? `data-col="${i}" style="cursor:pointer"` : ''} title="${esc(c.title || '')}">${esc(c.t)}</th>`)
+    .map((c, i) => `<th class="${c.l ? 'l' : ''}${c.strong ? ' strong' : ''}" ${opts.sortable ? `data-col="${i}" style="cursor:pointer"` : ''} title="${esc(c.title || '')}">${c.sr ? `<span class="sr-only">${esc(c.sr)}</span>` : esc(c.t)}</th>`)
     .join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 }
 
@@ -352,8 +352,8 @@ async function pageHistory() {
   const list = (type) => seasons.filter((s) => s.type === type)
     .map((s) => `<tr><td class="l"><b>${esc(s.name)}</b></td><td><a href="#/standings/${esc(s.id)}">Standings</a></td><td><a href="#/stats/${esc(s.id)}">Stats</a></td><td><a href="#/schedule/${esc(s.id)}">Schedule</a></td><td><a href="#/draft/${esc(s.id)}">Draft</a></td><td><a href="#/trades/${esc(s.id)}">Trades</a></td></tr>`);
   app.innerHTML = `<h1>Seasons</h1>
-    <h2>Fall</h2><p class="muted">The serious season. Fall stats roll into all-time totals.</p>${table([{ t: 'Season', l: true }, '', '', '', '', ''], list('FALL'))}
-    <h2>Spring</h2><p class="muted">Tracked on its own and not part of all-time stats.</p>${table([{ t: 'Season', l: true }, '', '', '', '', ''], list('SPRING'))}`;
+    <h2>Fall</h2><p class="muted">The serious season. Fall stats roll into all-time totals.</p>${table([{ t: 'Season', l: true }, ...['Standings', 'Stats', 'Schedule', 'Draft', 'Trades'].map((sr) => ({ t: '', sr }))], list('FALL'))}
+    <h2>Spring</h2><p class="muted">Tracked on its own and not part of all-time stats.</p>${table([{ t: 'Season', l: true }, ...['Standings', 'Stats', 'Schedule', 'Draft', 'Trades'].map((sr) => ({ t: '', sr }))], list('SPRING'))}`;
 }
 
 const empty = () => (app.innerHTML = '<h1>Nothing here yet</h1><p class="muted">No seasons have been loaded.</p>');

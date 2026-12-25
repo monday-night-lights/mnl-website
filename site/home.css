@@ -11,7 +11,7 @@ body.is-home main { width: 100%; }
 .uline { font-weight: 600; border-bottom: 2px solid #e03a3e; padding-bottom: 2px; }
 .wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
 
-.ticker { background: #e03a3e; color: #fff; font-size: 14px; letter-spacing: .06em; padding: 10px 24px; display: flex; overflow: hidden; white-space: nowrap; }
+.ticker { background: #c42b2f; color: #fff; font-size: 14px; letter-spacing: .06em; padding: 10px 24px; display: flex; overflow: hidden; white-space: nowrap; }
 .tk-track { display: flex; gap: 28px; flex: none; padding-right: 28px; align-items: center; }
 .tk-label { font-weight: 700; background: #0b1220; padding: 2px 10px; }
 .ticker.scroll-on .tk-track { animation: tickmove 40s linear infinite; }
@@ -90,7 +90,7 @@ body.is-home main { width: 100%; }
 .co-d { color: #d5dbe6; }
 .btn { align-self: flex-start; background: #fff; color: #0b1220; padding: 12px 18px; border-radius: 6px; font-weight: 700; margin-top: 8px; }
 .home a:hover .btn { color: #0b1220; }
-.btn.red { background: #e03a3e; color: #fff; }
+.btn.red { background: #c42b2f; color: #fff; }
 .home a:hover .btn.red { color: #fff; }
 @media (max-width: 640px) { .hero { padding-top: 40px; } .hg-name { font-size: 24px; } }
 

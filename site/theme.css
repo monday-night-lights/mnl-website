@@ -16,7 +16,7 @@
 }
 /* Areas that stay dark keep the dark values for everything inside them. */
 :root[data-theme="light"] :is(.top, .ph, .gm-board, .foot, .home .hero, .co) {
-  --ink: #e8edf5; --muted: #8f9bb0; --card: #131d32; --field: #1a2640; --line: #243150; --accent: #4c9aff; --good: #4fd88a; --bad: #ff6b6e; color: var(--ink); color-scheme: dark;
+  --ink: #e8edf5; --muted: #8f9bb0; --card: #131d32; --field: #1a2640; --line: #243150; --accent: #4c9aff; --accent-fill: #2563eb; --good: #4fd88a; --bad: #ff6b6e; color: var(--ink); color-scheme: dark;
 }
 [data-theme="light"] .acct-menu { color: var(--ink); }
 

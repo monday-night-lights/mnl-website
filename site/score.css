@@ -2,7 +2,7 @@
 .sk { max-width: 640px; margin: 0 auto; }
 .btn { font: inherit; font-weight: 700; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 10px; padding: 12px 16px; min-height: 48px; cursor: pointer; }
 .btn:disabled { opacity: .5; cursor: default; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary { background: var(--accent-fill); border-color: var(--accent); color: #fff; }
 .btn.dark { background: var(--head); border-color: var(--head); color: #fff; }
 .btn.danger { color: var(--bad); }
 .btn.small { min-height: 36px; padding: 6px 12px; font-size: 14px; }
@@ -37,7 +37,7 @@
 .sheet label { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 14px 0 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { font: inherit; border: 1px solid var(--line); background: var(--field); border-radius: 99px; padding: 10px 14px; min-height: 44px; cursor: pointer; color: var(--ink); }
-.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.chip.on { background: var(--accent-fill); border-color: var(--accent); color: #fff; font-weight: 700; }
 .chip.dim { opacity: .35; }
 .sheet input[type=text], .sheet input[type=search], .field { font: inherit; padding: 11px 12px; border: 1px solid var(--line); border-radius: 8px; width: 100%; }
 .sheet .foot { display: flex; gap: 10px; margin-top: 18px; }
@@ -73,7 +73,7 @@ fieldset.announcer { border: 1px solid var(--line); border-radius: 10px; margin:
 .srow > span { flex: 0 0 96px; font-weight: 700; line-height: 1.2; }
 .seg { display: flex; flex: 1; gap: 4px; }
 .seg button { flex: 1; min-width: 0; min-height: 44px; font: inherit; font-weight: 700; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); cursor: pointer; }
-.seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.seg button.on { background: var(--accent-fill); border-color: var(--accent); color: #fff; }
 .seg.boxes { display: grid; grid-template-columns: repeat(4, 1fr); }
 .seg.boxes button { font-size: 13px; padding: 0 2px; position: relative; }
 .onair { position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 2px #fff; }

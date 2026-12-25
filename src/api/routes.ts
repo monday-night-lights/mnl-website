@@ -45,6 +45,7 @@ import { seasonSetupRoutes } from './season-setup.js';
 import { draftRoutes } from './draft.js';
 import { tradeRoutes } from './trades.js';
 import { awardRoutes } from './awards.js';
+import { duesRoutes } from './dues.js';
 import { teamStyleRoutes } from './team-styles.js';
 import { franchiseRoutes } from './franchise.js';
 import { fantasyRoutes } from './fantasy.js';
@@ -799,6 +800,7 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ...draftRoutes,
   ...tradeRoutes,
   ...awardRoutes,
+  ...duesRoutes,
   ...teamStyleRoutes,
   ...franchiseRoutes,
   ...fantasyRoutes,

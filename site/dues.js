@@ -1,0 +1,186 @@
+// League dues. Players see only their own ledger (#/dues); the commissioner manages everyone (#/admin/dues).
+import { call } from './api-auth.js';
+import { gate, toast } from './account.js';
+
+const app = document.getElementById('app');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const money = (cents) => `${cents < 0 ? '-' : ''}$${(Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+const day = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const todayISO = () => new Date().toLocaleDateString('en-CA');
+
+function status(cents) {
+  if (cents > 0) return `<span class="tag bad">Owes ${money(cents)}</span>`;
+  if (cents < 0) return `<span class="tag good">Credit ${money(-cents)}</span>`;
+  return '<span class="tag good">Paid up</span>';
+}
+
+function ledgerTable(entries, removable = '') {
+  if (!entries.length) return '<p class="muted">Nothing here yet.</p>';
+  return `<div class="card"><table><thead><tr><th class="l">Date</th><th class="l">What</th><th>Amount</th>${removable ? '<th></th>' : ''}</tr></thead><tbody>${entries.map((e) => `<tr>
+    <td class="l">${day(e.date)}</td>
+    <td class="l">${esc(e.label)}${e.method ? ` <span class="muted">${esc(e.method)}</span>` : ''}${e.note ? `<br><small class="muted">${esc(e.note)}</small>` : ''}</td>
+    <td>${e.kind === 'PAYMENT' ? `<span class="good">-${money(e.amountCents)}</span>` : money(e.amountCents)}</td>
+    ${removable ? `<td><button class="btn small" data-d-del="${esc(e.id)}" data-d-player="${esc(removable)}">Remove</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+}
+
+// --- the player's own page -------------------------------------------------
+
+export async function pageDues() {
+  const who = await gate('#/dues', 'see your dues');
+  if (!who) return;
+  const d = await call('GET', '/me/dues');
+  app.innerHTML = `<div class="sk" style="max-width:760px"><h1>My dues</h1>
+    <p>${status(d.balanceCents)}</p>
+    ${d.balanceCents > 0 ? '<p class="muted">Talk to the commissioner about how to pay. Payments show up here once they are recorded.</p>' : ''}
+    <p class="muted">Only you and the commissioner can see this page.</p>
+    <h2>History</h2>${ledgerTable(d.entries)}</div>`;
+}
+
+/** The alert shown when someone opens the site with a balance. Quietly does nothing for anyone it does not apply to. */
+export async function duesAlert() {
+  document.getElementById('dues-alert')?.remove();
+  if (sessionStorage.getItem('mnl.duesAlertOff')) return;
+  let d;
+  try {
+    d = await call('GET', '/me/dues');
+  } catch {
+    return;
+  }
+  if (!(d.balanceCents > 0)) return;
+  const el = document.createElement('div');
+  el.id = 'dues-alert';
+  el.className = 'dues-alert';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<span>You have <b>${money(d.balanceCents)}</b> in league dues to pay.</span> <a href="#/dues">See details</a> <button type="button" aria-label="Dismiss" data-dues-x>&times;</button>`;
+  el.querySelector('[data-dues-x]').addEventListener('click', () => {
+    sessionStorage.setItem('mnl.duesAlertOff', '1');
+    el.remove();
+  });
+  app.before(el);
+}
+
+// --- commissioner ----------------------------------------------------------
+
+let st = null;
+
+export async function pageDuesAdmin(playerId) {
+  const who = await gate('#/admin/dues', 'manage dues');
+  if (!who) return;
+  if (!who.isAdmin) {
+    app.innerHTML = '<div class="sk"><h1>Dues</h1><div class="note">Only admins can open this page.</div></div>';
+    return;
+  }
+  const [{ players }, all] = await Promise.all([call('GET', '/admin/players'), call('GET', '/admin/dues')]);
+  st = { players, rows: all.players, owed: all.owedCents, q: '', mode: playerId ? 'player' : 'list', playerId, detail: null, preview: null };
+  if (playerId) st.detail = await call('GET', `/admin/dues/${encodeURIComponent(playerId)}`);
+  draw();
+}
+
+const nameOf = (id) => st.players.find((p) => p.id === id)?.displayName || id;
+const playerOptions = () => st.players.filter((p) => !p.hidden).sort((a, b) => a.displayName.localeCompare(b.displayName)).map((p) => `<option value="${esc(p.id)}">${esc(p.displayName)}</option>`).join('');
+
+function draw() {
+  if (st.mode === 'player') return drawPlayer();
+  const needle = st.q.trim().toLowerCase();
+  const rows = st.rows.filter((r) => !needle || r.displayName.toLowerCase().includes(needle));
+  app.innerHTML = `<div class="sk" style="max-width:760px"><h1>Dues</h1>
+    <p class="muted">Players can see only their own balance. Total owed across the league: <b>${money(st.owed)}</b>.</p>
+    <div class="bar"><input type="search" data-d-q placeholder="Search by name" value="${esc(st.q)}" autocomplete="off">
+      <button class="btn" data-d-mode="add">Record a charge or payment</button> <button class="btn" data-d-mode="import">Import balances</button></div>
+    <div class="card"><table><tbody>${rows.map((r) => `<tr><td class="l"><a href="#/admin/dues/${esc(r.playerId)}">${esc(r.displayName)}</a></td><td>${status(r.balanceCents)}</td></tr>`).join('') || '<tr><td class="l muted">No one has dues recorded yet.</td></tr>'}</tbody></table></div>
+    ${st.mode === 'add' ? addForm() : ''}${st.mode === 'import' ? importForm() : ''}</div>`;
+}
+
+function addForm(fixed) {
+  return `<h2>Record a charge or payment</h2><form class="pf" data-d-add>
+    <label>Type<select name="kind"><option value="CHARGE">Charge (they owe)</option><option value="PAYMENT">Payment (they paid)</option></select></label>
+    ${fixed ? '' : `<label>Players<select name="players" multiple size="8">${playerOptions()}</select></label><small class="muted">Hold Ctrl or Cmd to pick several, such as everyone for season dues.</small>`}
+    <label>Amount ($)<input name="amount" inputmode="decimal" required placeholder="150"></label>
+    <label>What for<input name="label" maxlength="80" placeholder="Spring 2027 dues"></label>
+    <label>How paid (payments)<input name="method" maxlength="40" placeholder="Venmo, cash, check"></label>
+    <label>Date<input type="date" name="date" value="${todayISO()}"></label>
+    <label>Note (optional)<input name="note" maxlength="300"></label>
+    <p><button class="btn primary" type="submit">Save</button></p></form>`;
+}
+
+function importForm() {
+  const p = st.preview;
+  return `<h2>Import balances</h2><p class="muted">Paste one player per line as <code>name, amount owed</code>, for example from the Balances tab. Names are matched to players by name, nickname or alias. Each becomes a charge, so running it twice does not double up.</p>
+    <form class="pf" data-d-import><label>Balances<textarea name="text" rows="8" placeholder="Name, 310">${esc(p?.text || '')}</textarea></label>
+    <label>Label<input name="label" value="${esc(p?.label || 'Balance carried over')}" maxlength="80"></label>
+    <label>Date<input type="date" name="date" value="${todayISO()}"></label>
+    <p><button class="btn" type="submit" data-d-preview>Preview</button>${p?.rows.some((r) => r.status === 'OK') ? ' <button class="btn primary" type="submit" data-d-commit>Import the matched lines</button>' : ''}</p></form>
+    ${p ? `<div class="card"><table><tbody>${p.rows.map((r) => `<tr><td class="l">${esc(r.name)}</td><td>${r.status === 'OK' ? `${esc(r.displayName)} ${money(r.amountCents)}` : `<span class="tag bad">${{ NO_MATCH: 'No player found', AMBIGUOUS: 'More than one match', BAD_LINE: 'Skipped' }[r.status]}</span>`}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+}
+
+function drawPlayer() {
+  const d = st.detail;
+  app.innerHTML = `<div class="sk" style="max-width:760px"><h1>${esc(d.player.displayName)}</h1>
+    <p><a href="#/admin/dues">&larr; All dues</a> ${status(d.balanceCents)}</p>
+    ${ledgerTable(d.entries, d.player.id)}${addForm(true)}</div>`;
+}
+
+async function refresh() {
+  const all = await call('GET', '/admin/dues');
+  st.rows = all.players;
+  st.owed = all.owedCents;
+  if (st.mode === 'player') st.detail = await call('GET', `/admin/dues/${encodeURIComponent(st.playerId)}`);
+}
+
+document.addEventListener('submit', async (e) => {
+  if (!st || !(e.target.matches('[data-d-add]') || e.target.matches('[data-d-import]'))) return;
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try {
+    if (e.target.matches('[data-d-add]')) {
+      const playerIds = st.mode === 'player' ? [st.playerId] : f.getAll('players');
+      await call('POST', '/admin/dues', { kind: f.get('kind'), playerIds, amount: f.get('amount'), label: f.get('label'), method: f.get('method'), date: f.get('date'), note: f.get('note') });
+      toast(`Saved for ${playerIds.length} ${playerIds.length === 1 ? 'player' : 'players'}`);
+      if (st.mode !== 'player') st.mode = 'list';
+    } else {
+      const commit = e.submitter?.hasAttribute('data-d-commit');
+      const body = { text: f.get('text'), label: f.get('label'), date: f.get('date') };
+      const r = await call('POST', '/admin/dues/import', { ...body, commit });
+      if (commit) {
+        toast(`Imported ${r.written} balances`);
+        st.preview = null;
+        st.mode = 'list';
+      } else st.preview = { ...body, rows: r.rows };
+    }
+    await refresh();
+    draw();
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+document.addEventListener('click', async (e) => {
+  if (!st || !app.querySelector('.sk')) return;
+  const b = e.target.closest('button');
+  const d = b?.dataset;
+  if (!d) return;
+  if (d.dMode) {
+    st.mode = d.dMode;
+    draw();
+  } else if (d.dDel) {
+    if (!confirm('Remove this entry?')) return;
+    try {
+      await call('DELETE', `/admin/dues/${encodeURIComponent(d.dPlayer)}/${encodeURIComponent(d.dDel)}`);
+      await refresh();
+      draw();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+});
+
+document.addEventListener('input', (e) => {
+  if (st && e.target.matches('[data-d-q]')) {
+    st.q = e.target.value;
+    const pos = e.target.selectionStart;
+    draw();
+    const el = app.querySelector('[data-d-q]');
+    el.focus();
+    el.setSelectionRange(pos, pos);
+  }
+});

@@ -177,3 +177,18 @@ votes, then whose vote came first. Who voted for whom is never returned.
 - `POST /seasons/:id/stars/:date/vote` (signed in, linked player): `{ picks: [first, second, third] }`.
 
 Ballots are stored as `SEASON#<id>` / `STARS#<date>#<voterPlayerId>`.
+
+## Dues
+
+Each player has a ledger of charges and payments in the `DUES` partition (never returned by any public read). What a player owes is charges minus payments.
+
+| Route | Who | What |
+| --- | --- | --- |
+| `GET /me/dues` | any linked player | Their own balance and entries. The player comes from the login, never from the URL. |
+| `GET /admin/dues` | admin | Everyone's balance and the total owed |
+| `GET /admin/dues/:playerId` | admin | One player's ledger |
+| `POST /admin/dues` | admin | Add a charge or payment for one or many players |
+| `POST /admin/dues/import` | admin | Paste `name, amount owed` lines; preview, then `commit: true` |
+| `DELETE /admin/dues/:playerId/:entryId` | admin | Remove an entry |
+
+Site: `#/dues` (player), `#/admin/dues` (admin), and a banner on every page for a signed-in player with a balance. Starting balances come from pasting the spreadsheet's Balances tab into the import box, so no real names or amounts live in the repo.

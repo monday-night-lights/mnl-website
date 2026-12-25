@@ -1,6 +1,7 @@
 // Game page: a preview before the game, the box score after it.
 // Plain JavaScript, no build step. Called from app.js with a few shared helpers.
 
+import { isStreamNight, showStream } from './live.js';
 import { matchupNotes, lastMeeting, milestoneText, seriesInfo, roundName, TWITCH_URL } from './matchup.js';
 import { teamLogo, playerAvatar } from './teams.js';
 
@@ -140,6 +141,7 @@ export async function pageGame(ctx, gameId) {
       ${final || live ? `<div class="gm-score">${score ?? 0}</div>` : ''}</div>`;
   };
   const today = new Date().toLocaleDateString('en-CA');
+  showStream(isStreamNight(g, games, today));
   const status = final ? resultWord(g) : live ? 'Live now' : g.date < today ? 'Score pending' : 'Upcoming';
   const nav = `<p class="gm-back"><a href="${sel}">&larr; Schedule &amp; results</a></p>`;
   document.body.classList.add('has-hero');

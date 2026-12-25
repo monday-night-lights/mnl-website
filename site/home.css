@@ -145,3 +145,12 @@ body.is-home main { width: 100%; }
 .hg-watch { display: block; text-align: center; margin: 0 22px 18px; padding: 10px 14px; border-radius: 8px; background: #9146ff; color: #fff; font-family: Oswald, sans-serif; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; }
 .hg-watch:hover { filter: brightness(1.1); color: #fff; }
 .po-banner .po-stream { flex-basis: 100%; }
+
+/* The Twitch player on Finals nights (live.js). Twitch asks for at least 300px of height. */
+.stream { background: #0b1220; color: #fff; padding: 12px 16px 16px; }
+.stream[hidden] { display: none; }
+.stream-in { max-width: 840px; margin: 0 auto; }
+.stream p { display: flex; justify-content: space-between; align-items: center; margin: 0 0 8px; }
+.stream p b { font-family: Oswald, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.stream p a { color: #fff; text-decoration: underline; }
+.stream iframe { display: block; width: 100%; aspect-ratio: 16 / 9; min-height: 300px; border: 0; background: #000; }

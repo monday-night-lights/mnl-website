@@ -1,3 +1,4 @@
+import { isStreamNight, showStream } from './live.js';
 import { matchupNotes, lastMeeting, seriesInfo, roundName, TWITCH_URL } from './matchup.js';
 import { teamLogo } from './teams.js';
 
@@ -220,6 +221,7 @@ export async function pageHome(ctx) {
       + '<div class="hs" id="home-stars"></div>'
       + (!upcoming && !last ? '<p class="dim">Nothing is on the schedule yet.</p>' : '')
       + `<p class="hg-more"><a class="uline" href="#/schedule/${esc(season.id)}">Full schedule</a></p>`;
+    showStream(games.some((g) => isStreamNight(g, games, todayIso)));
 
     // Keep score buttons appear and disappear on the clock while the page stays open.
     const gameById = Object.fromEntries(games.map((g) => [g.id, g]));

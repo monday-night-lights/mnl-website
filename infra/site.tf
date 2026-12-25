@@ -57,6 +57,7 @@ resource "aws_cloudfront_response_headers_policy" "site" {
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com",
         "img-src 'self' data: blob:",
+        "frame-src 'self' https://player.twitch.tv", # the overlay previews, and the stream on Finals nights
         "connect-src 'self' https://*.lambda-url.${var.region}.on.aws https://*.auth.${var.region}.amazoncognito.com",
         "frame-ancestors 'self'",
         "base-uri 'self'",

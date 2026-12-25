@@ -20,6 +20,8 @@ export interface RecordSeason {
   finish: Map<string, string>;
   /** Regular season still has games left, so its numbers are not final. */
   inProgress: boolean;
+  /** Commissioner's record of the champion (Keg) and first place finisher (President's Trophy), by team id. Wins over the games. */
+  winners?: { champion?: string; firstPlace?: string };
 }
 
 export interface Lookup {
@@ -359,8 +361,8 @@ function franchiseRecords(ss: RecordSeason[], lk: Lookup) {
       f.l += r.l + r.otl;
       f.points += r.points;
       f.gp += r.gp;
-      if (!s.inProgress && i === 0) f.presidents++;
-      const fin = s.finish.get(r.teamId);
+      if (s.winners?.firstPlace ? s.winners.firstPlace === r.teamId : !s.inProgress && i === 0) f.presidents++;
+      const fin = s.winners?.champion ? (s.winners.champion === r.teamId ? 'Champion' : s.finish.get(r.teamId) === 'Champion' ? 'Runner-up' : s.finish.get(r.teamId)) : s.finish.get(r.teamId);
       if (fin === 'Champion') {
         f.titles++;
         f.finals++;
@@ -385,6 +387,81 @@ function franchiseRecords(ss: RecordSeason[], lk: Lookup) {
     presidents: rankEntries(all.filter((f) => f.presidents > 0).map((f) => make(f, f.presidents, yrs(f)))),
     wins: rankEntries(all.filter((f) => f.w > 0).map((f) => make(f, f.w, `${f.w}-${f.l} in ${f.gp} GP`))),
   };
+}
+
+
+// ---------------------------------------------------------------------------
+// Hat tricks, scoring streaks, champions by year
+// ---------------------------------------------------------------------------
+
+/** Games with a game log only. Rostered players, regular season. */
+function scoringRecords(ss: RecordSeason[], lk: Lookup) {
+  const lines = ss
+    .flatMap((s) => s.lines)
+    .filter((l) => l.gameType === 'REGULAR' && !l.isSub && l.role !== 'GOALIE' && !lk.hiddenPlayer(l.playerId))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const hat = new Map<string, number>();
+  const byPlayer = new Map<string, StatLine[]>();
+  for (const l of lines) {
+    if (l.goals >= 3) hat.set(l.playerId, (hat.get(l.playerId) ?? 0) + 1);
+    if (l.gp) (byPlayer.get(l.playerId) ?? byPlayer.set(l.playerId, []).get(l.playerId)!).push(l);
+  }
+  // A streak is games played in a row; a game missed does not break it.
+  const streak = (hit: (l: StatLine) => boolean) => {
+    const out: RecordEntry[] = [];
+    for (const [id, ls] of byPlayer) {
+      let run = 0;
+      let best = 0;
+      let end: StatLine | undefined;
+      let bestEnd: StatLine | undefined;
+      for (const l of ls) {
+        run = hit(l) ? run + 1 : 0;
+        end = l;
+        if (run > best) {
+          best = run;
+          bestEnd = end;
+        }
+      }
+      if (best > 0) out.push({ rank: 0, value: best, playerId: id, name: lk.playerName(id), seasonId: bestEnd?.seasonId, date: bestEnd?.date });
+    }
+    return rankEntries(out);
+  };
+  // Hat tricks by one team in one game.
+  const teamHat = new Map<string, { n: number; l: StatLine }>();
+  for (const l of lines) {
+    if (l.goals < 3) continue;
+    const k = `${l.gameId}|${l.teamId}`;
+    const cur = teamHat.get(k);
+    teamHat.set(k, { n: (cur?.n ?? 0) + 1, l });
+  }
+  return {
+    careerHatTricks: rankEntries(
+      [...hat].map(([id, n]) => ({ rank: 0, value: n, playerId: id, name: lk.playerName(id) }) as RecordEntry),
+    ),
+    teamHatTricks: rankEntries(
+      [...teamHat.values()]
+        .filter((x) => x.n >= 2)
+        .map(({ n, l }) => ({ rank: 0, value: n, name: lk.teamName(l.teamId), teamId: l.teamId, teamName: lk.teamName(l.teamId), seasonId: l.seasonId, gameId: l.gameId, date: l.date, detail: `vs ${lk.teamName(l.opponentId)}` }) as RecordEntry),
+    ),
+    goalStreak: streak((l) => l.goals > 0),
+    pointStreak: streak((l) => l.goals + l.assists + l.assists2 > 0),
+  };
+}
+
+/** Champion (Stanley Keg) and first place regular season finisher (President's Trophy), newest first. */
+function seasonWinners(ss: RecordSeason[], lk: Lookup) {
+  return [...ss]
+    .sort((a, b) => b.season.year - a.season.year)
+    .map((s) => {
+      const champ = s.winners?.champion ?? [...s.finish].find(([, f]) => f === 'Champion')?.[0];
+      const first = s.winners?.firstPlace ?? (s.inProgress ? undefined : s.standings[0]?.teamId);
+      return {
+        seasonId: s.season.id,
+        seasonName: s.season.name,
+        champion: champ ? { teamId: champ, name: lk.teamName(champ) } : null,
+        firstPlace: first ? { teamId: first, name: lk.teamName(first) } : null,
+      };
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -487,6 +564,8 @@ export function buildRecordBook(all: RecordSeason[], lk: Lookup) {
         regular: { players: careerRecords(ss, 'REGULAR', 'rostered', lk, min), subs: careerRecords(ss, 'REGULAR', 'sub', lk, min) },
         playoffs: { players: careerRecords(ss, 'PLAYOFF', 'rostered', lk, min), subs: careerRecords(ss, 'PLAYOFF', 'sub', lk, min) },
       },
+      scoring: scoringRecords(gameLog, lk),
+      winners: seasonWinners(ss, lk),
       franchises: franchiseRecords(ss, lk),
       rivalries: rivalryRecords(ss, lk, min.rivalryGames),
     };

@@ -6,6 +6,7 @@
  *
  * Read-only. Built from every public season, kept for a minute in memory like the franchise pages.
  */
+import { FALL_WINNERS } from '../model/league-history.js';
 import { buildRecordBook, type RecordSeason } from '../engine/records.js';
 import { loadPlayers } from './auth.js';
 import { allSeasons } from './franchise.js';
@@ -20,6 +21,7 @@ const recordsRoute: Handler = async () => {
   const body = await cached('records:book', CACHE_SECONDS * 1000, async () => {
     const [data, teams, players] = await Promise.all([allSeasons(), listTeams(), loadPlayers()]);
     const teamNames = new Map(teams.map((t) => [t.id, t.name]));
+    const teamByName = new Map(teams.map((t) => [t.name, t.id]));
     const byPlayer = new Map(players.map((p) => [p.id, p]));
     const seasons: RecordSeason[] = data.map((d) => ({
       season: d.season,
@@ -29,6 +31,9 @@ const recordsRoute: Handler = async () => {
       standings: d.standings,
       finish: d.playoff.finish,
       inProgress: d.standings.some((r) => r.gamesRemaining > 0),
+      winners: FALL_WINNERS[d.season.id]
+        ? { champion: teamByName.get(FALL_WINNERS[d.season.id]!.keg), firstPlace: teamByName.get(FALL_WINNERS[d.season.id]!.presidents) }
+        : undefined,
     }));
     return buildRecordBook(seasons, {
       playerName: (id) => byPlayer.get(id)?.displayName ?? id,

@@ -64,6 +64,7 @@ export async function pageRecords(ctx, a, b, c, d) {
     const g = (playoffs ? book.singleGame.playoffs : book.singleGame.regular);
     const p = subs ? g.subs : g.players;
     body = grid([card('Most goals in a game', p.goals), card('Most assists in a game', p.assists), card('Most points in a game', p.points), card('Most penalty minutes in a game', p.pim)]);
+    if (!subs && !playoffs) body += `<h2 class="rb-h">Streaks and hat tricks</h2>` + grid([card('Longest goal streak', book.scoring.goalStreak, fmt.int, 'Games played in a row with a goal.'), card('Longest point streak', book.scoring.pointStreak, fmt.int, 'Games played in a row with a point.'), card('Most career hat tricks', book.scoring.careerHatTricks), card('Most hat tricks by a team in a game', book.scoring.teamHatTricks)]);
     if (!subs) body += `<h2 class="rb-h">Teams</h2>` + grid([card('Most goals by a team', g.teams.mostGoals), card('Biggest win', g.teams.biggestWin, fmt.int), card('Highest scoring game', g.teams.highestScoring)]);
   } else if (tab === 'season') {
     const s = subs ? book.season.subs : book.season.players;
@@ -102,10 +103,10 @@ export async function pageRecords(ctx, a, b, c, d) {
       card('Best goal differential', t.goalDifferential),
       card('Worst points percentage', t.worstPointsPct, fmt.pct),
       card('Longest win streak', book.season.streaks.winStreak),
-      card('Longest losing streak', book.season.streaks.loseStreak),
+      card('Longest losing streak', book.season.streaks.loseStreak, fmt.int, 'Overtime and shootout losses count as losses.'),
     ]);
     const f = book.franchises;
-    body += `<h2 class="rb-h">Franchises, all time</h2>` + grid([card('Most championships', f.titles), card('Most finals appearances', f.finals), card('Most first place regular seasons', f.presidents), card('Most regular season wins', f.wins)]);
+    body += `<h2 class="rb-h">Champions by year</h2><div class="card rb-card"><table><thead><tr><th class="l">Season</th><th class="l">Stanley Keg</th><th class="l">President's Trophy</th></tr></thead><tbody>${book.winners.map((w) => `<tr><td class="l">${esc(w.seasonName)}</td><td class="l">${w.champion ? `\u{1F3C6} <a href="#/team/${esc(w.champion.teamId)}">${esc(w.champion.name)}</a>` : '<span class="muted">\u2013</span>'}</td><td class="l">${w.firstPlace ? `<a href="#/team/${esc(w.firstPlace.teamId)}">${esc(w.firstPlace.name)}</a>` : '<span class="muted">\u2013</span>'}</td></tr>`).join('')}</tbody></table></div><h2 class="rb-h">Franchises, all time</h2>` + grid([card('Most championships', f.titles), card('Most finals appearances', f.finals), card('Most first place regular seasons', f.presidents), card('Most regular season wins', f.wins)]);
   } else {
     const r = book.rivalries;
     const rivalCard = (title, list, line) =>

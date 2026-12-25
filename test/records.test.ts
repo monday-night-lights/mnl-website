@@ -84,4 +84,17 @@ describe('record book', () => {
       expect(r.winsA + r.winsB).toBe(r.gp);
     }
   });
+
+  it('has scoring streaks, hat tricks and champions by year', async () => {
+    const { fall } = (await get('/records')).body;
+    expect(fall.scoring.goalStreak[0].value).toBeGreaterThan(2);
+    expect(fall.scoring.pointStreak[0].value).toBeGreaterThanOrEqual(fall.scoring.goalStreak[0].value);
+    expect(fall.scoring.careerHatTricks[0].value).toBeGreaterThan(0);
+    const w = fall.winners as Array<{ seasonName: string; champion: { name: string } | null }>;
+    expect(w[0]!.seasonName).toBe('Fall 2026');
+    expect(w.find((x) => x.seasonName === 'Fall 2023')!.champion!.name).toBe('Whalers');
+    expect(w.find((x) => x.seasonName === 'Fall 2016')!.champion!.name).toBe('Golden Seals');
+    expect(w.find((x) => x.seasonName === 'Fall 2020')!.champion!.name).toBe('Golden Seals');
+    expect(fall.franchises.titles.find((e: { name: string }) => e.name === 'Golden Seals').value).toBe(2);
+  });
 });

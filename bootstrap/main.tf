@@ -26,6 +26,17 @@ variable "mail_domain" {
   default     = "mnlhl.com"
 }
 
+variable "budget_email" {
+  description = "Email that gets a warning when the account's monthly AWS bill passes the limit. Leave empty to skip the budget."
+  type        = string
+  default     = ""
+}
+
+variable "budget_limit_usd" {
+  type    = number
+  default = 10
+}
+
 provider "aws" {
   region = var.region
   default_tags { tags = { Project = "mnl-website" } }
@@ -178,6 +189,31 @@ resource "aws_iam_role" "deploy" {
 resource "aws_iam_role_policy_attachment" "deploy" {
   role       = aws_iam_role.deploy.name
   policy_arn = aws_iam_policy.deploy.arn
+}
+
+# A cheap tripwire: emails you if the bill is heading past the limit (this site should cost about $0-1 a month).
+resource "aws_budgets_budget" "monthly" {
+  count        = var.budget_email == "" ? 0 : 1
+  name         = "mnl-website-monthly"
+  budget_type  = "COST"
+  limit_amount = tostring(var.budget_limit_usd)
+  limit_unit   = "USD"
+  time_unit    = "MONTHLY"
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 80
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "ACTUAL"
+    subscriber_email_addresses = [var.budget_email]
+  }
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 100
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "FORECASTED"
+    subscriber_email_addresses = [var.budget_email]
+  }
 }
 
 output "deploy_role_arn" { value = aws_iam_role.deploy.arn }

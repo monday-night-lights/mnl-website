@@ -66,6 +66,8 @@ resource "aws_lambda_function" "api" {
   handler          = "index.handler"
   memory_size      = 512
   timeout          = 15
+  # Caps how many copies run at once, so a flood of requests cannot run up a bill. -1 leaves it uncapped.
+  reserved_concurrent_executions = var.api_max_concurrency
   filename         = data.archive_file.api.output_path
   source_code_hash = data.archive_file.api.output_base64sha256
 

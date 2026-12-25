@@ -29,6 +29,44 @@ resource "aws_cloudfront_origin_access_control" "site" {
   signing_protocol                  = "sigv4"
 }
 
+# Browser security headers on every response. The page scripts still use a few inline handlers,
+# so script-src allows 'unsafe-inline'; connect-src and img-src still stop a stolen token being sent anywhere else.
+resource "aws_cloudfront_response_headers_policy" "site" {
+  name = "${local.name}-security-headers"
+
+  security_headers_config {
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      include_subdomains         = false
+      override                   = true
+    }
+    content_type_options { override = true }
+    frame_options {
+      frame_option = "SAMEORIGIN" # the scorekeeper page previews the overlay in a same-site frame
+      override     = true
+    }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+    content_security_policy {
+      override = true
+      content_security_policy = join("; ", [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com",
+        "img-src 'self' data: blob:",
+        "connect-src 'self' https://*.lambda-url.${var.region}.on.aws https://*.auth.${var.region}.amazoncognito.com",
+        "frame-ancestors 'self'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "object-src 'none'",
+      ])
+    }
+  }
+}
+
 resource "aws_cloudfront_distribution" "site" {
   enabled             = true
   default_root_object = "index.html"
@@ -44,6 +82,7 @@ resource "aws_cloudfront_distribution" "site" {
 
   default_cache_behavior {
     target_origin_id       = "site"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
     viewer_protocol_policy = "redirect-to-https"
     allowed_methods        = ["GET", "HEAD"]
     cached_methods         = ["GET", "HEAD"]
@@ -57,6 +96,7 @@ resource "aws_cloudfront_distribution" "site" {
   ordered_cache_behavior {
     path_pattern           = "players/*"
     target_origin_id       = "site"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
     viewer_protocol_policy = "redirect-to-https"
     allowed_methods        = ["GET", "HEAD"]
     cached_methods         = ["GET", "HEAD"]

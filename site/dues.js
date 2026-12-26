@@ -164,7 +164,7 @@ function pendingBlock() {
 // st.add is null, or which form is open: { kind, row } where row is a player id, or '' for the top of the page.
 const quickBtn = (kind, row, label, extra = '') => {
   const on = st.add?.kind === kind && st.add.row === row;
-  return `<button type="button" class="btn small${on ? ' primary' : ''}" data-d-quick="${kind}" data-d-row="${esc(row)}" aria-expanded="${on}"${extra}>+ ${label}</button>`;
+  return `<button type="button" class="btn small ${kind === 'CHARGE' ? 'q-due' : 'q-pay'}${on ? ' primary' : ''}" data-d-quick="${kind}" data-d-row="${esc(row)}" aria-expanded="${on}"${extra}>+ ${label}</button>`;
 };
 
 function quickAdd(fixed) {

@@ -200,4 +200,11 @@ describe('payment emails', () => {
     expect(await ingestEmail({ from: 'venmo@venmo.com', subject: 'Your statement', text: 'nothing here', verified: true })).toBe('IGNORED');
     expect(await ingestEmail({ from: 'venmo@venmo.com', subject: 'x', text: '', html: venmoHtml, verified: true })).toBe('PENDING');
   });
+
+  it('also treats someone on the ADMIN_EMAILS setting as an admin paying for others', async () => {
+    putPlayer('boss', { email: boss, displayName: 'Sam Sample' });
+    forgetPlayers();
+    await ingestEmail({ from: 'venmo@venmo.com', text: VENMO, verified: true });
+    expect((await call('GET', '/admin/dues/pending', boss)).body.pending[0].suggestedPlayerId).toBeUndefined();
+  });
 });

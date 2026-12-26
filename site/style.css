@@ -647,7 +647,8 @@ main:has(.ph) { padding-top: 0; }
 .fa-picks .st-nm, .fa-picks .st-stat { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 .fa-picklist div { white-space: nowrap; }
 .fa-winners { margin-top: 10px; }
-.fa-join { max-width: 520px; }
+.fa-join { max-width: 520px; padding: 14px 16px; text-align: left; }
+.st-vote .fa-join { margin: 0 auto; }
 .fa-agree { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; }
 .fa-status { max-width: 520px; margin: 0 0 16px; }
 .fa-settings { padding: 14px 16px; margin: 0 0 14px; }

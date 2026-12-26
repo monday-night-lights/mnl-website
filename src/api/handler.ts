@@ -4,12 +4,15 @@ import { match } from './routes.js';
 
 /** Lambda entry point for the Function URL. CORS is handled by the Function URL itself. */
 export async function handler(event: HttpEvent): Promise<HttpResult> {
-  const method = event.requestContext.http.method.toUpperCase();
+  const asked = event.requestContext.http.method.toUpperCase();
+  // A HEAD request (some calendar apps and link checkers send one first) gets the headers of the GET, with no body.
+  const method = asked === 'HEAD' ? 'GET' : asked;
   try {
     const hit = match(method, event.rawPath);
     if (!hit) throw new HttpError(404, 'Not found');
     if (hit === 'METHOD') throw new HttpError(405, 'Method not allowed');
-    return compress(event, await hit.handler(event, hit.params));
+    const result = compress(event, await hit.handler(event, hit.params));
+    return asked === 'HEAD' ? { ...result, body: '', isBase64Encoded: false } : result;
   } catch (e) {
     if (e instanceof HttpError) return respond(e.status, { error: e.message, code: e.code });
     if ((e as { name?: string }).name === 'ConditionalCheckFailedException') {

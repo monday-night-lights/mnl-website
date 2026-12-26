@@ -43,6 +43,13 @@ for (const i of items) table.set(k(i.PK, i.SK), i);
 describe('calendar feeds', () => {
   const raw = async (path: string) => handler({ rawPath: path, headers: {}, requestContext: { http: { method: 'GET' } } });
 
+  it('answers HEAD with the headers and no body', async () => {
+    const r = await handler({ rawPath: '/calendar/league.ics', headers: {}, requestContext: { http: { method: 'HEAD' } } });
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['content-type']).toContain('text/calendar');
+    expect(r.body).toBe('');
+  });
+
   it('builds the all-teams feed', async () => {
     const r = await raw('/calendar/league.ics');
     expect(r.statusCode).toBe(200);

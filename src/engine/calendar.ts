@@ -63,6 +63,26 @@ export interface CalendarOptions {
   alertMinutes?: number;
 }
 
+export const ARENA = 'Hazel Park Ice Arena';
+
+/** The arena, then the sheet of ice: "Hazel Park Ice Arena, Olympic Ice". */
+export function location(rink?: string): string {
+  const r = (rink ?? '').trim();
+  if (!r) return ARENA;
+  return `${ARENA}, ${/\bice$/i.test(r) ? r : `${r} Ice`}`;
+}
+
+/** A finished game's title is its score, winner first: "Nordiques 5, North Stars 4 (OT)". */
+export function scoreTitle(g: Game, home: string, away: string): string {
+  const hs = g.homeScore!;
+  const as = g.awayScore!;
+  const awayWon = g.winnerTeamId ? g.winnerTeamId === g.awayTeamId : as > hs;
+  const first = awayWon ? `${away} ${as}` : `${home} ${hs}`;
+  const second = awayWon ? `${home} ${hs}` : `${away} ${as}`;
+  const how = g.result === 'OT' || g.result === 'SO' ? ` (${g.result})` : g.result === 'FORFEIT' ? ' (forfeit)' : '';
+  return `${first}, ${second}${how}`;
+}
+
 export function buildCalendar(games: Game[], opts: CalendarOptions): string {
   const now = stamp(opts.now ?? new Date());
   const lines = [
@@ -80,12 +100,15 @@ export function buildCalendar(games: Game[], opts: CalendarOptions): string {
     const home = opts.teamName(g.homeTeamId);
     const away = opts.teamName(g.awayTeamId);
     const mine = opts.forTeam?.(g);
-    const title = mine
+    const final = g.status === 'FINAL' && g.homeScore !== undefined && g.awayScore !== undefined;
+    const title = final
+      ? scoreTitle(g, home, away)
+      : mine
       ? mine === g.homeTeamId
         ? `MNL: ${home} vs ${away}`
         : `MNL: ${away} at ${home}`
       : `MNL: ${away} at ${home}`;
-    const desc = [`${away} at ${home}`, g.type === 'PLAYOFF' ? 'Playoffs' : '', g.week ? `Week ${g.week}` : ''].filter(Boolean).join('\n');
+    const desc = [`${away} at ${home}`, g.type === 'PLAYOFF' ? 'Playoffs' : '', g.week ? (/^week\b/i.test(g.week) ? g.week : `Week ${g.week}`) : ''].filter(Boolean).join('\n');
     lines.push('BEGIN:VEVENT', `UID:${g.id}@mnlhl.com`, `DTSTAMP:${now}`);
     if (g.time) {
       const start = zonedToUtc(g.date, g.time);
@@ -94,7 +117,7 @@ export function buildCalendar(games: Game[], opts: CalendarOptions): string {
       lines.push(`DTSTART;VALUE=DATE:${dayStamp(g.date)}`);
     }
     lines.push(`SUMMARY:${escapeText(title)}`, `DESCRIPTION:${escapeText(desc)}`);
-    if (g.rink) lines.push(`LOCATION:${escapeText(g.rink)}`);
+    lines.push(`LOCATION:${escapeText(location(g.rink))}`);
     if (opts.alertMinutes && g.time) {
       lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escapeText(title)}`, `TRIGGER:-PT${opts.alertMinutes}M`, 'END:VALARM');
     }

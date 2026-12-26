@@ -112,3 +112,44 @@ resource "aws_lambda_permission" "url_invoke_function" {
   principal                = "*"
   invoked_via_function_url = true
 }
+
+# A second copy of the same code that only serves the calendar feeds, which the site's own domain
+# reaches through CloudFront (/calendar/...). It is separate from the API so the site does not depend on
+# the API's address, and it only gets what the feeds read: the table.
+resource "aws_lambda_function" "calendar" {
+  function_name    = "${local.name}-calendar"
+  role             = aws_iam_role.api.arn
+  runtime          = "nodejs22.x"
+  architectures    = ["arm64"]
+  handler          = "index.handler"
+  memory_size      = 256
+  timeout          = 10
+  filename         = data.archive_file.api.output_path
+  source_code_hash = data.archive_file.api.output_base64sha256
+
+  environment {
+    variables = {
+      TABLE_NAME = aws_dynamodb_table.main.name
+    }
+  }
+
+  logging_config {
+    log_format = "Text"
+    log_group  = aws_cloudwatch_log_group.api.name
+  }
+
+  depends_on = [aws_iam_role_policy.api]
+}
+
+resource "aws_lambda_function_url" "calendar" {
+  function_name      = aws_lambda_function.calendar.function_name
+  authorization_type = "NONE"
+}
+
+resource "aws_lambda_permission" "calendar_url_invoke_function" {
+  statement_id             = "mnl-website-calendar-url-invoke-function"
+  function_name            = aws_lambda_function.calendar.function_name
+  action                   = "lambda:InvokeFunction"
+  principal                = "*"
+  invoked_via_function_url = true
+}

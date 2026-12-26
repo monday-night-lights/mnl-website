@@ -68,6 +68,23 @@ resource "aws_cloudfront_response_headers_policy" "site" {
   }
 }
 
+# Calendar feeds are cached for 5 minutes. The query string is part of the cache key because
+# ?alert=60 changes the file (it adds a reminder).
+resource "aws_cloudfront_cache_policy" "calendar" {
+  name        = "${local.name}-calendar"
+  default_ttl = 300
+  min_ttl     = 0
+  max_ttl     = 600
+
+  parameters_in_cache_key_and_forwarded_to_origin {
+    enable_accept_encoding_gzip   = true
+    enable_accept_encoding_brotli = false
+    cookies_config { cookie_behavior = "none" }
+    headers_config { header_behavior = "none" }
+    query_strings_config { query_string_behavior = "all" }
+  }
+}
+
 resource "aws_cloudfront_distribution" "site" {
   enabled             = true
   default_root_object = "index.html"
@@ -81,6 +98,19 @@ resource "aws_cloudfront_distribution" "site" {
     origin_access_control_id = aws_cloudfront_origin_access_control.site.id
   }
 
+  # The calendar function, reached only for calendar subscriptions so the address people add to their calendar
+  # is on the league's own domain (https://<site>/calendar/...) and not a long AWS address.
+  origin {
+    domain_name = trimsuffix(trimprefix(aws_lambda_function_url.calendar.function_url, "https://"), "/")
+    origin_id   = "api"
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
   default_cache_behavior {
     target_origin_id       = "site"
     response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
@@ -90,6 +120,17 @@ resource "aws_cloudfront_distribution" "site" {
     compress               = true
     # AWS "CachingOptimized"; the deploy invalidates after each upload.
     cache_policy_id = "658327ea-f89d-4fab-a63d-7e88639e58f6"
+  }
+
+  # Calendar feeds. The API sets the cache time (5 minutes); nothing is forwarded to it.
+  ordered_cache_behavior {
+    path_pattern           = "calendar/*"
+    target_origin_id       = "api"
+    viewer_protocol_policy = "redirect-to-https"
+    allowed_methods        = ["GET", "HEAD"]
+    cached_methods         = ["GET", "HEAD"]
+    compress               = false # the API already compresses
+    cache_policy_id        = aws_cloudfront_cache_policy.calendar.id
   }
 
   # Photos change when a player uploads one, so they are never cached at the edge

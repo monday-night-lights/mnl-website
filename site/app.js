@@ -352,10 +352,10 @@ async function pagePlayers() {
 async function pageHistory() {
   const seasons = await seasonsData();
   const list = (type) => seasons.filter((s) => s.type === type)
-    .map((s) => `<tr><td class="l"><b>${esc(s.name)}</b></td><td><a href="#/standings/${esc(s.id)}">Standings</a></td><td><a href="#/stats/${esc(s.id)}">Stats</a></td><td><a href="#/schedule/${esc(s.id)}">Schedule</a></td><td><a href="#/draft/${esc(s.id)}">Draft</a></td><td><a href="#/trades/${esc(s.id)}">Trades</a></td></tr>`);
+    .map((s) => `<tr><td class="l"><b>${esc(s.name)}</b></td><td><a href="#/standings/${esc(s.id)}">Standings</a></td><td><a href="#/stats/${esc(s.id)}">Stats</a></td><td><a href="#/schedule/${esc(s.id)}">Schedule</a></td><td><a href="#/draft/${esc(s.id)}">Draft</a></td><td><a href="#/trades/${esc(s.id)}">Trades</a></td><td><a href="#/awards/${esc(s.id)}">Awards</a></td></tr>`);
   app.innerHTML = `<h1>Seasons</h1>
-    <h2>Fall</h2><p class="muted">The serious season. Fall stats roll into all-time totals.</p>${table([{ t: 'Season', l: true }, ...['Standings', 'Stats', 'Schedule', 'Draft', 'Trades'].map((sr) => ({ t: '', sr }))], list('FALL'))}
-    <h2>Spring</h2><p class="muted">Tracked on its own and not part of all-time stats.</p>${table([{ t: 'Season', l: true }, ...['Standings', 'Stats', 'Schedule', 'Draft', 'Trades'].map((sr) => ({ t: '', sr }))], list('SPRING'))}`;
+    <h2>Fall</h2><p class="muted">The serious season. Fall stats roll into all-time totals.</p>${table([{ t: 'Season', l: true }, ...['Standings', 'Stats', 'Schedule', 'Draft', 'Trades', 'Awards'].map((sr) => ({ t: '', sr }))], list('FALL'))}
+    <h2>Spring</h2><p class="muted">Tracked on its own and not part of all-time stats.</p>${table([{ t: 'Season', l: true }, ...['Standings', 'Stats', 'Schedule', 'Draft', 'Trades', 'Awards'].map((sr) => ({ t: '', sr }))], list('SPRING'))}`;
 }
 
 const empty = () => (app.innerHTML = '<h1>Nothing here yet</h1><p class="muted">No seasons have been loaded.</p>');
@@ -455,7 +455,7 @@ async function route() {
   const parts = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/').filter(Boolean);
   const [page = 'home', a, b, c, d] = parts;
   document.body.classList.toggle('is-home', page === 'home');
-  document.querySelectorAll('#nav a').forEach((el) => el.classList.toggle('on', el.dataset.nav === (page === 'team' ? 'standings' : page === 'leaders' ? 'stats' : page === 'game' ? 'schedule' : page === 'player' ? 'players' : page)));
+  document.querySelectorAll('#nav a').forEach((el) => el.classList.toggle('on', el.dataset.nav === (page === 'team' ? 'standings' : page === 'leaders' ? 'stats' : page === 'game' ? 'schedule' : page === 'player' ? 'players' : (page === 'awards' || page === 'trades' || page === 'draft') ? 'history' : page)));
   navPill.sync();
   window.scrollTo(0, 0);
   // Show placeholders only if the page is not ready almost instantly, so cached pages do not flash.
@@ -479,7 +479,7 @@ async function route() {
     else if (page === 'draft') await pageDraft({ app, api, fresh, esc, pickSeason, seasonPicker, empty }, a, b === 'trade' ? c : null);
     else if (page === 'signin' || page === 'account') pageSignIn();
     else if (page === 'score') (a === 'announcers' ? await pageAnnouncers() : a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());
-    else if (page === 'awards') await pageAwards({ app, api, esc, shortDate }, a);
+    else if (page === 'awards') await pageAwards({ app, api, esc, shortDate, pickSeason, seasonPicker, empty }, a);
     else if (page === 'records') await pageRecords({ app, api, esc, shortDate }, a, b, c, d);
     else if (page === 'dues') await pageDues();
     else if (page === 'admin') (a === 'dues' ? await pageDuesAdmin(b) : a === 'seasons' ? (c === 'schedule' ? await pageScheduleBuilder(b) : await pageSeasons(b)) : a === 'awards' ? await pageAwardsAdmin() : a === 'teams' ? await pageTeamStyles(b) : await pageAdmin());

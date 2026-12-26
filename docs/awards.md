@@ -25,5 +25,5 @@ Ids are built from kind, name, year, season, date and player, so saving the same
 
 ## Pages
 
-- `#/awards[/<year>]` public list by year. `#/admin/awards` is where the commissioner enters them (Account menu, "Manage awards").
+- `#/awards[/<season>]` public list for one season (Seasons page, Awards column; no longer in the main menu). `#/admin/awards` is where the commissioner enters them (Account menu, "Manage awards").
 - Player pages show an Awards shelf, grouped by award with a count and the years or dates.

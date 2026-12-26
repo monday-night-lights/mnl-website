@@ -733,6 +733,22 @@ body.has-hero main { padding-top: 0; }
 .pend-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pend-act .pend-go { margin-left: auto; display: flex; gap: 8px; }
 .pend-how { display: flex; align-items: center; gap: 8px; }
+.quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.pf.quick-form { padding: 14px; margin: 0 0 16px; }
+/* Dues are amber and payments are green; the open one is filled in. */
+.btn.q-due { color: #f0c75e; border-color: #7a6120; background: rgba(240, 180, 40, .12); }
+.btn.q-pay { color: #6fd695; border-color: #24663f; background: rgba(46, 180, 100, .12); }
+.btn.q-due.primary { color: #241a00; border-color: #f0b428; background: #f0b428; }
+.btn.q-pay.primary { color: #04210f; border-color: #3ecf7a; background: #3ecf7a; }
+[data-theme="light"] .btn.q-due { color: #7a5200; border-color: #d9a520; background: #fff3d1; }
+[data-theme="light"] .btn.q-pay { color: #0f6b36; border-color: #3aa76a; background: #e0f5e8; }
+[data-theme="light"] .btn.q-due.primary { color: #241a00; background: #f0b428; }
+[data-theme="light"] .btn.q-pay.primary { color: #fff; border-color: #157a42; background: #157a42; }
+.card td.row-add { width: 1%; white-space: nowrap; padding-left: 4px; }
+.card td.row-add .btn { padding: 5px 8px; font-size: 12px; }
+.card .quick-row td { padding: 0; white-space: normal; text-align: left; }
+.quick-row .pf.quick-form { margin: 0; max-width: none; border: 0; border-radius: 0; }
+.quick-act { display: flex; justify-content: flex-end; gap: 8px; }
 .pick { display: grid; gap: 6px; }
 .pick-head { display: flex; justify-content: space-between; align-items: center; }
 .pick-list { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }

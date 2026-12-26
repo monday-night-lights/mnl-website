@@ -120,11 +120,12 @@ function draw() {
   const rows = st.rows.filter((r) => !needle || r.displayName.toLowerCase().includes(needle));
   app.innerHTML = `<div class="sk" style="max-width:760px"><h1>Dues</h1>
     <p class="muted">Players can see only their own balance. Total owed across the league: <b>${money(st.owed)}</b>.</p>
+    ${quickAdd()}
     ${pendingBlock()}
     <div class="bar"><input type="search" data-d-q placeholder="Search by name" value="${esc(st.q)}" autocomplete="off">
-      <button class="btn" data-d-mode="add">Record a charge or payment</button> <button class="btn" data-d-mode="import">Import balances</button> <a class="btn" href="#/admin/dues/payments">Payment history</a></div>
-    <div class="card"><table><tbody>${rows.map((r) => `<tr><td class="l"><a href="#/admin/dues/${esc(r.playerId)}">${esc(r.displayName)}</a></td><td>${status(r.balanceCents)}</td></tr>`).join('') || '<tr><td class="l muted">No one has dues recorded yet.</td></tr>'}</tbody></table></div>
-    ${st.mode === 'add' ? addForm() : ''}${st.mode === 'import' ? importForm() : ''}</div>`;
+      <button class="btn" data-d-mode="import">Import balances</button> <a class="btn" href="#/admin/dues/payments">Payment history</a></div>
+    <div class="card"><table><tbody>${rows.map(playerRow).join('') || '<tr><td class="l muted">No one has dues recorded yet.</td></tr>'}</tbody></table></div>
+    ${st.mode === 'import' ? importForm() : ''}</div>`;
 }
 
 const options = (sel, blank = 'Who?') => `<option value="">${blank}</option>${st.players.filter((p) => !p.hidden || p.id === sel).sort((a, b) => a.displayName.localeCompare(b.displayName)).map((p) => `<option value="${esc(p.id)}"${p.id === sel ? ' selected' : ''}>${esc(p.displayName)}</option>`).join('')}`;
@@ -159,16 +160,77 @@ function pendingBlock() {
       <div class="pend-act">${methodSelect(x.provider === 'VENMO' ? 'Venmo' : 'PayPal')}<span class="pend-go"><button class="btn small" data-d-dismiss="${esc(x.id)}">Dismiss</button><button class="btn small primary" data-d-approve="${esc(x.id)}">Approve</button></span></div></div>`).join('')}</div>` : ''}`;
 }
 
-function addForm(fixed) {
-  return `<h2>Record a charge or payment</h2><form class="pf" data-d-add>
-    <label>Type<select name="kind"><option value="CHARGE">Charge (they owe)</option><option value="PAYMENT">Payment (they paid)</option></select></label>
-    ${fixed ? '' : playerPicker()}
-    <label>Amount ($)<input name="amount" inputmode="decimal" required placeholder="150"></label>
-    <label>What for<input name="label" maxlength="80" placeholder="Spring 2027 dues"></label>
-    <label>How paid (payments)<input name="method" maxlength="40" placeholder="Venmo, cash, check"></label>
+// Short forms that open from a button: two at the top of the page, and two small ones on each player's row.
+// st.add is null, or which form is open: { kind, row } where row is a player id, or '' for the top of the page.
+const quickBtn = (kind, row, label, extra = '') => {
+  const on = st.add?.kind === kind && st.add.row === row;
+  return `<button type="button" class="btn small ${kind === 'CHARGE' ? 'q-due' : 'q-pay'}${on ? ' primary' : ''}" data-d-quick="${kind}" data-d-row="${esc(row)}" aria-expanded="${on}"${extra}>+ ${label}</button>`;
+};
+
+function quickAdd(fixed) {
+  const open = st.add && !st.add.row ? addForm(st.add.kind, fixed ? st.playerId : '') : '';
+  return `<div class="quick">${quickBtn('PAYMENT', '', 'Record a payment')} ${quickBtn('CHARGE', '', 'Add a due')}</div>${open}`;
+}
+
+function playerRow(r) {
+  const open = st.add?.row === r.playerId ? `<tr class="quick-row"><td colspan="3">${addForm(st.add.kind, r.playerId)}</td></tr>` : '';
+  const name = esc(r.displayName);
+  return `<tr><td class="l who"><a href="#/admin/dues/${esc(r.playerId)}">${name}</a></td><td>${status(r.balanceCents)}</td>
+    <td class="row-add">${quickBtn('CHARGE', r.playerId, 'Due', ` title="Add a due" aria-label="Add a due for ${name}"`)} ${quickBtn('PAYMENT', r.playerId, 'Paid', ` title="Record a payment" aria-label="Record a payment from ${name}"`)}</td></tr>${open}`;
+}
+
+/** Open or close a form in place. Redrawing the page here would make it flash instead of sliding. */
+async function toggleForm(button) {
+  const { dQuick: kind, dRow: row } = button.dataset;
+  if (st.sliding) return;
+  st.sliding = true;
+  const same = st.add?.kind === kind && st.add.row === row;
+  const tr = row ? button.closest('tr') : null;
+  const old = app.querySelector('[data-d-add]');
+  if (old) {
+    await slide(old, false);
+    (old.closest('tr.quick-row') || old).remove();
+  }
+  st.add = same ? null : { kind, row };
+  for (const x of app.querySelectorAll('[data-d-quick][aria-expanded]')) {
+    const on = st.add?.kind === x.dataset.dQuick && st.add.row === x.dataset.dRow;
+    x.classList.toggle('primary', on);
+    x.setAttribute('aria-expanded', on);
+  }
+  if (st.add) {
+    if (row) tr.insertAdjacentHTML('afterend', `<tr class="quick-row"><td colspan="3">${addForm(kind, row)}</td></tr>`);
+    else app.querySelector('.quick').insertAdjacentHTML('afterend', addForm(kind, st.mode === 'player' ? st.playerId : ''));
+    const form = app.querySelector('[data-d-add]');
+    slide(form, true);
+    form.querySelector('[data-d-first], [data-d-season]')?.focus({ preventScroll: true });
+  }
+  st.sliding = false;
+}
+
+/** The form for one kind of entry. With a player it is just for them; without, it asks who. */
+function addForm(kind, playerId) {
+  const pay = kind === 'PAYMENT';
+  const who = playerId ? '' : pay ? `<label>Who paid<select name="players" required data-d-first>${options('')}</select></label>` : playerPicker();
+  const row = st.add.row;
+  return `<form class="pf card quick-form" data-d-add${playerId ? ` data-d-for="${esc(playerId)}"` : ''}><input type="hidden" name="kind" value="${kind}">
+    ${who}
+    <label>Amount ($)<input name="amount" inputmode="decimal" required placeholder="150"${playerId ? ' data-d-first' : ''}></label>
+    ${pay ? `<label>Paid by<select name="method">${METHODS.map((m) => `<option>${m}</option>`).join('')}<option>Check</option></select></label>` : '<label>What for<input name="label" maxlength="80" required placeholder="Spring 2027 dues"></label>'}
     <label>Date<input type="date" name="date" value="${todayISO()}"></label>
     <label>Note (optional)<input name="note" maxlength="300"></label>
-    <p><button class="btn primary" type="submit">Save</button></p></form>`;
+    <div class="quick-act"><button type="button" class="btn small" data-d-quick="${kind}" data-d-row="${esc(row)}">Cancel</button><button class="btn small primary" type="submit">Save</button></div></form>`;
+}
+
+/** Slide a form open or shut. Skipped for people who ask their device for less motion. */
+async function slide(form, open) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const shut = { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px', marginBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px' };
+  const full = { height: `${form.offsetHeight}px`, opacity: 1 };
+  form.style.overflow = 'hidden';
+  form.style.alignContent = 'start';
+  const run = form.animate(open ? [shut, full] : [full, shut], { duration: 280, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: open ? 'none' : 'forwards' });
+  await run.finished.catch(() => {});
+  if (open) form.style.overflow = '';
 }
 
 function importForm() {
@@ -224,7 +286,7 @@ function drawPlayer() {
   const d = st.detail;
   app.innerHTML = `<div class="sk" style="max-width:760px"><h1>${esc(d.player.displayName)}</h1>
     <p><a href="#/admin/dues">&larr; All dues</a> ${status(d.balanceCents)}</p>
-    ${ledgerTable(d.entries, d.player.id)}${moveForm()}${addForm(true)}</div>`;
+    ${quickAdd(true)}${ledgerTable(d.entries, d.player.id)}${moveForm()}</div>`;
 }
 
 async function refresh() {
@@ -241,13 +303,13 @@ document.addEventListener('submit', async (e) => {
   const f = new FormData(e.target);
   try {
     if (e.target.matches('[data-d-add]')) {
-      const playerIds = st.mode === 'player' ? [st.playerId] : f.getAll('players');
+      const playerIds = e.target.dataset.dFor ? [e.target.dataset.dFor] : f.getAll('players');
       if (!playerIds.length) return toast('Pick at least one player', true);
       const charging = f.get('kind') === 'CHARGE';
       if (playerIds.length > 1 && !confirm(`${charging ? 'Charge' : 'Record a payment of'} $${f.get('amount')} ${charging ? 'to each of' : 'for each of'} ${playerIds.length} players?`)) return;
       const r = await call('POST', '/admin/dues', { kind: f.get('kind'), playerIds, amount: f.get('amount'), label: f.get('label'), method: f.get('method'), date: f.get('date'), note: f.get('note'), seasonId: f.get('seasonId') || undefined });
       toast(`Saved for ${r.added} ${r.added === 1 ? 'player' : 'players'}${r.skipped ? `. ${r.skipped} already had it` : ''}`);
-      if (st.mode !== 'player') st.mode = 'list';
+      st.add = null;
     } else {
       const commit = e.submitter?.hasAttribute('data-d-commit');
       const body = { text: f.get('text'), label: f.get('label'), date: f.get('date') };
@@ -344,6 +406,8 @@ document.addEventListener('click', async (e) => {
     for (const box of form.querySelectorAll('[name=players]')) box.checked = false;
     form.querySelector('[data-d-season]').value = '';
     countPicked(form);
+  } else if (d.dQuick) {
+    await toggleForm(b);
   } else if (d.dMode) {
     st.mode = d.dMode;
     draw();

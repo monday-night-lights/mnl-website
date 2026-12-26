@@ -740,3 +740,5 @@ body.has-hero main { padding-top: 0; }
 .ph-player .pp-title { flex-wrap: wrap; }
 .ph-player .pp-title h1 { white-space: normal; flex: 0 1 auto; }
 @media (max-width: 480px) { .ph-player .pp-id h1 { font-size: clamp(24px, 7vw, 32px); } }
+/* Import preview: long pasted lines wrap so the totals and reasons stay on screen */
+.card.imp td { white-space: normal; overflow-wrap: anywhere; }

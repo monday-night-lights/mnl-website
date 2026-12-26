@@ -213,7 +213,10 @@ async function importLedger(raw: string, commit: boolean, by: string) {
   const entries: DuesEntry[] = [];
   const problems: Array<{ line: string; reason: string }> = [];
   for (const line of lines) {
-    const [playerId = '', kind = '', amount = '', date = '', label = '', note = ''] = line.split('\t').map((x) => x.trim());
+    const cells = line.split('\t').map((x) => x.trim());
+    // Also accept the matching sheet's whole row, which starts with the old sheet's name for the player.
+    if (/^(charge|payment|type)$/i.test(cells[2] ?? '')) cells.shift();
+    const [playerId = '', kind = '', amount = '', date = '', label = '', note = ''] = cells;
     if (/^player id$/i.test(playerId)) continue; // the header row
     const reason = !playerId ? 'No player picked' : !known.has(playerId) ? `No player ${playerId}` : undefined;
     const cents = parseCents(amount);

@@ -78,6 +78,13 @@ describe('dues', () => {
     expect((await call('DELETE', '/admin/dues/ann/x', ann)).status).toBe(403);
   });
 
+  it('charges a season once per player, however often it is added', async () => {
+    const charge = (playerIds: string[]) => call('POST', '/admin/dues', boss, { kind: 'CHARGE', amount: 150, label: 'Fall 2026 dues', seasonId: '2026-fall', playerIds });
+    expect((await charge(['ann'])).body).toEqual({ added: 1, skipped: 0 });
+    expect((await charge(['ann', 'bob'])).body).toEqual({ added: 1, skipped: 1 });
+    expect((await call('GET', '/me/dues', ann)).body.balanceCents).toBe(15000);
+  });
+
   it('each player sees only their own ledger', async () => {
     await call('POST', '/admin/dues', boss, { kind: 'CHARGE', amount: '$150', label: 'Dues', playerIds: ['ann', 'bob'], date: '2026-10-01' });
     await call('POST', '/admin/dues', boss, { kind: 'PAYMENT', amount: 50, method: 'Venmo', playerIds: ['bob'], date: '2026-10-05' });

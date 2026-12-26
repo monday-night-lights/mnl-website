@@ -58,6 +58,7 @@ async function load() {
   S.directory = dir.players;
   S.seasons = all.seasons;
   S.teamDraft = setup.seasonTeams.map((t) => t.teamId);
+  S.dues = await call('GET', `/admin/seasons/${encodeURIComponent(S.id)}/dues`);
   draw();
 }
 
@@ -128,7 +129,21 @@ function draw() {
         <td><input class="field" data-ss-f="salary" value="${esc(e.salary ?? '')}" style="width:64px" inputmode="decimal" placeholder="&ndash;"></td>
         <td class="table-actions"><button class="btn small danger" data-ss="remove" data-pid="${esc(e.playerId)}">Remove</button></td></tr>`).join('')
         || '<tr><td class="muted" colspan="8">No players yet. Import last season or add people above.</td></tr>'}</tbody></table></div>
+    ${duesSection()}
     ${tradeSection()}`);
+}
+
+// What this season costs, and charging everyone who is in it.
+const usd = (cents) => (cents == null ? '' : (cents / 100).toFixed(cents % 100 ? 2 : 0));
+function duesSection() {
+  const d = S.dues;
+  const field = (name, label, cents) => `<label class="muted">${label} <input class="field" data-ss-fee="${name}" value="${usd(cents)}" inputmode="decimal" placeholder="$" style="width:90px"></label>`;
+  const set = d.skaterCents || d.goalieCents;
+  return `<h2>Dues</h2>
+    <p class="muted">What each player pays for this season. Leave goalies blank if they do not pay.</p>
+    <div class="bar">${field('skater', 'Skaters', d.skaterCents)} ${field('goalie', 'Goalies', d.goalieCents)} <button class="btn small" data-ss="savefees">Save fees</button></div>
+    <p class="muted">${d.charged} of ${d.players} players have been charged.${set ? '' : ' Save a fee to charge them.'}</p>
+    ${d.toCharge ? `<div class="bar"><button class="btn primary" data-ss="chargedues">Charge ${d.toCharge} ${d.toCharge === 1 ? 'player' : 'players'} ($${usd(d.toChargeCents)} total)</button></div>` : ''}`;
 }
 
 // In-season player trades: players only, effective from a date.
@@ -207,6 +222,19 @@ document.addEventListener('click', (e) => {
       const r = await call('POST', `/seasons/${sid()}/entries/import`, { fromSeasonId: q('[data-ss-from]').value });
       await load();
       toast(`Added ${r.added} players${r.skipped ? ` (${r.skipped} were already in)` : ''}`);
+    });
+  } else if (a === 'savefees') {
+    act(async () => {
+      S.dues = await call('POST', `/admin/seasons/${sid()}/dues`, { skater: q('[data-ss-fee="skater"]').value, goalie: q('[data-ss-fee="goalie"]').value });
+      draw();
+    }, 'Fees saved');
+  } else if (a === 'chargedues') {
+    if (!confirm(`Charge ${S.dues.toCharge} players $${usd(S.dues.toChargeCents)} in total?`)) return;
+    b.disabled = true;
+    act(async () => {
+      const r = await call('POST', `/admin/seasons/${sid()}/dues/charge`, {});
+      await load();
+      toast(`Charged ${r.added} players`);
     });
   } else if (a === 'addplayer') {
     const name = q('[data-ss-add]').value.trim();

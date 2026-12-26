@@ -31,6 +31,13 @@ export function balanceCents(entries: Pick<DuesEntry, 'kind' | 'amountCents'>[])
   return entries.reduce((sum, e) => sum + (e.kind === 'CHARGE' ? e.amountCents : -e.amountCents), 0);
 }
 
+/** The season a charge is for: tagged when added here, otherwise read from the old sheet's "Fall/Winter 2025 dues". */
+export function seasonOf(e: Pick<DuesEntry, 'label' | 'seasonId'>): string | undefined {
+  if (e.seasonId) return e.seasonId;
+  const m = e.label.match(/^(spring|fall)(?:\s*\/\s*winter)?\s+(\d{4})\s+dues$/i);
+  return m ? `${m[2]}-${m[1]!.toLowerCase()}` : undefined;
+}
+
 const ledger = async (playerId: string) => {
   const items = await query<DuesEntry>(DUES_PK, { prefix: `${playerId}#` });
   return items.map((i) => strip(i) as unknown as DuesEntry).sort((a, b) => (a.date === b.date ? (a.id < b.id ? 1 : -1) : a.date < b.date ? 1 : -1));
@@ -163,9 +170,14 @@ const addRoute: Handler = async (event) => {
   const known = new Set((await loadPlayers()).map((p) => p.id));
   const unknown = ids.find((p) => !known.has(p));
   if (unknown) throw new HttpError(404, `No player ${unknown}`);
-  const entries = ids.map((playerId) => build(playerId, f, c.email));
+  // A season's charge goes on once: adding it again (say after a late signing) skips whoever already has it.
+  const has = new Set<string>();
+  if (f.kind === 'CHARGE' && f.seasonId) {
+    for (const e of await query<DuesEntry>(DUES_PK)) if (e.kind === 'CHARGE' && seasonOf(e) === f.seasonId && (norm(e.label) === norm(f.label) || (/\bdues\b/i.test(e.label) && /\bdues\b/i.test(f.label)))) has.add(e.playerId);
+  }
+  const entries = ids.filter((p) => !has.has(p)).map((playerId) => build(playerId, f, c.email));
   await batchWrite(entries.map((e) => ({ ...e, ...keys.dues(e.playerId, e.date, e.id) })));
-  return respond(201, { added: entries.length });
+  return respond(201, { added: entries.length, skipped: ids.length - entries.length });
 };
 
 const removeRoute: Handler = async (event, { id, entryId }) => {

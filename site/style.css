@@ -733,6 +733,12 @@ body.has-hero main { padding-top: 0; }
 .pend-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pend-act .pend-go { margin-left: auto; display: flex; gap: 8px; }
 .pend-how { display: flex; align-items: center; gap: 8px; }
+.pick { display: grid; gap: 6px; }
+.pick-head { display: flex; justify-content: space-between; align-items: center; }
+.pick-list { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+.pf .pick-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; font-size: 15px; font-weight: 500; color: var(--ink); cursor: pointer; }
+.pf .pick-row[hidden] { display: none; }
+.pf .pick-row input { width: 18px; height: 18px; margin: 0; }
 .row-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .card td .row-act { white-space: normal; }
 .cal-links { display: inline-flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }

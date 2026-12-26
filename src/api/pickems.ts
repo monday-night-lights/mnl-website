@@ -6,8 +6,9 @@
 import type { DuesEntry, Game } from '../model/types.js';
 import { keys, prefixes } from '../model/keys.js';
 import { pickDeadline } from '../engine/fantasy.js';
+import { DEFAULT_SPLIT, prizePlan, type Split } from '../engine/prizes.js';
 import { pickemStandings, scorePickems } from '../engine/pickems.js';
-import { loadPlayers, requireAdmin, requireCaller } from './auth.js';
+import { loadPlayers, requireCaller } from './auth.js';
 import { batchWrite, getItem, putItem, query } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
 import { getSeason, seasonGames } from './read.js';
@@ -24,7 +25,14 @@ interface PickemItem {
   savedAt: string;
 }
 
-const feeFor = async (seasonId: string) => (await getItem<{ entryFee: number }>(keys.pickemSettings(seasonId)))?.entryFee ?? 0;
+export async function pickemSettings(seasonId: string) {
+  const s = await getItem<{ entryFee?: number; enabled?: boolean; split?: Split }>(keys.pickemSettings(seasonId));
+  return { entryFee: s?.entryFee ?? 0, enabled: s?.enabled !== false, split: s?.split ?? DEFAULT_SPLIT };
+}
+const feeFor = async (seasonId: string) => (await pickemSettings(seasonId)).entryFee;
+const mustBeOn = async (seasonId: string) => {
+  if (!(await pickemSettings(seasonId)).enabled) throw new HttpError(409, "Pick'Em is not running this season", 'OFF');
+};
 const hasJoined = async (seasonId: string, playerId: string) => !!(await getItem(keys.pickemEntry(seasonId, playerId)));
 
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -69,6 +77,7 @@ const saveRoute: Handler = async (event, { id, date }) => {
   const games = (await seasonGames(id!)).filter((g) => g.date === date);
   if (!games.length) throw new HttpError(404, `No games on ${date}`);
   if (Date.now() >= pickDeadline(date).getTime()) throw new HttpError(409, 'Picks closed at 9pm Eastern', 'PICKS_CLOSED');
+  await mustBeOn(id!);
   if ((await feeFor(id!)) > 0 && !(await hasJoined(id!, c.player.id))) throw new HttpError(409, "Sign up for Pick'Em first", 'NOT_JOINED');
   const body = parseBody(event).picks;
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Send picks as { gameId: teamId }');
@@ -92,6 +101,7 @@ const joinRoute: Handler = async (event, { id }) => {
   const season = await getSeason(id!);
   if (season.type !== 'FALL') throw new HttpError(409, "Pick'Em is a Fall season game", 'NOT_FALL');
   if (parseBody(event).agree !== true) throw new HttpError(400, 'You need to agree to pay the entry fee to join', 'AGREE');
+  await mustBeOn(id!);
   const fee = await feeFor(id!);
   if (!(fee > 0) || (await hasJoined(id!, c.player.id))) return respond(200, { joined: true });
   const now = new Date().toISOString();
@@ -101,17 +111,6 @@ const joinRoute: Handler = async (event, { id }) => {
     { ...charge, ...keys.dues(charge.playerId, charge.date, charge.id) },
   ]);
   return respond(200, { joined: true });
-};
-
-/** Commissioner: set the season's Pick'Em fee. 0 keeps it free. */
-const settingsRoute: Handler = async (event, { id }) => {
-  requireAdmin(await requireCaller(event));
-  await getSeason(id!);
-  const fee = parseBody(event).entryFee;
-  if (typeof fee !== 'number' || !Number.isFinite(fee) || fee < 0 || fee > 1000) throw new HttpError(400, 'Entry fee should be a number of dollars');
-  const item = { entryFee: fee };
-  await putItem({ ...item, ...keys.pickemSettings(id!) });
-  return respond(200, { entryFee: fee });
 };
 
 /** Season table: correct picks over the games that are final. */
@@ -132,15 +131,26 @@ async function tally(seasonIds: string[]) {
   return pickemStandings([...totals.values()]).map((r) => ({ ...r, displayName: names.get(r.entrantId) ?? r.entrantId }));
 }
 
+/** The season table plus what the prizes come to. With a fee, only people who signed up can win. */
+export async function pickemResults(id: string) {
+  const [rows, settings, joined, games] = await Promise.all([tally([id]), pickemSettings(id), query<{ playerId: string }>(`SEASON#${id}`, { prefix: prefixes.pickemEntries }), seasonGames(id)]);
+  const paying = new Set(joined.map((j) => j.playerId));
+  const eligible = settings.entryFee > 0 ? rows.filter((r) => paying.has(r.entrantId)) : rows;
+  const ranked = pickemStandings(eligible.filter((r) => r.decided > 0));
+  const plan = prizePlan({ entrants: paying.size, fee: settings.entryFee, nights: 0, split: settings.split });
+  const over = games.length > 0 && games.every((g) => g.status === 'FINAL');
+  return { rows, ranked, settings, plan, over, entrants: paying.size };
+}
+
 /** Season table: correct picks over the games that are final, playoffs included. */
 const seasonRoute: Handler = async (_e, { id }) => {
   await getSeason(id!);
-  return respond(200, { standings: await tally([id!]), entryFee: await feeFor(id!) });
+  const r = await pickemResults(id!);
+  return respond(200, { standings: r.rows, entryFee: r.settings.entryFee, enabled: r.settings.enabled, prizes: r.plan });
 };
 
 export const pickemRoutes: Array<[string, string, Handler]> = [
   ['GET', '/seasons/:id/pickems', seasonRoute],
-  ['PUT', '/seasons/:id/pickems/settings', settingsRoute],
   ['POST', '/seasons/:id/pickems/join', joinRoute],
   ['GET', '/seasons/:id/pickems/:date', nightRoute],
   ['PUT', '/seasons/:id/pickems/:date', saveRoute],

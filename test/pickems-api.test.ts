@@ -71,11 +71,12 @@ describe("pick'em API", () => {
   it('is free until a fee is set, then needs a sign-up that goes on dues once', async () => {
     const ann = 'ann@example.com';
     expect((await call('GET', `${base}/${D}`, ann)).body).toMatchObject({ entryFee: 0 });
-    expect((await call('PUT', `${base}/settings`, ann, { entryFee: 10 })).status).toBe(403);
+    const settings = `/admin/fantasy/${S}/settings`;
+    expect((await call('POST', settings, ann, { game: 'pickem', entryFee: 10 })).status).toBe(403);
     put({ id: 'bob', displayName: 'BOB', aliases: [], email: 'bob@example.com', isAdmin: true }, `PLAYER#bob`, 'META');
     put({ id: 'bob', displayName: 'BOB', aliases: [], email: 'bob@example.com', isAdmin: true }, LEAGUE_PK, `PLAYER#bob`);
     forgetPlayers();
-    expect((await call('PUT', `${base}/settings`, 'bob@example.com', { entryFee: 10 })).status).toBe(200);
+    expect((await call('POST', settings, 'bob@example.com', { game: 'pickem', entryFee: 10 })).status).toBe(200);
     expect((await call('PUT', `${base}/${D}`, ann, { picks: { g1: 'a' } })).status).toBe(409);
     expect((await call('POST', `${base}/join`, ann, {})).status).toBe(400);
     await call('POST', `${base}/join`, ann, { agree: true });

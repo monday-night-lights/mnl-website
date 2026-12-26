@@ -750,6 +750,16 @@ main:has(.ph) { padding-top: 0; }
 .card td.row-add .btn { padding: 5px 8px; font-size: 12px; }
 .card .quick-row td { padding: 0; white-space: normal; text-align: left; }
 .quick-row .pf.quick-form { margin: 0; max-width: none; border: 0; border-radius: 0; }
+/* Manage fantasy */
+.pf.fz-form { padding: 14px; }
+.pf .fz-on { display: flex; gap: 10px; align-items: center; color: var(--ink); font-size: 15px; }
+.pf .fz-on input { width: 18px; height: 18px; margin: 0; }
+.fz-split { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border: 0; padding: 0; margin: 0; }
+.fz-split legend { font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+.fz-split input { width: 100%; min-width: 0; box-sizing: border-box; }
+.fz-pay { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 10px 12px; }
+.fz-pay + .fz-pay { border-top: 1px solid var(--line); }
+.fz-act { grid-column: 1 / -1; display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 .quick-act { display: flex; justify-content: flex-end; gap: 8px; }
 .pick { display: grid; gap: 6px; }
 .pick-head { display: flex; justify-content: space-between; align-items: center; }

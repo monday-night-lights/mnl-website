@@ -82,6 +82,9 @@ export async function requireCaller(event: HttpEvent): Promise<Caller> {
   return { sub, email, name, player, isAdmin };
 }
 
+/** Whether a player is a commissioner, by their own flag or by the ADMIN_EMAILS setting. */
+export const isAdminPlayer = (p: Player) => p.isAdmin === true || (!!p.email && adminEmails().has(p.email.toLowerCase()));
+
 export function requireAdmin(caller: Caller) {
   if (!caller.isAdmin) throw new HttpError(403, 'Only the commissioner can do that', 'ADMIN_ONLY');
 }

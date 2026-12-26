@@ -54,7 +54,10 @@ resource "aws_lambda_function" "mail" {
   source_code_hash = data.archive_file.mail.output_base64sha256
 
   environment {
-    variables = { TABLE_NAME = aws_dynamodb_table.main.name }
+    variables = {
+      TABLE_NAME   = aws_dynamodb_table.main.name
+      ADMIN_EMAILS = var.admin_emails # so an admin paying in is never assumed to be paying for themselves
+    }
   }
 
   logging_config {

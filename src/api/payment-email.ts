@@ -4,7 +4,7 @@
  */
 import type { DuesEntry, PendingPayment } from '../model/types.js';
 import { DUES_INBOX_PK, keys } from '../model/keys.js';
-import { loadPlayers } from './auth.js';
+import { isAdminPlayer, loadPlayers } from './auth.js';
 import { batchWrite, getItem, putItem, query, strip } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
 import { requireAdmin, requireCaller } from './auth.js';
@@ -118,7 +118,7 @@ export async function ingestEmail(mail: InboundEmail): Promise<'PENDING' | 'DUPL
   const remembered = await getItem<{ playerId: string; split?: string[] }>(keys.payerAlias(p.provider, norm(p.payerName)));
   const exact = players.filter((pl) => [pl.displayName, pl.fullName, pl.nickname, ...(pl.aliases ?? [])].some((n) => n && norm(n) === norm(p.payerName)));
   // An admin who pays in is usually passing on someone else's cash, so never guess who it was for.
-  const passesOn = exact.some((pl) => pl.isAdmin);
+  const passesOn = exact.some(isAdminPlayer);
   const suggestedPlayerId = passesOn ? undefined : (remembered?.playerId ?? (exact.length === 1 ? exact[0]!.id : undefined));
   const item: PendingPayment = { id: `${p.provider}-${p.transactionId}`, ...p, ...(suggestedPlayerId ? { suggestedPlayerId } : {}), ...(remembered?.split && !passesOn ? { lastSplit: remembered.split } : {}), status: 'PENDING', receivedAt: new Date().toISOString() };
   await putItem({ ...(item as unknown as Record<string, unknown>), ...key }, { onlyIfNew: true }).catch((e) => {
@@ -187,7 +187,7 @@ const approve: Handler = async (event, { id }) => {
   });
   puts.push(setStatus(item, 'APPROVED', parts[0]!.playerId));
   const payer = norm(item.payerName);
-  const passesOn = players.some((p) => p.isAdmin && [p.displayName, p.fullName, p.nickname, ...(p.aliases ?? [])].some((n) => n && norm(n) === payer));
+  const passesOn = players.some((p) => isAdminPlayer(p) && [p.displayName, p.fullName, p.nickname, ...(p.aliases ?? [])].some((n) => n && norm(n) === payer));
   if (b.remember !== false && !passesOn) {
     const alias: Record<string, unknown> = { playerId: parts[0]!.playerId, ...(parts.length > 1 ? { split: parts.map((p) => p.playerId) } : {}) };
     puts.push({ ...alias, ...keys.payerAlias(item.provider, payer) });

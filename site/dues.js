@@ -99,27 +99,29 @@ const dollars = (cents) => (cents / 100).toFixed(cents % 100 ? 2 : 0);
 function partLine(playerId, cents) {
   return `<div class="part"><select aria-label="Player">${options(playerId)}</select><input inputmode="decimal" aria-label="Amount" value="${cents ? dollars(cents) : ''}" placeholder="$"><button type="button" class="btn small" data-d-unpart aria-label="Remove this person">&times;</button></div>`;
 }
-const partsBlock = (total, lines) => `<div class="parts" data-total="${total}">${lines}<button type="button" class="btn small" data-d-part>+ Split with someone</button></div>`;
+const partsBlock = (total, lines) => `<div class="parts" data-total="${total}"><span class="pend-label">Paid for</span>${lines}<button type="button" class="pend-link" data-d-part>+ Split with someone</button></div>`;
 const readParts = (box) => [...box.querySelectorAll('.part')].map((r) => ({ playerId: r.querySelector('select').value, amount: r.querySelector('input').value }));
 const METHODS = ['Venmo', 'PayPal', 'Cash'];
-const methodSelect = (sel) => `<select data-d-method aria-label="How they paid">${[...new Set([...METHODS, ...(sel ? [sel] : [])])].map((m) => `<option${m === sel ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>`;
+const methodSelect = (sel) => `<label class="pend-how"><span class="pend-label">Paid by</span><select data-d-method>${[...new Set([...METHODS, ...(sel ? [sel] : [])])].map((m) => `<option${m === sel ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select></label>`;
 
 function moveForm() {
   const e = st.detail.entries.find((x) => x.id === st.moving);
   if (!e) return '';
   return `<h2>Move or split ${money(e.amountCents)}</h2><p class="muted">${esc(e.label)}, ${day(e.date)}. Change the player to move it, or add people to split it.</p>
     <div class="card"><div class="pend" data-d-moving="${esc(e.id)}">${partsBlock(e.amountCents, partLine(st.playerId, e.amountCents))}
-    <div class="pend-act">${e.kind === 'PAYMENT' ? methodSelect(e.method || 'Cash') : ''}<button class="btn small primary" data-d-movesave>Save</button> <button class="btn small" data-d-movecancel>Cancel</button></div></div></div>`;
+    <div class="pend-act">${e.kind === 'PAYMENT' ? methodSelect(e.method || 'Cash') : ''}<span class="pend-go"><button class="btn small" data-d-movecancel>Cancel</button><button class="btn small primary" data-d-movesave>Save</button></span></div></div></div>`;
 }
 
 function pendingBlock() {
   const names = (ids) => ids.map((id) => nameOf(id)).join(' and ');
   return `${(st.notices || []).map((n) => `<div class="note"><b>${esc(n.subject)}</b><br>${esc(n.text).replace(/\n/g, '<br>')}<br><button class="btn small" data-d-notice="${esc(n.id)}">Done</button></div>`).join('')}
     ${st.pending?.length ? `<h2>Payments to review (${st.pending.length})</h2><p class="muted">Found in Venmo and PayPal emails. Nothing counts until you approve it.</p>
-    <div class="card">${st.pending.map((x) => `<div class="pend" data-d-item><div><b>${money(x.amountCents)}</b> from ${esc(x.payerName)}<br><small class="muted">${x.provider === 'VENMO' ? 'Venmo' : 'PayPal'} \u00b7 ${day(x.date)}${x.note ? ` \u00b7 ${esc(x.note)}` : ''}</small></div>
+    <div class="card">${st.pending.map((x) => `<div class="pend" data-d-item>
+      <div><div class="pend-top"><span><span class="pend-amt">${money(x.amountCents)}</span>from <b>${esc(x.payerName)}</b></span><small class="muted">${x.provider === 'VENMO' ? 'Venmo' : 'PayPal'} \u00b7 ${day(x.date)}</small></div>
+        ${x.note ? `<p class="pend-note">\u201c${esc(x.note)}\u201d</p>` : ''}</div>
       ${partsBlock(x.amountCents, partLine(x.suggestedPlayerId, x.amountCents))}
-      ${x.lastSplit ? `<div><button type="button" class="btn small" data-d-same="${esc(x.lastSplit.join(','))}">Split like last time: ${esc(names(x.lastSplit))}</button></div>` : ''}
-      <div class="pend-act">${methodSelect(x.provider === 'VENMO' ? 'Venmo' : 'PayPal')}<button class="btn small primary" data-d-approve="${esc(x.id)}">Approve</button> <button class="btn small" data-d-dismiss="${esc(x.id)}">Dismiss</button></div></div>`).join('')}</div>` : ''}`;
+      ${x.lastSplit ? `<div><button type="button" class="pend-link" data-d-same="${esc(x.lastSplit.join(','))}">Split like last time: ${esc(names(x.lastSplit))}</button></div>` : ''}
+      <div class="pend-act">${methodSelect(x.provider === 'VENMO' ? 'Venmo' : 'PayPal')}<span class="pend-go"><button class="btn small" data-d-dismiss="${esc(x.id)}">Dismiss</button><button class="btn small primary" data-d-approve="${esc(x.id)}">Approve</button></span></div></div>`).join('')}</div>` : ''}`;
 }
 
 function addForm(fixed) {
@@ -201,9 +203,21 @@ document.addEventListener('click', async (e) => {
   const d = b?.dataset;
   if (!d) return;
   if (d.dPart !== undefined) {
-    b.insertAdjacentHTML('beforebegin', partLine('', 0));
+    const box = b.closest('.parts');
+    const total = Number(box.dataset.total);
+    const lines = box.querySelectorAll('.part');
+    let left = total - [...lines].reduce((t, r) => t + Math.round(Number(r.querySelector('input').value || 0) * 100), 0);
+    // The second person starts with half; after that the new line gets whatever is not yet covered.
+    if (lines.length === 1 && left === 0) {
+      left = Math.floor(total / 2);
+      lines[0].querySelector('input').value = dollars(total - left);
+    }
+    b.insertAdjacentHTML('beforebegin', partLine('', Math.max(0, left)));
   } else if (d.dUnpart !== undefined) {
-    if (b.closest('.parts').querySelectorAll('.part').length > 1) b.closest('.part').remove();
+    const box = b.closest('.parts');
+    if (box.querySelectorAll('.part').length > 1) b.closest('.part').remove();
+    const rest = box.querySelectorAll('.part');
+    if (rest.length === 1) rest[0].querySelector('input').value = dollars(Number(box.dataset.total));
   } else if (d.dSame) {
     // Start from an even split; the amounts can be edited before approving.
     const ids = d.dSame.split(',');

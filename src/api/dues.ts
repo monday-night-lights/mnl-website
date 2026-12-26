@@ -7,7 +7,7 @@
  * Ledgers live in their own `DUES` partition, so no public read can return them by accident.
  */
 import type { DuesEntry, Player } from '../model/types.js';
-import { DUES_PK, keys } from '../model/keys.js';
+import { DUES_INBOX_PK, DUES_PK, keys } from '../model/keys.js';
 import { loadPlayers, requireAdmin, requireCaller } from './auth.js';
 import { batchWrite, query, strip } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
@@ -38,7 +38,7 @@ const ledger = async (playerId: string) => {
 
 const view = (entries: DuesEntry[]) => ({
   balanceCents: balanceCents(entries),
-  entries: entries.map(({ createdBy: _by, ...e }) => e), // who entered it is for admins only
+  entries: entries.map(({ createdBy: _by, movedFrom: _from, ...e }) => e), // who entered or moved it is for admins only
 });
 
 /** The signed-in player's own dues. There is no way to ask for anyone else's here. */
@@ -105,6 +105,50 @@ function build(playerId: string, f: Pick<DuesEntry, 'kind' | 'amountCents' | 'da
   return e;
 }
 
+export interface Part {
+  playerId: string;
+  amountCents: number;
+}
+
+/** Who a payment is for: one or more players, whose amounts must add up to the whole. */
+export function parseParts(raw: unknown, totalCents: number, known: Set<string>): Part[] {
+  if (!Array.isArray(raw) || !raw.length || raw.length > 10) throw new HttpError(400, 'Say who this is for');
+  const parts = raw.map((r) => {
+    const { playerId, amount } = (r ?? {}) as { playerId?: unknown; amount?: unknown };
+    if (typeof playerId !== 'string' || !known.has(playerId)) throw new HttpError(400, 'Pick a player on every line');
+    const amountCents = parseCents(amount);
+    if (!amountCents) throw new HttpError(400, 'Enter an amount on every line');
+    return { playerId, amountCents };
+  });
+  if (new Set(parts.map((p) => p.playerId)).size !== parts.length) throw new HttpError(400, 'Each player can only be listed once');
+  const sum = parts.reduce((t, p) => t + p.amountCents, 0);
+  if (sum !== totalCents) throw new HttpError(400, `The amounts add up to $${(sum / 100).toFixed(2)}, not $${(totalCents / 100).toFixed(2)}`);
+  return parts;
+}
+
+const fromImport = (id: string) => id.startsWith('imp-') || id.startsWith('open-');
+const gone = (entryId: string) => ({ ...keys.goneEntry(entryId), entryId });
+const goneIds = async () => new Set((await query<{ entryId: string }>(DUES_INBOX_PK, { prefix: 'GONE#' })).map((g) => g.entryId));
+
+/** Commissioner: move an entry to another player, or split it between several. */
+const splitRoute: Handler = async (event, { id, entryId }) => {
+  const c = await requireCaller(event);
+  requireAdmin(c);
+  const b = parseBody(event);
+  const found = (await ledger(id!)).find((e) => e.id === entryId);
+  if (!found) throw new HttpError(404, 'That entry is no longer there. Reload the page.');
+  const known = new Set((await loadPlayers()).map((p) => p.id));
+  const parts = parseParts(b.parts, found.amountCents, known);
+  const method = text(b.method)?.slice(0, 40) ?? found.method;
+  const movedFrom = found.movedFrom ?? { playerId: found.playerId, entryId: found.id };
+  const entries = parts.map((p) => ({ ...build(p.playerId, { ...found, amountCents: p.amountCents, ...(method ? { method } : {}) }, c.email), movedFrom }));
+  await batchWrite(
+    [...entries.map((e) => ({ ...e, ...keys.dues(e.playerId, e.date, e.id) })), ...(fromImport(found.id) ? [gone(found.id)] : [])],
+    [keys.dues(found.playerId, found.date, found.id)],
+  );
+  return respond(200, { moved: entries.length });
+};
+
 /** Commissioner: add a charge or payment to one or many players (e.g. season dues to everyone). */
 const addRoute: Handler = async (event) => {
   const c = await requireCaller(event);
@@ -126,7 +170,7 @@ const removeRoute: Handler = async (event, { id, entryId }) => {
   await admin(event);
   const found = (await ledger(id!)).find((e) => e.id === entryId);
   if (!found) return respond(200, { removed: false });
-  await batchWrite([], [keys.dues(found.playerId, found.date, found.id)]);
+  await batchWrite(fromImport(found.id) ? [gone(found.id)] : [], [keys.dues(found.playerId, found.date, found.id)]);
   return respond(200, { removed: true });
 };
 
@@ -195,8 +239,10 @@ const importRoute: Handler = async (event) => {
   let written = 0;
   if (b.commit === true) {
     const entries = ok.map((r) => build(r.playerId, { kind: 'CHARGE', amountCents: r.amountCents!, date, label }, c.email, `open-${norm(label).slice(0, 30)}-${r.playerId}`));
-    await batchWrite(entries.map((e) => ({ ...e, ...keys.dues(e.playerId, e.date, e.id) })));
-    written = entries.length;
+    const skip = await goneIds();
+    const fresh = entries.filter((e) => !skip.has(e.id));
+    await batchWrite(fresh.map((e) => ({ ...e, ...keys.dues(e.playerId, e.date, e.id) })));
+    written = fresh.length;
   }
   return respond(200, { committed: b.commit === true, written, rows });
 };
@@ -231,11 +277,13 @@ async function importLedger(raw: string, commit: boolean, by: string) {
     const id = `imp-${createHash('sha1').update(`${base}|${n}`).digest('hex').slice(0, 16)}`;
     entries.push(build(playerId, { kind: k, amountCents: cents, date, label: label.slice(0, 80), ...(note ? { note: note.slice(0, 300) } : {}) }, by, id));
   }
-  if (commit && !problems.length) await batchWrite(entries.map((e) => ({ ...e, ...keys.dues(e.playerId, e.date, e.id) })));
+  const skip = await goneIds();
+  const fresh = entries.filter((e) => !skip.has(e.id));
+  if (commit && !problems.length) await batchWrite(fresh.map((e) => ({ ...e, ...keys.dues(e.playerId, e.date, e.id) })));
   const sum = (kind: string) => entries.filter((e) => e.kind === kind).reduce((t, e) => t + e.amountCents, 0);
   return {
     committed: commit && !problems.length,
-    written: commit && !problems.length ? entries.length : 0,
+    written: commit && !problems.length ? fresh.length : 0,
     ledger: { lines: entries.length + problems.length, ok: entries.length, chargeCents: sum('CHARGE'), paymentCents: sum('PAYMENT'), players: new Set(entries.map((e) => e.playerId)).size, problems: problems.slice(0, 20), problemCount: problems.length },
   };
 }
@@ -246,5 +294,6 @@ export const duesRoutes: Array<[string, string, Handler]> = [
   ['GET', '/admin/dues/:id', playerDuesRoute],
   ['POST', '/admin/dues', addRoute],
   ['POST', '/admin/dues/import', importRoute],
+  ['POST', '/admin/dues/:id/:entryId/split', splitRoute],
   ['DELETE', '/admin/dues/:id/:entryId', removeRoute],
 ];

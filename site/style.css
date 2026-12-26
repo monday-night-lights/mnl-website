@@ -715,6 +715,19 @@ body.has-hero main { padding-top: 0; }
 .dues-alert span { flex: 1 1 auto; }
 .dues-alert a { white-space: nowrap; }
 
+<<<<<<< HEAD
+.pend { padding: 10px 12px; display: grid; gap: 8px; }
+.pend + .pend { border-top: 1px solid var(--line); }
+.pend-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pend-act select { flex: 0 1 130px; min-width: 0; }
+.parts { display: grid; gap: 8px; justify-items: start; }
+.part { display: flex; gap: 8px; width: 100%; }
+.part select { flex: 1 1 0; min-width: 0; }
+.part input { width: 82px; }
+.pend select, .pend input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: var(--field); }
+.row-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.card td .row-act { white-space: normal; }
+=======
 .cal-links { display: inline-flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
 .cal-links .btn { text-decoration: none; }
 .cal-body { padding: 14px 16px 18px; }
@@ -742,3 +755,4 @@ body.has-hero main { padding-top: 0; }
 @media (max-width: 480px) { .ph-player .pp-id h1 { font-size: clamp(24px, 7vw, 32px); } }
 /* Import preview: long pasted lines wrap so the totals and reasons stay on screen */
 .card.imp td { white-space: normal; overflow-wrap: anywhere; }
+>>>>>>> origin/main

@@ -30,6 +30,9 @@
  *   SEASON#<id>      FSETTINGS                                 FantasySettings (entry fee, weekly prize, how to pay)
  *   SEASON#<id>      PICKEM#<date>#<playerId>                  PickemPicks (one player's winner picks for a game night)
  *   DUES             <playerId>#<date>#<entryId>               DuesEntry (a charge or payment; private, only the player and admins can read it)
+ *   DUESIN           PENDING#<provider>#<transactionId>        PendingPayment (a Venmo or PayPal email waiting to be approved)
+ *   DUESIN           PAYER#<provider>#<name>                   Payer name already matched to a player
+ *   DUESIN           GONE#<entryId>                            Imported entry since moved or removed
  *   LEAGUE           AWARD#<year>#<awardId>                    Award (awards page list)
  *   PLAYER#<id>      AWARD#<year>#<awardId>                    Award (copy, shown on the player page)
  *   PLAYER#<id>      META                                      Player
@@ -48,6 +51,8 @@ import type { GameType } from './types.js';
 
 export const LEAGUE_PK = 'LEAGUE';
 export const DUES_PK = 'DUES';
+/** Payment emails waiting for the commissioner, and the payer names already matched to players. Never public. */
+export const DUES_INBOX_PK = 'DUESIN';
 
 const subFlag = (isSub: boolean) => (isSub ? 'S' : 'R');
 
@@ -103,6 +108,12 @@ export const keys = {
 
   /** Dues live in their own partition so no public read of a player or the league can ever return them. */
   dues: (playerId: string, date: string, entryId: string) => ({ PK: DUES_PK, SK: `${playerId}#${date}#${entryId}` }),
+
+  pendingPayment: (provider: string, transactionId: string) => ({ PK: DUES_INBOX_PK, SK: `PENDING#${provider}#${transactionId}` }),
+  payerAlias: (provider: string, name: string) => ({ PK: DUES_INBOX_PK, SK: `PAYER#${provider}#${name}` }),
+  /** An imported entry that was moved, split or removed, so pasting the history again does not bring it back. */
+  goneEntry: (entryId: string) => ({ PK: DUES_INBOX_PK, SK: `GONE#${entryId}` }),
+  inboxNotice: (id: string) => ({ PK: DUES_INBOX_PK, SK: `NOTICE#${id}` }),
 
   player: (playerId: string) => ({ PK: `PLAYER#${playerId}`, SK: 'META' }),
   playerStatLine: (playerId: string, date: string, gameId: string, teamId: string) => ({

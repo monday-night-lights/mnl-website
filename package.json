@@ -14,7 +14,7 @@
     "test:watch": "vitest",
     "import:history": "tsx scripts/import-history.ts",
     "apply:names": "tsx scripts/apply-name-answers.ts",
-    "build:lambda": "esbuild src/api/handler.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/lambda/index.mjs --external:@aws-sdk/*",
+    "build:lambda": "esbuild src/api/handler.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/lambda/index.mjs --external:@aws-sdk/* && esbuild src/mail/inbound.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/mail/index.mjs --external:@aws-sdk/*",
     "link:emails": "tsx scripts/link-emails.ts",
     "create:logins": "tsx scripts/create-logins.ts",
     "load:history": "tsx scripts/load-history.ts",
@@ -35,6 +35,7 @@
     "vitest": "^3.0.0"
   },
   "dependencies": {
-    "aws-jwt-verify": "^5.2.1"
+    "aws-jwt-verify": "^5.2.1",
+    "postal-mime": "^4.3.0"
   }
 }

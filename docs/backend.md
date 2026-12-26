@@ -192,3 +192,9 @@ Each player has a ledger of charges and payments in the `DUES` partition (never 
 | `DELETE /admin/dues/:playerId/:entryId` | admin | Remove an entry |
 
 Site: `#/dues` (player), `#/admin/dues` (admin), and a banner on every page for a signed-in player with a balance. Starting balances come from pasting the spreadsheet's Balances tab into the import box, so no real names or amounts live in the repo.
+
+### Payments from Venmo and PayPal emails
+
+Venmo and PayPal "paid you" emails are forwarded to a payments inbox. `ingestEmail` (`src/api/payment-email.ts`) accepts only DKIM-verified mail from venmo.com or paypal.com, reads the payer, amount, date and transaction id, and queues it in the `DUESIN` partition. A payment can be split between players at approval, and any ledger entry can be moved or split later (`POST /admin/dues/:playerId/:entryId/split`). Nothing is recorded until an admin approves it on Manage dues, picking the player (the payer name is remembered next time). Gmail's forwarding confirmation mail is kept as a notice on the same page. The address is `payments@pay.mnlhl.com`. `bootstrap/` (run once by the account owner) creates its MX record, the SES receiving rule and a private bucket that forgets mail after 30 days; `infra/mail.tf` deploys the function that reads it (`src/mail/`). "Verified" means SES reported a DMARC pass for the sender's domain. Apply the bootstrap before merging the infra.
+
+In Gmail: add `payments@pay.mnlhl.com` under Settings, Forwarding (the confirmation code appears on Manage dues), then make a filter `from:(venmo@venmo.com OR service@paypal.com) ("paid you" OR "sent you")` that forwards to it.

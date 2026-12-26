@@ -47,6 +47,7 @@ import { draftRoutes } from './draft.js';
 import { tradeRoutes } from './trades.js';
 import { awardRoutes } from './awards.js';
 import { duesRoutes } from './dues.js';
+import { paymentEmailRoutes } from './payment-email.js';
 import { teamStyleRoutes } from './team-styles.js';
 import { franchiseRoutes } from './franchise.js';
 import { recordsRoutes } from './records.js';
@@ -823,6 +824,7 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ...draftRoutes,
   ...tradeRoutes,
   ...awardRoutes,
+  ...paymentEmailRoutes, // before duesRoutes: /admin/dues/pending must win over /admin/dues/:id
   ...duesRoutes,
   ...teamStyleRoutes,
   ...franchiseRoutes,

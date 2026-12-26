@@ -149,6 +149,26 @@ describe('dues', () => {
     expect(mine.body.balanceCents).toBe(5500);
   });
 
+  it('moves or splits an entry after the fact, and a re-import does not bring the old one back', async () => {
+    const T = '\t';
+    const text = [['ann', 'PAYMENT', '300', '2024-10-01', 'Payment', ''].join(T)].join('\n');
+    await call('POST', '/admin/dues/import', boss, { text, commit: true });
+    const [entry] = (await call('GET', '/admin/dues/ann', boss)).body.entries;
+    const url = `/admin/dues/ann/${entry.id}/split`;
+    const parts = [{ playerId: 'ann', amount: 150 }, { playerId: 'bob', amount: 150 }];
+    expect((await call('POST', url, ann, { parts })).status).toBe(403);
+    expect((await call('POST', url, boss, { parts: [{ playerId: 'bob', amount: 299 }] })).status).toBe(400);
+    expect((await call('POST', url, boss, { parts, method: 'Cash' })).status).toBe(200);
+    const again = await call('POST', '/admin/dues/import', boss, { text, commit: true });
+    expect(again.body.written).toBe(0);
+    for (const who of [ann, bob]) {
+      const mine = (await call('GET', '/me/dues', who)).body;
+      expect(mine.balanceCents).toBe(-15000);
+      expect(mine.entries).toHaveLength(1);
+      expect(JSON.stringify(mine)).not.toContain('movedFrom');
+    }
+  });
+
   it('accepts whole rows copied with the sheet name column in front', async () => {
     const T = '\t';
     const text = [

@@ -73,14 +73,45 @@ export async function pageDuesAdmin(playerId) {
   const [{ players }, all, inbox] = await Promise.all([call('GET', '/admin/players'), call('GET', '/admin/dues'), call('GET', '/admin/dues/pending')]);
   const history = playerId === 'payments';
   if (history) playerId = undefined;
-  st = { players, rows: all.players, owed: all.owedCents, pending: inbox.pending, notices: inbox.notices, q: '', mode: history ? 'history' : playerId ? 'player' : 'list', playerId, detail: null, preview: null };
+  const { seasons } = await call('GET', '/seasons');
+  seasons.sort((a, b) => b.year - a.year || (a.type === 'FALL' ? -1 : 1));
+  st = { seasons, players, rows: all.players, owed: all.owedCents, pending: inbox.pending, notices: inbox.notices, q: '', mode: history ? 'history' : playerId ? 'player' : 'list', playerId, detail: null, preview: null };
   if (history) Object.assign(st, { paid: (await call('GET', '/admin/dues/payments')).payments, only: false, shown: PAGE, editing: null });
   if (playerId) st.detail = await call('GET', `/admin/dues/${encodeURIComponent(playerId)}`);
   draw();
 }
 
 const nameOf = (id) => st.players.find((p) => p.id === id)?.displayName || id;
-const playerOptions = () => st.players.filter((p) => !p.hidden).sort((a, b) => a.displayName.localeCompare(b.displayName)).map((p) => `<option value="${esc(p.id)}">${esc(p.displayName)}</option>`).join('');
+// Who to charge: tick people one by one, or pick a season to tick everyone on its rosters.
+const playerPicker = () => `<label>Everyone in a season<select name="seasonId" data-d-season><option value="">No, I'll pick people</option>${st.seasons.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label>
+    <div class="pick"><div class="pick-head"><span class="pend-label">Players (<span data-d-count>0</span> picked)</span><button type="button" class="pend-link" data-d-none>Clear</button></div>
+      <input type="search" data-d-find placeholder="Find a player" aria-label="Find a player" autocomplete="off">
+      <div class="pick-list">${st.players.filter((p) => !p.hidden).sort((a, b) => a.displayName.localeCompare(b.displayName)).map((p) => `<label class="pick-row"><input type="checkbox" name="players" value="${esc(p.id)}"> <span>${esc(p.displayName)}</span></label>`).join('')}</div></div>`;
+
+const countPicked = (form) => (form.querySelector('[data-d-count]').textContent = form.querySelectorAll('[name=players]:checked').length);
+
+/** Tick a season's rostered players (subs are not on a roster) and bring them to the top of the list. */
+async function pickSeason(select) {
+  const form = select.closest('form');
+  const season = st.seasons.find((s) => s.id === select.value);
+  let on = new Set();
+  if (season) {
+    try {
+      on = new Set((await call('GET', `/seasons/${encodeURIComponent(season.id)}/rosters`)).rosters.map((r) => r.playerId));
+    } catch (err) {
+      return toast(err.message, true);
+    }
+    if (select.value !== season.id) return; // another season was picked while this one loaded
+    const label = form.querySelector('[name=label]');
+    if (!label.value || label.dataset.auto === label.value) label.value = label.dataset.auto = `${season.name} dues`;
+    if (!on.size) toast('No rosters for that season yet', true);
+  }
+  const rows = [...form.querySelectorAll('.pick-row')];
+  for (const row of rows) row.querySelector('input').checked = on.has(row.querySelector('input').value);
+  rows.sort((a, b) => b.querySelector('input').checked - a.querySelector('input').checked || a.textContent.localeCompare(b.textContent));
+  form.querySelector('.pick-list').append(...rows);
+  countPicked(form);
+}
 
 function draw() {
   if (st.mode === 'player') return drawPlayer();
@@ -131,7 +162,7 @@ function pendingBlock() {
 function addForm(fixed) {
   return `<h2>Record a charge or payment</h2><form class="pf" data-d-add>
     <label>Type<select name="kind"><option value="CHARGE">Charge (they owe)</option><option value="PAYMENT">Payment (they paid)</option></select></label>
-    ${fixed ? '' : `<label>Players<select name="players" multiple size="8">${playerOptions()}</select></label><small class="muted">Hold Ctrl or Cmd to pick several, such as everyone for season dues.</small>`}
+    ${fixed ? '' : playerPicker()}
     <label>Amount ($)<input name="amount" inputmode="decimal" required placeholder="150"></label>
     <label>What for<input name="label" maxlength="80" placeholder="Spring 2027 dues"></label>
     <label>How paid (payments)<input name="method" maxlength="40" placeholder="Venmo, cash, check"></label>
@@ -211,8 +242,11 @@ document.addEventListener('submit', async (e) => {
   try {
     if (e.target.matches('[data-d-add]')) {
       const playerIds = st.mode === 'player' ? [st.playerId] : f.getAll('players');
-      await call('POST', '/admin/dues', { kind: f.get('kind'), playerIds, amount: f.get('amount'), label: f.get('label'), method: f.get('method'), date: f.get('date'), note: f.get('note') });
-      toast(`Saved for ${playerIds.length} ${playerIds.length === 1 ? 'player' : 'players'}`);
+      if (!playerIds.length) return toast('Pick at least one player', true);
+      const charging = f.get('kind') === 'CHARGE';
+      if (playerIds.length > 1 && !confirm(`${charging ? 'Charge' : 'Record a payment of'} $${f.get('amount')} ${charging ? 'to each of' : 'for each of'} ${playerIds.length} players?`)) return;
+      const r = await call('POST', '/admin/dues', { kind: f.get('kind'), playerIds, amount: f.get('amount'), label: f.get('label'), method: f.get('method'), date: f.get('date'), note: f.get('note'), seasonId: f.get('seasonId') || undefined });
+      toast(`Saved for ${r.added} ${r.added === 1 ? 'player' : 'players'}${r.skipped ? `. ${r.skipped} already had it` : ''}`);
       if (st.mode !== 'player') st.mode = 'list';
     } else {
       const commit = e.submitter?.hasAttribute('data-d-commit');
@@ -305,6 +339,11 @@ document.addEventListener('click', async (e) => {
     } catch (err) {
       toast(err.message, true);
     }
+  } else if (d.dNone !== undefined) {
+    const form = b.closest('form');
+    for (const box of form.querySelectorAll('[name=players]')) box.checked = false;
+    form.querySelector('[data-d-season]').value = '';
+    countPicked(form);
   } else if (d.dMode) {
     st.mode = d.dMode;
     draw();
@@ -338,7 +377,17 @@ document.addEventListener('click', async (e) => {
   }
 });
 
+document.addEventListener('change', (e) => {
+  if (!st) return;
+  if (e.target.matches('[data-d-season]')) pickSeason(e.target);
+  else if (e.target.matches('.pick-row input')) countPicked(e.target.closest('form'));
+});
+
 document.addEventListener('input', (e) => {
+  if (st && e.target.matches('[data-d-find]')) {
+    const needle = e.target.value.trim().toLowerCase();
+    for (const row of e.target.closest('form').querySelectorAll('.pick-row')) row.hidden = !row.textContent.toLowerCase().includes(needle);
+  }
   if (st && e.target.matches('[data-d-q]')) {
     st.q = e.target.value;
     const pos = e.target.selectionStart;

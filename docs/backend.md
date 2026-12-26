@@ -187,7 +187,7 @@ Each player has a ledger of charges and payments in the `DUES` partition (never 
 | `GET /me/dues` | any linked player | Their own balance and entries. The player comes from the login, never from the URL. |
 | `GET /admin/dues` | admin | Everyone's balance and the total owed |
 | `GET /admin/dues/:playerId` | admin | One player's ledger |
-| `POST /admin/dues` | admin | Add a charge or payment for one or many players |
+| `POST /admin/dues` | admin | Add a charge or payment for one or many players. With a `seasonId`, a charge already on a player (same season and label) is skipped |
 | `POST /admin/dues/import` | admin | Paste `name, amount owed` lines; preview, then `commit: true` |
 | `DELETE /admin/dues/:playerId/:entryId` | admin | Remove an entry |
 | `GET /admin/dues/payments` | admin | Every payment (emailed, hand-entered, imported) and who it was for, including dismissed ones |

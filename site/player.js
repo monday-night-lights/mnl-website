@@ -69,7 +69,6 @@ export async function pagePlayer(ctx, id) {
     isAdmin = w?.isAdmin === true;
     canPhoto = !own && w?.isAdmin === true; // players change their own photo on their account page
   }
-  document.body.classList.add('has-hero');
   const tc = accentColor(teamId, latest?.seasonId);
   const header = `<div class="ph ph-team ph-player" style="--tc:${tc}">${stint?.jersey ? `<span class="ph-mark" aria-hidden="true">${esc(stint.jersey)}</span>` : ''}<div class="ph-in">${teamId || own ? `<div class="pp-cal">${own ? `<a class="cal-icon" href="#/account" aria-label="Edit your details" title="Edit your details">${PENCIL}</a>` : ''}${teamId ? `${subscribeButton(`/calendar/players/${encodeURIComponent(id)}.ics`, { title: `Subscribe: ${p.displayName}'s games`, note: 'Their team\'s games. Add it once and it follows trades and future seasons.', alerts: true, icon: true })}` : ''}</div>` : ''}<header class="pp-head">
     <div class="pp-photo">${playerAvatar({ playerId: id, name: p.displayName, jersey: stint?.jersey, teamId, seasonId: latest?.seasonId, size: 'lg' }, esc)}

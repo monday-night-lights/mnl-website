@@ -141,7 +141,6 @@ function heroify(page, a, b) {
   inner.insertBefore(h1, inner.lastElementChild);
   if (bar) { inner.lastElementChild.append(...bar.childNodes); bar.remove(); } else inner.lastElementChild.remove();
   app.prepend(hero);
-  document.body.classList.add('has-hero');
 }
 
 function seasonNote(season) {
@@ -181,7 +180,6 @@ async function pageStandings(id) {
     { t: 'P%', title: 'Points percentage' }, { t: 'GF' }, { t: 'GA' }, { t: 'GD' }, { t: 'Strk', title: 'Streak' },
     ...(live ? [{ t: 'Magic #', title: 'Clinch number: any combination of points this team earns and points its rivals fail to earn that adds up to this number clinches a playoff spot. x means clinched.' }, { t: 'Playoffs' }] : []),
   ];
-  document.body.classList.add('has-hero');
   app.innerHTML = `${pageHero({ kicker: esc(season.name), title: 'Standings', sub: live ? `Top ${season.playoffTeams} make the playoffs` : 'Final standings', controls: seasonPicker(seasons, season, 'standings') })}
     ${seasonNote(season)}
     <div class="lb">${table(head, body)}</div>
@@ -445,13 +443,18 @@ function skeleton(page) {
 }
 const SKELETON_PAGES = new Set(['home', 'game', 'standings', 'stats', 'leaders', 'schedule', 'team', 'players', 'player', 'history', 'trades', 'draft', 'stars', 'fantasy']);
 
+// Pages that redraw themselves (saving, searching, opening a form) write their plain <h1> again, so give it
+// the hero back before the browser paints. Only once a route has finished drawing.
+let shown = null;
+new MutationObserver(() => { if (shown) heroify(...shown); }).observe(app, { childList: true });
+
 async function route() {
+  shown = null;
   closeMenu();
   leave();
   const parts = decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/').filter(Boolean);
   const [page = 'home', a, b, c, d] = parts;
   document.body.classList.toggle('is-home', page === 'home');
-  document.body.classList.remove('has-hero'); // a page that draws a hero turns this back on
   document.querySelectorAll('#nav a').forEach((el) => el.classList.toggle('on', el.dataset.nav === (page === 'team' ? 'standings' : page === 'leaders' ? 'stats' : page === 'game' ? 'schedule' : page === 'player' ? 'players' : page)));
   navPill.sync();
   window.scrollTo(0, 0);
@@ -482,6 +485,7 @@ async function route() {
     else if (page === 'admin') (a === 'dues' ? await pageDuesAdmin(b) : a === 'seasons' ? (c === 'schedule' ? await pageScheduleBuilder(b) : await pageSeasons(b)) : a === 'awards' ? await pageAwardsAdmin() : a === 'teams' ? await pageTeamStyles(b) : await pageAdmin());
     else notFound();
     heroify(page, a, b);
+    shown = [page, a, b];
     clearTimeout(skelTimer);
   } catch (e) {
     clearTimeout(skelTimer);

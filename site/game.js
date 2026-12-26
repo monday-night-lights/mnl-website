@@ -142,7 +142,6 @@ export async function pageGame(ctx, gameId) {
   const today = new Date().toLocaleDateString('en-CA');
   const status = final ? resultWord(g) : live ? 'Live now' : g.date < today ? 'Score pending' : 'Upcoming';
   const nav = `<p class="gm-back"><a href="${sel}">&larr; Schedule &amp; results</a></p>`;
-  document.body.classList.add('has-hero');
   const scoreboard = `<section class="gm-board"><div class="gm-in">${nav}
     <div class="gm-meta"><span class="gm-status${live ? ' live' : ''}">${esc(status)}</span><span>${esc(label)}</span></div>
     <div class="gm-teams">${head(g.awayTeamId, as, final && g.winnerTeamId === g.awayTeamId)}<div class="gm-at">${final || live ? '' : 'at'}</div>${head(g.homeTeamId, hs, final && g.winnerTeamId === g.homeTeamId)}</div>

@@ -564,8 +564,9 @@ table.bx th .arr { font-style: normal; display: inline-block; width: 1em; margin
 
 /* ---- Inner page hero and leaderboard (shares the home page look) ---- */
 .ph, .kicker, .lb-name, .lb .rank, .lb td.strong b { font-family: Oswald, "Arial Narrow", Impact, system-ui, sans-serif; }
-body.has-hero { overflow-x: clip; }
-body.has-hero main { padding-top: 0; }
+/* By what is on screen, not by a flag set per route: the old page must not jump while the next one loads. */
+body:has(.ph) { overflow-x: clip; }
+main:has(.ph) { padding-top: 0; }
 .ph { position: relative; overflow: hidden; margin: 0 calc(50% - 50vw) 22px; padding: 28px 16px 22px; border-bottom: 3px solid #e03a3e; background: linear-gradient(180deg, rgba(11,18,32,.35), #0b1220), repeating-linear-gradient(115deg, #16233d 0 14px, #121c31 14px 28px); }
 .ph-in { position: relative; max-width: 1008px; margin: 0 auto; }
 .kicker { color: #ff6b6e; letter-spacing: .14em; font-size: 15px; font-weight: 500; text-transform: uppercase; }

@@ -192,6 +192,9 @@ Each player has a ledger of charges and payments in the `DUES` partition (never 
 | `DELETE /admin/dues/:playerId/:entryId` | admin | Remove an entry |
 | `GET`, `POST /admin/seasons/:id/dues` | admin | A season's skater and goalie fees (`{skater, goalie}`), and how many are charged |
 | `POST /admin/seasons/:id/dues/charge` | admin | Charge everyone in the season who does not have its dues yet |
+| `GET /admin/fantasy/:seasonId` | admin | Daily fantasy and Pick'Em: on or off, fees, splits and the prizes due |
+| `POST /admin/fantasy/:seasonId/settings` | admin | `{game, enabled, entryFee, split, weeklyPrize, paymentNote}` |
+| `POST /admin/fantasy/:seasonId/payouts` | admin | `{playerId, how}`: pay everything they won, once the season is over: `credit` to their dues, `manual` (paid by hand) or `undo` |
 | `GET /admin/dues/payments` | admin | Every payment (emailed, hand-entered, imported) and who it was for, including dismissed ones |
 | `POST /admin/dues/payments/:id` | admin | `{parts, method}`: change who a past payment was for, or bring back a dismissed or removed one |
 

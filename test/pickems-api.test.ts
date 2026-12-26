@@ -19,7 +19,9 @@ vi.mock('../src/api/db.js', () => ({
   putItem: async (item: { PK: string; SK: string }) => {
     table.set(k(item.PK, item.SK), item);
   },
-  batchWrite: async () => {},
+  batchWrite: async (puts: Array<{ PK: string; SK: string }>) => {
+    for (const p of puts) table.set(k(p.PK, p.SK), p);
+  },
 }));
 vi.mock('aws-jwt-verify', () => ({
   CognitoJwtVerifier: { create: () => ({ verify: async (t: string) => ({ sub: t, email: t, email_verified: true }) }) },
@@ -65,6 +67,23 @@ describe("pick'em API", () => {
     }
   });
   afterEach(() => vi.useRealTimers());
+
+  it('is free until a fee is set, then needs a sign-up that goes on dues once', async () => {
+    const ann = 'ann@example.com';
+    expect((await call('GET', `${base}/${D}`, ann)).body).toMatchObject({ entryFee: 0 });
+    const settings = `/admin/fantasy/${S}/settings`;
+    expect((await call('POST', settings, ann, { game: 'pickem', entryFee: 10 })).status).toBe(403);
+    put({ id: 'bob', displayName: 'BOB', aliases: [], email: 'bob@example.com', isAdmin: true }, `PLAYER#bob`, 'META');
+    put({ id: 'bob', displayName: 'BOB', aliases: [], email: 'bob@example.com', isAdmin: true }, LEAGUE_PK, `PLAYER#bob`);
+    forgetPlayers();
+    expect((await call('POST', settings, 'bob@example.com', { game: 'pickem', entryFee: 10 })).status).toBe(200);
+    expect((await call('PUT', `${base}/${D}`, ann, { picks: { g1: 'a' } })).status).toBe(409);
+    expect((await call('POST', `${base}/join`, ann, {})).status).toBe(400);
+    await call('POST', `${base}/join`, ann, { agree: true });
+    await call('POST', `${base}/join`, ann, { agree: true });
+    expect([...table.values()].filter((i) => i.PK === 'DUES')).toMatchObject([{ playerId: 'ann', amountCents: 1000, label: "Fall 2026 Pick'Em" }]);
+    expect((await call('PUT', `${base}/${D}`, ann, { picks: { g1: 'a' } })).status).toBe(200);
+  });
 
   it('saves winner picks until 9pm Eastern, then shows how everyone picked', async () => {
     expect((await call('PUT', `${base}/${D}`, undefined, { picks: { g1: 'a' } })).status).toBe(401);

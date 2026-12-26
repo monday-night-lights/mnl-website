@@ -1,4 +1,5 @@
 // Daily fantasy: weekly picks, results and the season table. Plain JavaScript, no build step.
+import { duesAlert } from './dues.js';
 import { teamLogo } from './teams.js';
 
 const SLOTS = [
@@ -14,7 +15,7 @@ const todayET = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Americ
 
 export async function pageFantasy(ctx, seasonId, b, c) {
   const { app, esc, api, pickSeason, seasonPicker, empty } = ctx;
-  const pickem = b === 'pickem';
+  let pickem = b === 'pickem';
   const date = pickem ? c : b;
   const all = await pickSeason(seasonId);
   // Fantasy is a Fall game and only ever shows the latest Fall season: live while it runs, then its final
@@ -23,7 +24,19 @@ export async function pageFantasy(ctx, seasonId, b, c) {
   const season = falls[0];
   if (!season) return empty();
   const seasons = [season];
-  const tabs = `<span class="row-break"></span><span class="seg"><button type="button" data-go="#/fantasy/${esc(season.id)}"${pickem ? '' : ' class="on"'}>Daily</button><button type="button" data-go="#/fantasy/${esc(season.id)}/pickem"${pickem ? ' class="on"' : ''}>Pick'Em</button></span>`;
+  // The commissioner can switch either game off for a season (Manage fantasy).
+  const get = ctx.fresh || api;
+  const [dailyOn, pickemOn] = await Promise.all([
+    get(`/seasons/${season.id}/fantasy`).then((t) => t.settings.enabled !== false).catch(() => true),
+    get(`/seasons/${season.id}/pickems`).then((t) => t.enabled !== false).catch(() => true),
+  ]);
+  if (!dailyOn && !pickemOn) {
+    app.innerHTML = `<h1>Fantasy</h1><div class="bar">${seasonPicker(seasons, season, 'fantasy')}</div><p class="muted">Fantasy is not running for ${esc(season.name)}.</p>`;
+    return;
+  }
+  if (!dailyOn) pickem = true;
+  if (!pickemOn) pickem = false;
+  const tabs = !(dailyOn && pickemOn) ? '' : `<span class="row-break"></span><span class="seg"><button type="button" data-go="#/fantasy/${esc(season.id)}"${pickem ? '' : ' class="on"'}>Daily</button><button type="button" data-go="#/fantasy/${esc(season.id)}/pickem"${pickem ? ' class="on"' : ''}>Pick'Em</button></span>`;
   const head = (extra = '') => `<h1>Fantasy</h1><div class="bar">${seasonPicker(seasons, season, 'fantasy')}${extra}${tabs}</div>`;
   const [{ games }, teamData] = await Promise.all([api(`/seasons/${season.id}/games`), api(`/seasons/${season.id}/standings`).catch(() => ({ teams: [] }))]);
   // Daily fantasy is regular season only; Pick'Em covers every game in the Fall season, playoffs too.
@@ -49,9 +62,9 @@ export async function pageFantasy(ctx, seasonId, b, c) {
   const rerender = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
   const toNight = (e) => { location.hash = `#/fantasy/${season.id}${pickem ? '/pickem' : ''}/${e.target.value}`; };
   if (pickem) {
-    app.innerHTML = `${head(picker)}${finalNote}<div id="fa-play"></div><h2>Season standings</h2><div id="fa-table"></div>`;
+    app.innerHTML = `${head(picker)}${finalNote}<div id="fa-prizes"></div><div id="fa-play"></div><h2>Season standings</h2><div id="fa-table"></div>`;
     app.querySelector('[data-fa-night]').addEventListener('change', toNight);
-    await pickemView({ app, ctx, season, night, signedIn, teamName, call, toast, rerender });
+    await pickemView({ app, ctx, season, night, signedIn, who, teamName, call, toast, rerender });
     return;
   }
 
@@ -75,23 +88,21 @@ export async function pageFantasy(ctx, seasonId, b, c) {
       <div class="fa-prize-row"><span>Season 1st</span><b>$${pr.season[0]}</b></div>
       <div class="fa-prize-row"><span>Season 2nd</span><b>$${pr.season[1]}</b></div>
       <div class="fa-prize-row"><span>Season 3rd</span><b>$${pr.season[2]}</b></div>
-      <p class="muted">${pr.nights} game nights at $${pr.weeklyPrize} comes out first; the rest is split 60/30/10 at the end of the season.</p></div>
+      <p class="muted">${pr.nights} game nights at $${pr.weeklyPrize} comes out first; the rest is split ${esc((table.settings.split || [60, 30, 10]).join('/'))} at the end of the season.</p></div>
     <div id="fa-entry"></div><div id="fa-play"></div>
     <h2>Season standings</h2><div id="fa-table"></div>`;
   app.querySelector('[data-fa-night]').addEventListener('change', toNight);
 
   const box = app.querySelector('#fa-play');
-  if (who?.isAdmin) drawSettings(app.querySelector('#fa-table'), table.settings, season, { esc, call, toast, rerender });
-  drawTable(app.querySelector('#fa-table'), table, season, who, { esc, call, toast });
+  drawTable(app.querySelector('#fa-table'), table, { esc });
   if (signedIn && entry?.canPlay && entry.joined) drawEntryStatus(app.querySelector('#fa-entry'), entry, { esc });
   if (detail.open && signedIn && entry?.canPlay && !entry.joined) drawJoin(box, entry, season, { esc, call, toast, rerender });
   else if (detail.open) await drawPicks(box, { season, night, detail, signedIn, who, teamName, ctx, call, toast, rerender });
   else await drawResults(box, { season, night, ctx, call });
 }
 
-function drawTable(box, table, season, who, { esc, call, toast }) {
+function drawTable(box, table, { esc }) {
   const rows = table.standings;
-  const admin = !!who?.isAdmin;
   if (!rows.length) {
     box.insertAdjacentHTML('beforeend', '<p class="muted">Nobody has signed up yet. Be the first.</p>');
     return;
@@ -99,21 +110,10 @@ function drawTable(box, table, season, who, { esc, call, toast }) {
   const winners = table.weeklyWinners.length
     ? `<h3>Game night winners</h3><div class="card"><table><tbody>${table.weeklyWinners.map((w) => `<tr><td class="l">${esc(ctxShort(w.date))}</td><td class="l">${w.winners.map((x) => `<a href="#/player/${esc(x.playerId)}">${esc(x.displayName)}</a>`).join(', ')}</td><td>${pts(w.total)}</td><td><b>$${w.prize}</b></td></tr>`).join('')}</tbody></table></div>`
     : '';
-  box.insertAdjacentHTML('beforeend', `<div class="card"><table><thead><tr><th class="l">Rank</th><th class="l">Player</th><th class="strong">Pts</th><th>Best</th><th title="Game nights won">Wins</th>${admin ? '<th>Paid</th><th>Payout</th>' : rows.some((r) => r.payout) ? '<th>Prize</th>' : ''}</tr></thead><tbody>${rows.map((r) => `<tr class="${r.rank === 1 ? 'first' : ''}">
+  box.insertAdjacentHTML('beforeend', `<div class="card"><table><thead><tr><th class="l">Rank</th><th class="l">Player</th><th class="strong">Pts</th><th>Best</th><th title="Game nights won">Wins</th>${rows.some((r) => r.payout) ? '<th>Prize</th>' : ''}</tr></thead><tbody>${rows.map((r) => `<tr class="${r.rank === 1 ? 'first' : ''}">
     <td class="l"><span class="rank">${r.rank}</span></td><td class="l"><a href="#/player/${esc(r.entrantId)}">${esc(r.displayName)}</a></td>
     <td class="strong"><b>${pts(r.total)}</b></td><td>${r.nights ? pts(r.best) : '\u2013'}</td><td>${r.weeklyWins || ''}</td>
-    ${admin
-      ? `<td><input type="checkbox" data-fa-paid="${esc(r.entrantId)}" aria-label="Paid"${r.paid ? ' checked' : ''}></td><td><input type="number" min="0" step="1" style="width:64px" data-fa-payout="${esc(r.entrantId)}" value="${r.payout ?? ''}" aria-label="Payout"></td>`
-      : rows.some((x) => x.payout) ? `<td>${r.payout ? `<b>$${r.payout}</b>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>${winners}`);
-  if (!admin) return;
-  const url = (id) => `/seasons/${encodeURIComponent(season.id)}/fantasy/entries/${encodeURIComponent(id)}`;
-  box.querySelectorAll('[data-fa-paid]').forEach((el) => el.addEventListener('change', async () => {
-    try { await call('PUT', url(el.dataset.faPaid), { paid: el.checked }); toast(el.checked ? 'Marked paid' : 'Marked unpaid'); } catch (err) { el.checked = !el.checked; toast(err.message, true); }
-  }));
-  box.querySelectorAll('[data-fa-payout]').forEach((el) => el.addEventListener('change', async () => {
-    const n = el.value === '' ? 0 : Number(el.value);
-    try { await call('PUT', url(el.dataset.faPayout), { payout: n }); toast('Payout saved'); } catch (err) { toast(err.message, true); }
-  }));
+    ${rows.some((x) => x.payout) ? `<td>${r.payout ? `<b>$${r.payout}</b>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>${winners}`);
 }
 const ctxShort = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
 
@@ -202,34 +202,16 @@ async function drawResults(box, { season, night, ctx, call }) {
       <td class="l"><b>${esc(e.displayName)}</b></td><td class="l fa-picklist">${e.skaters.map((p) => line(p)).join('')}${line(e.goalie, true)}</td><td class="strong"><b>${pts(e.total)}</b></td></tr>`).join('')}</tbody></table></div>`;
 }
 
-function drawSettings(box, settings, season, { esc, call, toast, rerender }) {
-  box.innerHTML = `<div class="card fa-settings"><b>Commissioner: entry settings</b>
-    <div class="bar"><label class="muted">Entry fee $ <input type="number" min="0" step="1" data-fa-fee value="${esc(settings.entryFee)}" style="width:80px"></label>
-      <label class="muted">Weekly prize $ <input type="number" min="0" step="1" data-fa-weekly value="${esc(settings.weeklyPrize)}" style="width:70px"></label>
-      <input class="field" data-fa-note placeholder="How to pay (shown to players), like Venmo @name" value="${esc(settings.paymentNote || '')}" style="max-width:360px">
-      <button type="button" class="btn small primary" data-fa-savesettings>Save</button></div>
-    <p class="muted">Players who already joined keep the fee they agreed to. The weekly prize comes out of the pool first; the rest is the season prize.</p></div>`;
-  box.querySelector('[data-fa-savesettings]').addEventListener('click', async () => {
-    try {
-      await call('PUT', `/seasons/${encodeURIComponent(season.id)}/fantasy/settings`, { entryFee: Number(box.querySelector('[data-fa-fee]').value), weeklyPrize: Number(box.querySelector('[data-fa-weekly]').value), paymentNote: box.querySelector('[data-fa-note]').value });
-      toast('Settings saved');
-      rerender();
-    } catch (err) { toast(err.message, true); }
-  });
-}
-
 function drawEntryStatus(box, entry, { esc }) {
   const fee = entry.agreedFee ?? entry.settings.entryFee;
-  box.innerHTML = `<div class="note fa-status">${entry.paid
-    ? `You're in, and your $${esc(fee)} entry is paid. Thanks!`
-    : `You're in. You've agreed to pay the <b>$${esc(fee)}</b> entry fee.${entry.settings.paymentNote ? ` ${esc(entry.settings.paymentNote)}` : ' Pay the commissioner.'}`}</div>`;
+  box.innerHTML = `<div class="note fa-status">You're in. ${fee > 0 ? `Your <b>$${esc(fee)}</b> entry is on your <a href="#/dues">dues</a>.${entry.settings.paymentNote ? ` ${esc(entry.settings.paymentNote)}` : ''}` : 'Good luck!'}</div>`;
 }
 
 function drawJoin(box, entry, season, { esc, call, toast, rerender }) {
   const fee = entry.settings.entryFee;
   box.innerHTML = `<h2>Join ${esc(season.name)} fantasy</h2>
     <div class="card fa-join"><p>Entry is <b>$${esc(fee)}</b> for the whole season.${entry.settings.paymentNote ? ` ${esc(entry.settings.paymentNote)}` : ' You pay the commissioner.'} Prizes are paid out at the end of the season.</p>
-      <label class="fa-agree"><input type="checkbox" data-fa-agree> I agree to pay the $${esc(fee)} entry fee for this season.</label>
+      <label class="fa-agree"><input type="checkbox" data-fa-agree> I agree to pay the $${esc(fee)} entry fee. It is added to my league dues.</label>
       <button type="button" class="btn primary" data-fa-join disabled>Join fantasy</button></div>`;
   const agree = box.querySelector('[data-fa-agree]');
   const btn = box.querySelector('[data-fa-join]');
@@ -237,14 +219,15 @@ function drawJoin(box, entry, season, { esc, call, toast, rerender }) {
   btn.addEventListener('click', async () => {
     try {
       await call('POST', `/seasons/${encodeURIComponent(season.id)}/fantasy/join`, { agree: true });
-      toast("You're in. Make your picks!");
+      toast(fee > 0 ? `You're in. $${fee} was added to your dues.` : "You're in. Make your picks!");
+      duesAlert();
       rerender();
     } catch (err) { toast(err.message, true); }
   });
 }
 
 /** Pick'em: tap the team you think wins each game. Picks close at 9pm Eastern, then everyone's picks show. */
-async function pickemView({ app, ctx, season, night, signedIn, teamName, call, toast, rerender }) {
+async function pickemView({ app, ctx, season, night, signedIn, who, teamName, call, toast, rerender }) {
   const { esc } = ctx;
   const sid = encodeURIComponent(season.id);
   const [detail, table] = await Promise.all([
@@ -254,6 +237,9 @@ async function pickemView({ app, ctx, season, night, signedIn, teamName, call, t
   const box = app.querySelector('#fa-play');
   const mine = { ...(detail.myPicks || {}) };
   const closes = new Date(detail.deadline).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short', timeZone: 'America/New_York' });
+  const fee = detail.entryFee;
+  // A paid Pick'Em needs a sign-up before picks; a free one does not.
+  const mustJoin = fee > 0 && detail.canPlay && !detail.joined;
   const team = (id, extra = '') => `<span class="pk-team">${teamLogo(id, 'tl-row', season.id)}<span>${esc(teamName(id))}${extra}</span></span>`;
 
   const draw = () => {
@@ -263,19 +249,27 @@ async function pickemView({ app, ctx, season, night, signedIn, teamName, call, t
         const on = mine[g.id] === id;
         const mark = won ? (on ? (won === id ? ' <span class="tag good">\u2713</span>' : ' <span class="tag bad">\u2717</span>') : won === id ? ' <span class="muted">won</span>' : '') : '';
         const n = detail.split ? ` <small class="muted">${detail.split[g.id]?.[id] ?? 0} picked</small>` : '';
-        return `<button type="button" class="pk-btn${on ? ' on' : ''}" data-game="${esc(g.id)}" data-team="${esc(id)}"${detail.open && detail.canPlay ? '' : ' disabled'}>${team(id, mark + n)}</button>`;
+        return `<button type="button" class="pk-btn${on ? ' on' : ''}" data-game="${esc(g.id)}" data-team="${esc(id)}"${detail.open && detail.canPlay && !mustJoin ? '' : ' disabled'}>${team(id, mark + n)}</button>`;
       };
       return `<div class="pk-game"><div class="pk-vs">${btn(g.awayTeamId)}<span class="muted">at</span>${btn(g.homeTeamId)}</div></div>`;
     }).join('');
     const foot = detail.open
       ? (!signedIn
         ? `<button class="btn primary" data-act="signin" data-return="#/fantasy/${esc(season.id)}/pickem/${esc(night)}">Sign in to make picks</button>`
-        : detail.canPlay
-          ? `<button type="button" class="btn primary" id="pk-save">${detail.myPicks ? 'Update picks' : 'Save picks'}</button><p class="muted st-note">Pick the winner of each game, overtime and shootout wins count. Change them any time before the deadline.</p>`
+        : mustJoin
+          ? `<div class="card fa-join"><p>Entry is <b>$${esc(fee)}</b> for the whole season.</p><label class="fa-agree"><input type="checkbox" data-pk-agree> I agree to pay the $${esc(fee)} entry fee. It is added to my league dues.</label><button type="button" class="btn primary" data-pk-join disabled>Join Pick'Em</button></div>`
+          : detail.canPlay
+          ? `<button type="button" class="btn primary" id="pk-save">${detail.myPicks ? 'Update picks' : 'Save picks'}</button><p class="muted st-note">Pick the winner of each game, overtime and shootout wins count. Change them any time before the deadline.${fee > 0 ? ` Your $${esc(fee)} entry is on your <a href="#/dues">dues</a>.` : ''}</p>`
           : '<p class="muted">Your email is not linked to a league player yet, so you can\'t play. Ask the commissioner to link it.</p>')
       : '<p class="muted st-note">Picks are closed.</p>';
     box.innerHTML = `<h2>${esc(ctx.longDate(night))}</h2>${detail.open ? `<p class="muted">Closes ${esc(closes)}. Everyone's picks show after that.</p>` : ''}<div class="pk-games">${rows}</div><div class="st-vote">${foot}</div>`;
     box.querySelectorAll('.pk-btn').forEach((b) => b.addEventListener('click', () => { mine[b.dataset.game] = b.dataset.team; draw(); }));
+    const agree = box.querySelector('[data-pk-agree]');
+    const join = box.querySelector('[data-pk-join]');
+    agree?.addEventListener('change', () => { join.disabled = !agree.checked; });
+    join?.addEventListener('click', async () => {
+      try { await call('POST', `/seasons/${sid}/pickems/join`, { agree: true }); toast(`You're in. $${fee} was added to your dues.`); duesAlert(); rerender(); } catch (err) { toast(err.message, true); }
+    });
     const save = box.querySelector('#pk-save');
     if (save) save.addEventListener('click', async () => {
       if (!detail.games.every((g) => mine[g.id])) return toast('Pick a winner for every game', true);
@@ -284,6 +278,12 @@ async function pickemView({ app, ctx, season, night, signedIn, teamName, call, t
   };
   draw();
 
+  const pr = table.prizes;
+  if (table.entryFee > 0 && pr) {
+    app.querySelector('#fa-prizes').innerHTML = `<div class="card fa-prizes"><b>Prizes</b>
+      <p class="muted">${pr.entrants} ${pr.entrants === 1 ? 'player' : 'players'} \u00D7 $${esc(table.entryFee)} = <b>$${pr.pool}</b> pool, paid at the end of the season</p>
+      ${['1st', '2nd', '3rd'].map((n, i) => `<div class="fa-prize-row"><span>Season ${n}</span><b>$${pr.season[i]}</b></div>`).join('')}</div>`;
+  }
   const rows = table.standings;
   app.querySelector('#fa-table').innerHTML = rows.length
     ? `<div class="card"><table><thead><tr><th class="l">Rank</th><th class="l">Player</th><th class="strong">Correct</th><th>Games</th><th>Pct</th></tr></thead><tbody>${rows.map((r) => `<tr class="${r.rank === 1 ? 'first' : ''}"><td class="l"><span class="rank">${r.rank}</span></td><td class="l"><a href="#/player/${esc(r.entrantId)}">${esc(r.displayName)}</a></td><td class="strong"><b>${r.correct}</b></td><td>${r.decided}</td><td>${r.decided ? Math.round((r.correct / r.decided) * 100) + '%' : '\u2013'}</td></tr>`).join('')}</tbody></table></div>`

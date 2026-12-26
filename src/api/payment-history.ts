@@ -19,7 +19,7 @@ const rootOf = (e: DuesEntry) => e.movedFrom?.entryId ?? e.id;
 const fromEmail = (root: string, emailId: string) => root === `pay-${emailId}` || (root.startsWith(`pay-${emailId}-`) && /^\d+$/.test(root.slice(emailId.length + 5)));
 
 const payments = async () =>
-  (await query<DuesEntry>(DUES_PK)).map((i) => strip(i) as unknown as DuesEntry).filter((e) => e.kind === 'PAYMENT');
+  (await query<DuesEntry>(DUES_PK)).map((i) => strip(i) as unknown as DuesEntry).filter((e) => e.kind === 'PAYMENT' && !rootOf(e).startsWith('po-')); // prizes credited are not money coming in
 const emails = async () =>
   (await query<PendingPayment>(DUES_INBOX_PK, { prefix: 'PENDING#' })).map((i) => strip(i) as unknown as PendingPayment);
 

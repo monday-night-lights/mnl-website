@@ -20,7 +20,10 @@ vi.mock('../src/api/db.js', () => ({
   putItem: async (item: { PK: string; SK: string }) => {
     table.set(k(item.PK, item.SK), item);
   },
-  batchWrite: async () => {},
+  batchWrite: async (puts: Array<{ PK: string; SK: string }>, deletes: Array<{ PK: string; SK: string }> = []) => {
+    for (const p of puts) table.set(k(p.PK, p.SK), p);
+    for (const d of deletes) table.delete(k(d.PK, d.SK));
+  },
 }));
 vi.mock('aws-jwt-verify', () => ({
   CognitoJwtVerifier: { create: () => ({ verify: async (t: string) => ({ sub: t, email: t, email_verified: true }) }) },
@@ -146,24 +149,18 @@ describe('fantasy API', () => {
     expect(r.body.entrants[0].goalie.points).toBe(12);
   });
 
-  it('builds the season table with weekly winners and paid status', async () => {
+  it('builds the season table with weekly winners and payouts', async () => {
     await save(asEntrant, D, skaters.slice(0, 5), 'g1');
     await save('e2@example.com', D, skaters.slice(1, 6), 'g2');
     vi.setSystemTime(new Date('2026-09-15T02:00:00Z'));
-    expect((await call('PUT', `${base}/entries/e1`, asEntrant, { paid: true })).status).toBe(403);
-    expect((await call('PUT', `${base}/entries/e1`, 'adm@example.com', { paid: true, amountPaid: 20 })).status).toBe(200);
     const r = await call('GET', base, 'adm@example.com');
     // e1: 34. e2: s4 5 + g2 (9 - 8 = 1) = 6.
     expect(r.body.standings.map((x: { entrantId: string; total: number; rank: number }) => [x.entrantId, x.total, x.rank])).toEqual([['e1', 34, 1], ['e2', 6, 2], ['e3', 0, 3]]);
-    expect(r.body.standings[0].paid).toBe(true);
-    expect(r.body.standings[1].paid).toBe(false);
     // Someone who picked for a night that isn't final yet is still listed, with no points.
     await save('e3@example.com', D2, skaters.slice(0, 5), 'g1');
     const r2 = await call('GET', base, 'adm@example.com');
     expect(r2.body.standings.map((x: { entrantId: string }) => x.entrantId)).toEqual(['e1', 'e2', 'e3']);
     expect(r2.body.standings[2]).toMatchObject({ total: 0, nights: 0, rank: 3 });
-    // Who has paid is for the commissioner only.
-    expect((await call('GET', base)).body.standings[0].paid).toBeUndefined();
     expect(r.body.weeklyWinners).toEqual([{ date: D, total: 34, prize: 5, winners: [{ playerId: 'e1', displayName: 'E1' }] }]);
     expect(r.body.standings[0].weeklyWins).toBe(1);
     // 3 joined at $20 = $60 pool, 2 nights; weekly prize is capped so it never takes more than half the pool.
@@ -174,16 +171,21 @@ describe('fantasy API', () => {
     const five = skaters.slice(0, 5);
     const e4 = 'e4@example.com';
     expect((await save(e4, D, five, 'g1')).body.code).toBe('NOT_JOINED');
-    expect((await call('GET', `${base}/me`, e4)).body).toMatchObject({ joined: false, paid: false, settings: { entryFee: 20 } });
+    expect((await call('GET', `${base}/me`, e4)).body).toMatchObject({ joined: false, settings: { entryFee: 20 } });
     expect((await call('POST', `${base}/join`, e4, {})).status).toBe(400);
     expect((await call('POST', `${base}/join`, e4, { agree: false })).status).toBe(400);
     expect((await call('POST', `${base}/join`, undefined, { agree: true })).status).toBe(401);
-    expect((await call('POST', `${base}/join`, e4, { agree: true })).body).toMatchObject({ joined: true, agreedFee: 20, paid: false });
+    expect((await call('POST', `${base}/join`, e4, { agree: true })).body).toMatchObject({ joined: true, agreedFee: 20 });
+    // The fee lands on their dues once, even if they press join again.
+    await call('POST', `${base}/join`, e4, { agree: true });
+    const charges = [...table.values()].filter((i) => i.PK === 'DUES');
+    expect(charges).toMatchObject([{ playerId: 'e4', kind: 'CHARGE', amountCents: 2000, label: 'Fall 2026 fantasy', seasonId: S }]);
     expect((await save(e4, D, five, 'g1')).status).toBe(200);
     // Repeating the signup changes nothing; a later fee change does not touch it.
-    expect((await call('PUT', `${base}/settings`, e4, { entryFee: 25 })).status).toBe(403);
-    expect((await call('PUT', `${base}/settings`, 'adm@example.com', { entryFee: 25, paymentNote: 'Venmo the commissioner' })).status).toBe(200);
-    expect((await call('PUT', `${base}/settings`, 'adm@example.com', { entryFee: 'free' })).status).toBe(400);
+    const settings = `/admin/fantasy/${S}/settings`;
+    expect((await call('POST', settings, e4, { game: 'daily', entryFee: 25 })).status).toBe(403);
+    expect((await call('POST', settings, 'adm@example.com', { game: 'daily', entryFee: 25, paymentNote: 'Venmo the commissioner' })).status).toBe(200);
+    expect((await call('POST', settings, 'adm@example.com', { game: 'daily', entryFee: 'free' })).status).toBe(400);
     expect((await call('POST', `${base}/join`, e4, { agree: true })).body.agreedFee).toBe(20);
     expect((await call('POST', `${base}/join`, 'e5@example.com', { agree: true })).body.agreedFee).toBe(25);
     const me = await call('GET', `${base}/me`, 'e5@example.com');
@@ -191,8 +193,47 @@ describe('fantasy API', () => {
     // Joined players show on the board even before they pick; the commissioner sees what each agreed to.
     const board = await call('GET', base, 'adm@example.com');
     const e5 = board.body.standings.find((x: { entrantId: string }) => x.entrantId === 'e5');
-    expect(e5).toMatchObject({ total: 0, paid: false, agreedFee: 25 });
+    expect(e5).toMatchObject({ total: 0 });
     expect(board.body.settings).toMatchObject({ entryFee: 25, weeklyPrize: 5 });
-    expect((await call('PUT', `${base}/settings`, 'adm@example.com', { entryFee: 25, weeklyPrize: 8 })).body.weeklyPrize).toBe(8);
+    expect((await call('POST', settings, 'adm@example.com', { game: 'daily', weeklyPrize: 8 })).body.daily.weeklyPrize).toBe(8);
+  });
+
+  it('switches a game off, and checks the prize split', async () => {
+    const adm = 'adm@example.com';
+    const settings = `/admin/fantasy/${S}/settings`;
+    expect((await call('POST', settings, adm, { game: 'daily', split: [50, 30, 10] })).status).toBe(400);
+    expect((await call('POST', settings, adm, { game: 'daily', split: [50, 30, 20] })).body.daily.prizes.season).toEqual([25, 15, 10]);
+    expect((await call('POST', settings, adm, { game: 'daily', enabled: false })).body.daily).toMatchObject({ enabled: false, split: [50, 30, 20] });
+    expect((await call('POST', `${base}/join`, 'e4@example.com', { agree: true })).body.code).toBe('OFF');
+    expect((await save(asEntrant, D, skaters.slice(0, 5), 'g1')).body.code).toBe('OFF');
+  });
+
+  it('adds up each player\'s winnings and pays them once the season is over', async () => {
+    const adm = 'adm@example.com';
+    const url = `/admin/fantasy/${S}/payouts`;
+    const e1 = { playerId: 'e1' };
+    await save(asEntrant, D, skaters.slice(0, 5), 'g1');
+    vi.setSystemTime(new Date('2026-09-15T02:00:00Z'));
+    const running = (await call('GET', `/admin/fantasy/${S}`, adm)).body;
+    expect(running).toMatchObject({ over: false, payouts: [{ ...e1, amountCents: 500, items: [{ label: '1 weekly win', amountCents: 500 }] }] });
+    expect((await call('POST', url, adm, { ...e1, how: 'credit' })).body.code).toBe('NOT_OVER');
+    // The last night goes final, so the season places join the weekly prize.
+    for (const i of table.values()) if (i.id === 'g-2') i.status = 'FINAL';
+    const done = (await call('GET', `/admin/fantasy/${S}`, adm)).body;
+    expect(done.over).toBe(true);
+    const mine = done.payouts.find((p: { playerId: string }) => p.playerId === 'e1');
+    expect(mine.items.map((i: { label: string }) => i.label)).toContain('Daily 1st');
+    expect((await call('POST', url, asEntrant, { ...e1, how: 'credit' })).status).toBe(403);
+    expect((await call('POST', url, adm, { ...e1, how: 'credit' })).status).toBe(200);
+    expect((await call('POST', url, adm, { ...e1, how: 'manual' })).status).toBe(409);
+    const balance = async () => (await call('GET', '/me/dues', asEntrant)).body.balanceCents;
+    expect(await balance()).toBe(-mine.amountCents);
+    // A credit is not money that came in.
+    expect((await call('GET', '/admin/dues/payments', adm)).body.payments).toEqual([]);
+    expect((await call('GET', base)).body.standings[0].payout).toBe(mine.amountCents / 100);
+    await call('POST', url, adm, { ...e1, how: 'undo' });
+    expect(await balance()).toBe(0);
+    await call('POST', url, adm, { ...e1, how: 'manual' });
+    expect(await balance()).toBe(0);
   });
 });

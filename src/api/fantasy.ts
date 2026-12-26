@@ -5,7 +5,7 @@
  * Eastern. Other people's picks stay hidden until the deadline. Scores come from the
  * night's stat lines once every game that night is final.
  */
-import type { RosterStint, StatLine } from '../model/types.js';
+import type { RosterStint, StatLine, DuesEntry } from '../model/types.js';
 import { keys, prefixes } from '../model/keys.js';
 import {
   GOALIE_CAP,
@@ -17,9 +17,10 @@ import {
   validatePicks,
   type Picks,
 } from '../engine/fantasy.js';
-import { DEFAULT_WEEKLY_PRIZE, prizePlan, weeklyShare } from '../engine/prizes.js';
-import { loadPlayers, requireAdmin, requireCaller } from './auth.js';
-import { getItem, putItem, query } from './db.js';
+import { DEFAULT_SPLIT, DEFAULT_WEEKLY_PRIZE, prizePlan, weeklyShare, type Split } from '../engine/prizes.js';
+import { payoutsFor } from './payouts.js';
+import { loadPlayers, requireCaller } from './auth.js';
+import { batchWrite, getItem, putItem, query } from './db.js';
 import { HttpError, parseBody, respond, type HttpEvent, type HttpResult } from './http.js';
 import { getSeason, seasonGames, seasonStatLines } from './read.js';
 
@@ -38,9 +39,6 @@ interface EntryItem {
   /** Set when the player signs up and agrees to pay the entry fee; absent if only an admin created the row. */
   joinedAt?: string;
   agreedFee?: number;
-  paid: boolean;
-  amountPaid?: number;
-  payout?: number;
 }
 interface SettingsItem {
   entryFee: number;
@@ -48,13 +46,20 @@ interface SettingsItem {
   weeklyPrize?: number;
   /** Free text from the commissioner on how to pay (Venmo name, cash at the rink). */
   paymentNote?: string;
+  /** False when the game is not running this season. */
+  enabled?: boolean;
+  /** Percent of the season prize for first, second and third. */
+  split?: Split;
 }
 export const DEFAULT_ENTRY_FEE = 20;
 
-async function loadSettings(seasonId: string): Promise<SettingsItem> {
+export async function loadSettings(seasonId: string) {
   const s = await getItem<SettingsItem>(keys.fantasySettings(seasonId));
-  return { entryFee: s?.entryFee ?? DEFAULT_ENTRY_FEE, weeklyPrize: s?.weeklyPrize ?? DEFAULT_WEEKLY_PRIZE, ...(s?.paymentNote ? { paymentNote: s.paymentNote } : {}) };
+  return { entryFee: s?.entryFee ?? DEFAULT_ENTRY_FEE, weeklyPrize: s?.weeklyPrize ?? DEFAULT_WEEKLY_PRIZE, split: s?.split ?? DEFAULT_SPLIT, enabled: s?.enabled !== false, ...(s?.paymentNote ? { paymentNote: s.paymentNote } : {}) };
 }
+const mustBeOn = async (seasonId: string) => {
+  if (!(await loadSettings(seasonId)).enabled) throw new HttpError(409, 'Daily fantasy is not running this season', 'OFF');
+};
 
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const strOf = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -121,6 +126,7 @@ const savePicksRoute: Handler = async (event, { id, date }) => {
   if (season.type !== 'FALL') throw new HttpError(409, 'Fantasy is a Fall season game', 'NOT_FALL');
   const entry = await getItem<EntryItem>(keys.fantasyEntry(id!, c.player.id));
   if (!entry?.joinedAt) throw new HttpError(403, 'Sign up for fantasy first and agree to the entry fee', 'NOT_JOINED');
+  await mustBeOn(id!);
   const { pool } = await nightPool(id!, date);
   if (Date.now() >= pickDeadline(date).getTime()) throw new HttpError(409, 'Picks closed at 9pm Eastern', 'PICKS_CLOSED');
   const body = parseBody(event);
@@ -162,10 +168,8 @@ const resultsRoute: Handler = async (_e, { id, date }) => {
   return respond(200, { date, final: allFinal, games: games.length, entrants });
 };
 
-/** Season table from every night that is final and past its deadline. */
-const seasonRoute: Handler = async (event, { id }) => {
-  await getSeason(id!);
-  const isAdmin = (await requireCaller(event).catch(() => undefined))?.isAdmin === true;
+/** Everything worked out from the season's final nights: the table, each night's winners and the prize money. */
+export async function dailyResults(id: string) {
   const [games, picks, entries, players, settings] = await Promise.all([
     seasonGames(id!),
     allPicks(id!),
@@ -190,6 +194,7 @@ const seasonRoute: Handler = async (event, { id }) => {
     fee: settings.entryFee,
     nights: new Set(games.filter((g) => g.type === 'REGULAR').map((g) => g.date)).size,
     weeklyPrize: settings.weeklyPrize,
+    split: settings.split,
   });
   // Each night's winners: everyone tied for the top score shares that night's prize.
   const weeklyWinners = [...finalNights]
@@ -204,29 +209,38 @@ const seasonRoute: Handler = async (event, { id }) => {
     });
   const weeklyWins = new Map<string, number>();
   for (const w of weeklyWinners) for (const x of w.winners) weeklyWins.set(x.playerId, (weeklyWins.get(x.playerId) ?? 0) + 1);
-  const paid = new Map(entries.map((e) => [e.playerId, e]));
   const table = standings(nights);
-  // Anyone who has made picks or been marked paid is listed, even before their first night is final.
+  const ranked = [...table];
+  // Anyone who has signed up or made picks is listed, even before their first night is final.
   const listed = new Set(table.map((r) => r.entrantId));
   for (const id of new Set([...picks.map((p) => p.playerId), ...entries.filter((e) => e.joinedAt).map((e) => e.playerId)])) {
     if (!listed.has(id)) table.push({ entrantId: id, total: 0, nights: 0, best: 0, rank: table.length + 1 });
   }
+  const regular = games.filter((g) => g.type === 'REGULAR');
+  const over = regular.length > 0 && regular.every((g) => g.status === 'FINAL');
+  return { table, ranked, weeklyWinners, weeklyWins, names, plan, settings, over, entrants: entries.filter((e) => e.joinedAt).length };
+}
+
+const seasonRoute: Handler = async (_event, { id }) => {
+  await getSeason(id!);
+  const [r, paidOut] = await Promise.all([dailyResults(id!), payoutsFor(id!)]);
+  const prizes = new Map<string, number>();
+  for (const p of paidOut) if (p.dailyCents > 0) prizes.set(p.playerId, p.dailyCents / 100);
   return respond(200, {
-    standings: table.map((r) => ({
-      ...r,
-      weeklyWins: weeklyWins.get(r.entrantId) ?? 0,
-      displayName: names.get(r.entrantId) ?? r.entrantId,
-      // Who has paid is only for the commissioner (and each player's own card); payouts are public.
-      ...(isAdmin ? { paid: paid.get(r.entrantId)?.paid ?? false, agreedFee: paid.get(r.entrantId)?.agreedFee ?? null } : {}),
-      payout: paid.get(r.entrantId)?.payout ?? null,
+    standings: r.table.map((row) => ({
+      ...row,
+      weeklyWins: r.weeklyWins.get(row.entrantId) ?? 0,
+      displayName: r.names.get(row.entrantId) ?? row.entrantId,
+      // Prizes actually handed out are public.
+      payout: prizes.get(row.entrantId) ?? null,
     })),
-    settings: { entryFee: settings.entryFee, weeklyPrize: settings.weeklyPrize, paymentNote: settings.paymentNote ?? null },
-    weeklyWinners,
-    prizes: plan,
+    settings: { entryFee: r.settings.entryFee, weeklyPrize: r.settings.weeklyPrize, split: r.settings.split, enabled: r.settings.enabled, paymentNote: r.settings.paymentNote ?? null },
+    weeklyWinners: r.weeklyWinners,
+    prizes: r.plan,
   });
 };
 
-/** The caller's own entry: whether they joined, what they agreed to and whether they have paid. */
+/** The caller's own entry: whether they joined and what they agreed to. What they still owe is on their dues. */
 const myEntryRoute: Handler = async (event, { id }) => {
   const c = await requireCaller(event);
   await getSeason(id!);
@@ -235,13 +249,12 @@ const myEntryRoute: Handler = async (event, { id }) => {
   return respond(200, {
     canPlay: !!c.player,
     joined: !!e?.joinedAt,
-    paid: e?.paid ?? false,
     agreedFee: e?.agreedFee ?? null,
-    settings: { entryFee: settings.entryFee, weeklyPrize: settings.weeklyPrize, paymentNote: settings.paymentNote ?? null },
+    settings: { entryFee: settings.entryFee, weeklyPrize: settings.weeklyPrize, enabled: settings.enabled, paymentNote: settings.paymentNote ?? null },
   });
 };
 
-/** Sign up for the season and agree to pay the entry fee. Safe to repeat: the first agreement stands. */
+/** Sign up for the season. The entry fee goes on the player's dues. Safe to repeat: the first agreement stands. */
 const joinRoute: Handler = async (event, { id }) => {
   const c = await requireCaller(event);
   if (!c.player) throw new HttpError(403, 'Link your email to a league player to play', 'NOT_LINKED');
@@ -249,55 +262,26 @@ const joinRoute: Handler = async (event, { id }) => {
   if (season.type !== 'FALL') throw new HttpError(409, 'Fantasy is a Fall season game', 'NOT_FALL');
   if (parseBody(event).agree !== true) throw new HttpError(400, 'You need to agree to pay the entry fee to join', 'AGREE');
   const prev = await getItem<EntryItem>(keys.fantasyEntry(id!, c.player.id));
-  if (prev?.joinedAt) return respond(200, { joined: true, agreedFee: prev.agreedFee ?? null, paid: prev.paid });
+  if (prev?.joinedAt) return respond(200, { joined: true, agreedFee: prev.agreedFee ?? null });
+  await mustBeOn(id!);
   const { entryFee } = await loadSettings(id!);
-  const item: EntryItem = { ...(prev ?? { seasonId: id!, playerId: c.player.id, paid: false }), joinedAt: new Date().toISOString(), agreedFee: entryFee };
-  await putItem({ ...item, ...keys.fantasyEntry(id!, c.player.id) });
-  return respond(200, { joined: true, agreedFee: entryFee, paid: item.paid });
-};
-
-/** Commissioner: set the entry fee and how to pay. Players who already joined keep the fee they agreed to. */
-const settingsRoute: Handler = async (event, { id }) => {
-  requireAdmin(await requireCaller(event));
-  await getSeason(id!);
-  const body = parseBody(event);
-  const fee = body.entryFee;
-  if (typeof fee !== 'number' || !Number.isFinite(fee) || fee < 0 || fee > 1000) throw new HttpError(400, 'Entry fee should be a number of dollars');
-  const weekly = body.weeklyPrize === undefined ? DEFAULT_WEEKLY_PRIZE : body.weeklyPrize;
-  if (typeof weekly !== 'number' || !Number.isFinite(weekly) || weekly < 0 || weekly > 1000) throw new HttpError(400, 'Weekly prize should be a number of dollars');
-  const note = typeof body.paymentNote === 'string' && body.paymentNote.trim() ? body.paymentNote.trim().slice(0, 300) : undefined;
-  const item: SettingsItem = { entryFee: fee, weeklyPrize: weekly, ...(note ? { paymentNote: note } : {}) };
-  await putItem({ ...item, ...keys.fantasySettings(id!) });
-  return respond(200, item);
-};
-
-/** Commissioner: mark someone paid and record any payout. */
-const entryRoute: Handler = async (event, { id, playerId }) => {
-  requireAdmin(await requireCaller(event));
-  await getSeason(id!);
-  const body = parseBody(event);
-  const prev = await getItem<EntryItem>(keys.fantasyEntry(id!, playerId!));
-  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
-  const item: EntryItem = {
-    seasonId: id!,
-    playerId: playerId!,
-    ...(prev?.joinedAt ? { joinedAt: prev.joinedAt } : {}),
-    ...(prev?.agreedFee !== undefined ? { agreedFee: prev.agreedFee } : {}),
-    paid: typeof body.paid === 'boolean' ? body.paid : (prev?.paid ?? false),
-    ...(num(body.amountPaid) !== undefined ? { amountPaid: num(body.amountPaid) } : prev?.amountPaid !== undefined ? { amountPaid: prev.amountPaid } : {}),
-    ...(num(body.payout) !== undefined ? { payout: num(body.payout) } : prev?.payout !== undefined ? { payout: prev.payout } : {}),
-  };
-  await putItem({ ...item, ...keys.fantasyEntry(id!, playerId!) });
-  return respond(200, item);
+  const now = new Date().toISOString();
+  const item: EntryItem = { ...(prev ?? { seasonId: id!, playerId: c.player.id }), joinedAt: now, agreedFee: entryFee };
+  const writes: Array<{ PK: string; SK: string }> = [{ ...item, ...keys.fantasyEntry(id!, c.player.id) }];
+  if (entryFee > 0) {
+    // One id per season, so however often this runs the player is charged once.
+    const charge: DuesEntry = { id: `fan-${id}`, playerId: c.player.id, kind: 'CHARGE', amountCents: Math.round(entryFee * 100), date: now.slice(0, 10), label: `${season.name} fantasy`, seasonId: id!, createdAt: now, createdBy: c.email };
+    writes.push({ ...charge, ...keys.dues(charge.playerId, charge.date, charge.id) });
+  }
+  await batchWrite(writes);
+  return respond(200, { joined: true, agreedFee: entryFee });
 };
 
 export const fantasyRoutes: Array<[string, string, Handler]> = [
   ['GET', '/seasons/:id/fantasy', seasonRoute],
   ['GET', '/seasons/:id/fantasy/me', myEntryRoute],
   ['POST', '/seasons/:id/fantasy/join', joinRoute],
-  ['PUT', '/seasons/:id/fantasy/settings', settingsRoute],
   ['GET', '/seasons/:id/fantasy/:date', nightRoute],
   ['PUT', '/seasons/:id/fantasy/:date/picks', savePicksRoute],
   ['GET', '/seasons/:id/fantasy/:date/results', resultsRoute],
-  ['PUT', '/seasons/:id/fantasy/entries/:playerId', entryRoute],
 ];

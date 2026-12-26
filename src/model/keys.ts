@@ -28,6 +28,9 @@
  *   SEASON#<id>      FPICKS#<date>#<playerId>                  FantasyPicks (one entrant's picks for one game night)
  *   SEASON#<id>      FENTRY#<playerId>                         FantasyEntry (signed up and agreed to pay, paid, payout)
  *   SEASON#<id>      FSETTINGS                                 FantasySettings (entry fee, weekly prize, how to pay)
+ *   SEASON#<id>      PSETTINGS                                 Pick'Em entry fee (0 = free)
+ *   SEASON#<id>      PENTRY#<playerId>                         Who signed up for a paid Pick'Em
+ *   SEASON#<id>      PAYOUT#<playerId>                         A player's fantasy and Pick'Em prizes, once paid
  *   SEASON#<id>      PICKEM#<date>#<playerId>                  PickemPicks (one player's winner picks for a game night)
  *   DUES             <playerId>#<date>#<entryId>               DuesEntry (a charge or payment; private, only the player and admins can read it)
  *   DUESIN           PENDING#<provider>#<transactionId>        PendingPayment (a Venmo or PayPal email waiting to be approved)
@@ -101,6 +104,9 @@ export const keys = {
   fantasyPicks: (seasonId: string, date: string, playerId: string) => ({ PK: `SEASON#${seasonId}`, SK: `FPICKS#${date}#${playerId}` }),
   pickem: (seasonId: string, date: string, playerId: string) => ({ PK: `SEASON#${seasonId}`, SK: `PICKEM#${date}#${playerId}` }),
   fantasySettings: (seasonId: string) => ({ PK: `SEASON#${seasonId}`, SK: 'FSETTINGS' }),
+  pickemSettings: (seasonId: string) => ({ PK: `SEASON#${seasonId}`, SK: 'PSETTINGS' }),
+  pickemEntry: (seasonId: string, playerId: string) => ({ PK: `SEASON#${seasonId}`, SK: `PENTRY#${playerId}` }),
+  payout: (seasonId: string, playerId: string) => ({ PK: `SEASON#${seasonId}`, SK: `PAYOUT#${playerId}` }),
   fantasyEntry: (seasonId: string, playerId: string) => ({ PK: `SEASON#${seasonId}`, SK: `FENTRY#${playerId}` }),
 
   award: (year: number, awardId: string) => ({ PK: LEAGUE_PK, SK: `AWARD#${year}#${awardId}` }),
@@ -146,6 +152,8 @@ export const prefixes = {
   votes: 'STARS#',
   fantasyPicks: 'FPICKS#',
   pickems: 'PICKEM#',
+  pickemEntries: 'PENTRY#',
+  payouts: 'PAYOUT#',
   fantasyEntries: 'FENTRY#',
   awards: 'AWARD#',
 } as const;

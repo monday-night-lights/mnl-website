@@ -1,6 +1,9 @@
 // "Subscribe to calendar" button and window for the .ics feeds (docs/calendar.md). Phones and calendar
 // apps keep polling a subscribed feed, so players add it once and it follows their team and trades.
 const API = (window.MNL && window.MNL.apiUrl) || '';
+// On the league's own domain the feeds are served from the site itself (a short address people can read);
+// anywhere else (a preview address, a laptop) they come straight from the API.
+const FEEDS = /(^|\.)mnlhl\.com$/.test(location.hostname) ? location.origin : API;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const ALERTS = [['', 'No reminder'], ['60', '1 hour before'], ['30', '30 minutes before'], ['120', '2 hours before']];
@@ -12,9 +15,10 @@ export const subscribeButton = (path, { title, note = '', alerts = false, icon =
   `<button type="button" class="${icon ? 'cal-icon' : 'btn'}" data-cal-open="${esc(path)}" data-cal-title="${esc(title || 'Subscribe to calendar')}" data-cal-note="${esc(note)}"${alerts ? ' data-cal-alerts' : ''}${icon ? ' aria-label="Subscribe to calendar" title="Subscribe to calendar"' : ''}>${icon ? CAL_SVG : 'Subscribe to calendar'}</button>`;
 
 function links(path, alertMinutes) {
-  const url = `${API}${path}${alertMinutes ? `?alert=${alertMinutes}` : ''}`;
+  const url = `${FEEDS}${path}${alertMinutes ? `?alert=${alertMinutes}` : ''}`;
   const webcal = url.replace(/^https?:/, 'webcal:');
-  const google = `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`;
+  // Google keeps a webcal:// address as typed and never fetches it, so it gets the https address.
+  const google = `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(url)}`;
   return `<a class="btn" href="${esc(webcal)}">Apple / Outlook</a> <a class="btn" href="${esc(google)}" target="_blank" rel="noopener">Google Calendar</a> <button type="button" class="btn" data-copy-feed="${esc(url)}">Copy link</button>`;
 }
 

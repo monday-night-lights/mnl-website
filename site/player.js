@@ -9,6 +9,8 @@ import { wireNicknames } from './nick.js';
 import { awardsShelf } from './awards.js';
 import { subscribeButton } from './calendar.js';
 
+const PENCIL = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+
 const ZERO = () => ({ gp: 0, goals: 0, assists: 0, points: 0, pim: 0, gs: 0, w: 0, l: 0, ga: 0, so: 0 });
 const add = (a, b) => Object.fromEntries(Object.keys(ZERO()).map((k) => [k, (a[k] || 0) + (b?.[k] || 0)]));
 const rates = (t) => ({ ...t, ppg: t.gp ? t.points / t.gp : NaN, gaa: t.gs ? t.ga / t.gs : NaN });
@@ -69,7 +71,7 @@ export async function pagePlayer(ctx, id) {
   }
   document.body.classList.add('has-hero');
   const tc = accentColor(teamId, latest?.seasonId);
-  const header = `<div class="ph ph-team" style="--tc:${tc}">${stint?.jersey ? `<span class="ph-mark" aria-hidden="true">${esc(stint.jersey)}</span>` : ''}<div class="ph-in"><header class="pp-head">
+  const header = `<div class="ph ph-team ph-player" style="--tc:${tc}">${stint?.jersey ? `<span class="ph-mark" aria-hidden="true">${esc(stint.jersey)}</span>` : ''}<div class="ph-in">${teamId || own ? `<div class="pp-cal">${own ? `<a class="cal-icon" href="#/account" aria-label="Edit your details" title="Edit your details">${PENCIL}</a>` : ''}${teamId ? `${subscribeButton(`/calendar/players/${encodeURIComponent(id)}.ics`, { title: `Subscribe: ${p.displayName}'s games`, note: 'Their team\'s games. Add it once and it follows trades and future seasons.', alerts: true, icon: true })}` : ''}</div>` : ''}<header class="pp-head">
     <div class="pp-photo">${playerAvatar({ playerId: id, name: p.displayName, jersey: stint?.jersey, teamId, seasonId: latest?.seasonId, size: 'lg' }, esc)}
       ${canPhoto ? '<button type="button" class="pp-photo-btn" data-photo-pick>Change photo</button><button type="button" class="pp-photo-btn alt" data-photo-remove>Remove</button><input type="file" accept="image/*" hidden data-photo-file>' : ''}</div>
     <div class="pp-id">
@@ -79,8 +81,6 @@ export async function pagePlayer(ctx, id) {
       ${isGm ? `<div class="pp-sub">${isGm ? '<span class="pp-gm" title="General manager: drafts and runs the team">GM</span>' : ''}</div>` : ''}
       ${details.length ? `<dl class="pp-bio">${details.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
       ${aka.length ? `<p class="muted pp-aka">Also listed as ${esc(aka.join(', '))}</p>` : ''}
-      ${teamId ? `<p class="pp-cal">${subscribeButton(`/calendar/players/${encodeURIComponent(id)}.ics`, { title: `Subscribe: ${p.displayName}'s games`, note: 'Their team\'s games. Add it once and it follows trades and future seasons.', alerts: true })}</p>` : ''}
-      ${own ? `<p class="pp-edit"><a href="#/signin">${details.length ? 'Edit your details' : 'Add your position, shoots, goal song and more'}</a></p>` : ''}
     </div></header></div></div>`;
   if (!data.seasons.length) {
     app.innerHTML = `${header}${awardsShelf(data.awards, shortDate)}<p class="muted">No stats recorded yet.</p>`;

@@ -5,9 +5,11 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 const ALERTS = [['', 'No reminder'], ['60', '1 hour before'], ['30', '30 minutes before'], ['120', '2 hours before']];
 
+const CAL_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+
 /** The button; give it the feed to offer. A player feed passes `alerts: true` to offer a reminder. */
-export const subscribeButton = (path, { title, note = '', alerts = false } = {}) =>
-  `<button type="button" class="btn" data-cal-open="${esc(path)}" data-cal-title="${esc(title || 'Subscribe to calendar')}" data-cal-note="${esc(note)}"${alerts ? ' data-cal-alerts' : ''}>Subscribe to calendar</button>`;
+export const subscribeButton = (path, { title, note = '', alerts = false, icon = false } = {}) =>
+  `<button type="button" class="${icon ? 'cal-icon' : 'btn'}" data-cal-open="${esc(path)}" data-cal-title="${esc(title || 'Subscribe to calendar')}" data-cal-note="${esc(note)}"${alerts ? ' data-cal-alerts' : ''}${icon ? ' aria-label="Subscribe to calendar" title="Subscribe to calendar"' : ''}>${icon ? CAL_SVG : 'Subscribe to calendar'}</button>`;
 
 function links(path, alertMinutes) {
   const url = `${API}${path}${alertMinutes ? `?alert=${alertMinutes}` : ''}`;

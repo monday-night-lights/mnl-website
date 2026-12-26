@@ -66,8 +66,8 @@ function asSheet(t: Totals, suffix: string): Record<string, string> {
 const pick = (row: Record<string, string>, keys: string[]) => Object.fromEntries(keys.map((k) => [k, row[k]]));
 
 describe('Fall 2026 import', () => {
-  it('finds every game entered so far (14 weeks, 42 games)', () => {
-    expect(imported.games).toHaveLength(42);
+  it('finds every game entered so far (15 weeks, 45 games)', () => {
+    expect(imported.games).toHaveLength(45);
     expect(imported.teams.map((t) => t.name).sort()).toEqual(
       ['Americans', 'Golden Seals', 'Nordiques', 'North Stars', 'Scouts', 'Tigers', 'Whalers'],
     );
@@ -194,10 +194,10 @@ describe('Fall 2026 standings order follows the league tiebreakers', () => {
   );
   const order = computeStandings(season, teamIds, imported.games, imported.statLines, { draftPosition }).map((r) => r.teamId);
 
-  it('puts the Americans ahead of the Nordiques at 21 points', () => {
-    // Head to head is split 3-3 (each won one regulation game), points per game match,
-    // and the Americans have more regulation wins (7 to 6).
-    expect(order).toEqual(['whalers', 'tigers', 'americans', 'nordiques', 'north-stars', 'golden-seals', 'scouts']);
+  it('breaks the three-way tie at 24 points by the league rules (Nordiques, Americans, Tigers)', () => {
+    // The sheet lists the three tied teams in the order Tigers, Nordiques, Americans;
+    // the engine applies the tiebreakers, which gives the order below.
+    expect(order).toEqual(['whalers', 'nordiques', 'americans', 'tigers', 'north-stars', 'golden-seals', 'scouts']);
   });
 });
 
@@ -209,7 +209,7 @@ describe('importing with name aliases', () => {
     expect(aliased.players.find((p) => p.id === 'jake-femm')!.aliases).toEqual(['JFemm']);
     // "Leroy" and "LeRoy" are the same name to the sheet (matching ignores case), so nothing changes
     expect(aliasedStats(aliased).get('leroy')!.sub).toMatchObject({ gp: 2, assists: 2 });
-    expect(aliasedStats(aliased).get('jake-femm')!.sub).toMatchObject({ gp: 3 });
+    expect(aliasedStats(aliased).get('jake-femm')!.sub).toMatchObject({ gp: 4 });
   });
 });
 
@@ -229,7 +229,7 @@ describe('outsiders who sub still get sub stats', () => {
   );
 
   it('finds every outsider in the game log', () => {
-    expect(outsiders.map((p) => p.displayName).sort()).toEqual(['JFemm', 'Rooks Jim']);
+    expect(outsiders.map((p) => p.displayName).sort()).toEqual(['Hetes', 'JFemm', 'Rooks Jim']);
   });
 
   it('gives them sub stats and no rostered stats', () => {

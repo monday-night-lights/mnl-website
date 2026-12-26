@@ -1,4 +1,5 @@
 // Daily fantasy: weekly picks, results and the season table. Plain JavaScript, no build step.
+import { duesAlert } from './dues.js';
 import { teamLogo } from './teams.js';
 
 const SLOTS = [
@@ -99,17 +100,14 @@ function drawTable(box, table, season, who, { esc, call, toast }) {
   const winners = table.weeklyWinners.length
     ? `<h3>Game night winners</h3><div class="card"><table><tbody>${table.weeklyWinners.map((w) => `<tr><td class="l">${esc(ctxShort(w.date))}</td><td class="l">${w.winners.map((x) => `<a href="#/player/${esc(x.playerId)}">${esc(x.displayName)}</a>`).join(', ')}</td><td>${pts(w.total)}</td><td><b>$${w.prize}</b></td></tr>`).join('')}</tbody></table></div>`
     : '';
-  box.insertAdjacentHTML('beforeend', `<div class="card"><table><thead><tr><th class="l">Rank</th><th class="l">Player</th><th class="strong">Pts</th><th>Best</th><th title="Game nights won">Wins</th>${admin ? '<th>Paid</th><th>Payout</th>' : rows.some((r) => r.payout) ? '<th>Prize</th>' : ''}</tr></thead><tbody>${rows.map((r) => `<tr class="${r.rank === 1 ? 'first' : ''}">
+  box.insertAdjacentHTML('beforeend', `<div class="card"><table><thead><tr><th class="l">Rank</th><th class="l">Player</th><th class="strong">Pts</th><th>Best</th><th title="Game nights won">Wins</th>${admin ? '<th>Payout</th>' : rows.some((r) => r.payout) ? '<th>Prize</th>' : ''}</tr></thead><tbody>${rows.map((r) => `<tr class="${r.rank === 1 ? 'first' : ''}">
     <td class="l"><span class="rank">${r.rank}</span></td><td class="l"><a href="#/player/${esc(r.entrantId)}">${esc(r.displayName)}</a></td>
     <td class="strong"><b>${pts(r.total)}</b></td><td>${r.nights ? pts(r.best) : '\u2013'}</td><td>${r.weeklyWins || ''}</td>
     ${admin
-      ? `<td><input type="checkbox" data-fa-paid="${esc(r.entrantId)}" aria-label="Paid"${r.paid ? ' checked' : ''}></td><td><input type="number" min="0" step="1" style="width:64px" data-fa-payout="${esc(r.entrantId)}" value="${r.payout ?? ''}" aria-label="Payout"></td>`
+      ? `<td><input type="number" min="0" step="1" style="width:64px" data-fa-payout="${esc(r.entrantId)}" value="${r.payout ?? ''}" aria-label="Payout"></td>`
       : rows.some((x) => x.payout) ? `<td>${r.payout ? `<b>$${r.payout}</b>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>${winners}`);
   if (!admin) return;
   const url = (id) => `/seasons/${encodeURIComponent(season.id)}/fantasy/entries/${encodeURIComponent(id)}`;
-  box.querySelectorAll('[data-fa-paid]').forEach((el) => el.addEventListener('change', async () => {
-    try { await call('PUT', url(el.dataset.faPaid), { paid: el.checked }); toast(el.checked ? 'Marked paid' : 'Marked unpaid'); } catch (err) { el.checked = !el.checked; toast(err.message, true); }
-  }));
   box.querySelectorAll('[data-fa-payout]').forEach((el) => el.addEventListener('change', async () => {
     const n = el.value === '' ? 0 : Number(el.value);
     try { await call('PUT', url(el.dataset.faPayout), { payout: n }); toast('Payout saved'); } catch (err) { toast(err.message, true); }
@@ -220,16 +218,14 @@ function drawSettings(box, settings, season, { esc, call, toast, rerender }) {
 
 function drawEntryStatus(box, entry, { esc }) {
   const fee = entry.agreedFee ?? entry.settings.entryFee;
-  box.innerHTML = `<div class="note fa-status">${entry.paid
-    ? `You're in, and your $${esc(fee)} entry is paid. Thanks!`
-    : `You're in. You've agreed to pay the <b>$${esc(fee)}</b> entry fee.${entry.settings.paymentNote ? ` ${esc(entry.settings.paymentNote)}` : ' Pay the commissioner.'}`}</div>`;
+  box.innerHTML = `<div class="note fa-status">You're in. ${fee > 0 ? `Your <b>$${esc(fee)}</b> entry is on your <a href="#/dues">dues</a>.${entry.settings.paymentNote ? ` ${esc(entry.settings.paymentNote)}` : ''}` : 'Good luck!'}</div>`;
 }
 
 function drawJoin(box, entry, season, { esc, call, toast, rerender }) {
   const fee = entry.settings.entryFee;
   box.innerHTML = `<h2>Join ${esc(season.name)} fantasy</h2>
     <div class="card fa-join"><p>Entry is <b>$${esc(fee)}</b> for the whole season.${entry.settings.paymentNote ? ` ${esc(entry.settings.paymentNote)}` : ' You pay the commissioner.'} Prizes are paid out at the end of the season.</p>
-      <label class="fa-agree"><input type="checkbox" data-fa-agree> I agree to pay the $${esc(fee)} entry fee for this season.</label>
+      <label class="fa-agree"><input type="checkbox" data-fa-agree> I agree to pay the $${esc(fee)} entry fee. It is added to my league dues.</label>
       <button type="button" class="btn primary" data-fa-join disabled>Join fantasy</button></div>`;
   const agree = box.querySelector('[data-fa-agree]');
   const btn = box.querySelector('[data-fa-join]');
@@ -237,7 +233,8 @@ function drawJoin(box, entry, season, { esc, call, toast, rerender }) {
   btn.addEventListener('click', async () => {
     try {
       await call('POST', `/seasons/${encodeURIComponent(season.id)}/fantasy/join`, { agree: true });
-      toast("You're in. Make your picks!");
+      toast(fee > 0 ? `You're in. $${fee} was added to your dues.` : "You're in. Make your picks!");
+      duesAlert();
       rerender();
     } catch (err) { toast(err.message, true); }
   });

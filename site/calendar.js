@@ -17,8 +17,7 @@ export const subscribeButton = (path, { title, note = '', alerts = false, icon =
 function links(path, alertMinutes) {
   const url = `${FEEDS}${path}${alertMinutes ? `?alert=${alertMinutes}` : ''}`;
   const webcal = url.replace(/^https?:/, 'webcal:');
-  // Google keeps a webcal:// address as typed and never fetches it, so it gets the https address.
-  const google = `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(url)}`;
+  const google = `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`;
   return `<a class="btn" href="${esc(webcal)}">Apple / Outlook</a> <a class="btn" href="${esc(google)}" target="_blank" rel="noopener">Google Calendar</a> <button type="button" class="btn" data-copy-feed="${esc(url)}">Copy link</button>`;
 }
 
@@ -30,7 +29,8 @@ function open(b) {
   modal.innerHTML = `<div class="st-panel" role="dialog" aria-label="${esc(b.dataset.calTitle)}"><div class="st-panel-h"><span>${esc(b.dataset.calTitle)}</span><button type="button" aria-label="Close">&times;</button></div>
     <div class="cal-body">${b.dataset.calNote ? `<p class="muted">${esc(b.dataset.calNote)}</p>` : ''}
     ${alerts ? `<label class="cal-alert">Reminder <select data-cal-alert>${ALERTS.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></label>` : ''}
-    <div class="cal-links" data-cal-links>${links(path, '')}</div></div></div>`;
+    <div class="cal-links" data-cal-links>${links(path, '')}</div>
+    <p class="muted cal-hint">If Google Calendar will not add it, tap Copy link, then in Google Calendar on a computer choose Other calendars, From URL, and paste it.</p></div></div>`;
   const close = () => { modal.remove(); document.removeEventListener('keydown', onKey); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);

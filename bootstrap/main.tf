@@ -104,6 +104,92 @@ resource "aws_route53_record" "mail_dkim" {
   records = ["${aws_sesv2_email_identity.mail[0].dkim_signing_attributes[0].tokens[count.index]}.dkim.amazonses.com"]
 }
 
+# The payments inbox: Venmo and PayPal "paid you" emails forwarded to payments@pay.<mail_domain>
+# are stored in a private bucket, where the deployed mail function picks them up. It lives on its own
+# subdomain so no existing email is touched. Note SES allows one active receipt rule set per region.
+variable "payments_subdomain" {
+  description = "Subdomain of mail_domain that receives forwarded payment emails."
+  type        = string
+  default     = "pay"
+}
+
+locals {
+  inbox         = var.mail_domain == "" ? 0 : 1
+  inbox_domain  = "${var.payments_subdomain}.${var.mail_domain}"
+  inbox_address = "payments@${local.inbox_domain}"
+}
+
+resource "aws_s3_bucket" "mail" {
+  count  = local.inbox
+  bucket = "mnl-website-mail-${local.acct}"
+}
+resource "aws_s3_bucket_public_access_block" "mail" {
+  count                   = local.inbox
+  bucket                  = aws_s3_bucket.mail[0].id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+resource "aws_s3_bucket_lifecycle_configuration" "mail" {
+  count  = local.inbox
+  bucket = aws_s3_bucket.mail[0].id
+  rule {
+    id     = "forget-old-mail"
+    status = "Enabled"
+    filter {}
+    expiration { days = 30 }
+  }
+}
+resource "aws_s3_bucket_policy" "mail" {
+  count  = local.inbox
+  bucket = aws_s3_bucket.mail[0].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "SesStoresMail"
+      Effect    = "Allow"
+      Principal = { Service = "ses.amazonaws.com" }
+      Action    = "s3:PutObject"
+      Resource  = "${aws_s3_bucket.mail[0].arn}/inbox/*"
+      Condition = { StringEquals = { "AWS:SourceAccount" = local.acct } }
+    }]
+  })
+}
+
+resource "aws_route53_record" "mail_inbox" {
+  count   = local.inbox
+  zone_id = data.aws_route53_zone.mail[0].zone_id
+  name    = local.inbox_domain
+  type    = "MX"
+  ttl     = 600
+  records = ["10 inbound-smtp.${local.r}.amazonaws.com"]
+}
+
+resource "aws_ses_receipt_rule_set" "mail" {
+  count         = local.inbox
+  rule_set_name = "mnl-website-inbound"
+}
+resource "aws_ses_receipt_rule" "payments" {
+  count         = local.inbox
+  name          = "mnl-website-payments"
+  rule_set_name = aws_ses_receipt_rule_set.mail[0].rule_set_name
+  recipients    = [local.inbox_address]
+  enabled       = true
+  scan_enabled  = true # adds the sender checks and virus verdict the mail function relies on
+  s3_action {
+    bucket_name       = aws_s3_bucket.mail[0].id
+    object_key_prefix = "inbox/"
+    position          = 1
+  }
+  depends_on = [aws_s3_bucket_policy.mail]
+}
+resource "aws_ses_active_receipt_rule_set" "mail" {
+  count         = local.inbox
+  rule_set_name = aws_ses_receipt_rule_set.mail[0].rule_set_name
+  depends_on    = [aws_ses_receipt_rule.payments]
+}
+
 # Ceiling for any role the deploy creates (e.g. the Lambda's own role).
 resource "aws_iam_policy" "boundary" {
   name = "mnl-website-permissions-boundary"
@@ -116,6 +202,7 @@ resource "aws_iam_policy" "boundary" {
       Resource = ["arn:aws:logs:${local.r}:${local.acct}:log-group:/aws/lambda/mnl-website-*", "arn:aws:logs:${local.r}:${local.acct}:log-group:/aws/lambda/mnl-website-*:*"] },
       { Sid = "OwnSitePhotos", Effect = "Allow", Action = ["s3:PutObject", "s3:DeleteObject"],
       Resource = "arn:aws:s3:::mnl-website-site-*/players/*" },
+      { Sid = "OwnMailRead", Effect = "Allow", Action = "s3:GetObject", Resource = "arn:aws:s3:::mnl-website-mail-*/*" },
       { Sid      = "OwnUserPoolAdmin", Effect = "Allow",
         Action   = ["cognito-idp:Admin*", "cognito-idp:ListUsers", "cognito-idp:ListUsersInGroup", "cognito-idp:ListGroups"],
         Resource = "arn:aws:cognito-idp:${local.r}:${local.acct}:userpool/*",
@@ -134,6 +221,9 @@ resource "aws_iam_policy" "deploy" {
       { Sid = "StateObjects", Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], Resource = "${aws_s3_bucket.state.arn}/*" },
       { Sid = "SiteBucket", Effect = "Allow", Action = "s3:*",
       Resource = ["arn:aws:s3:::mnl-website-site-*", "arn:aws:s3:::mnl-website-site-*/*"] },
+      # The deploy only connects the mail bucket (made here) to its function; it cannot read the mail.
+      { Sid = "MailBucketTrigger", Effect = "Allow", Action = ["s3:ListBucket", "s3:GetBucketLocation", "s3:GetBucketNotification", "s3:PutBucketNotification"],
+      Resource = "arn:aws:s3:::mnl-website-mail-*" },
       # CloudFront cannot limit "create" to a name, so this covers CloudFront only (it grants nothing else).
       { Sid = "SiteCloudFront", Effect = "Allow", Action = "cloudfront:*", Resource = "*" },
       { Sid = "Lambda", Effect = "Allow", Action = "lambda:*",
@@ -216,6 +306,7 @@ resource "aws_budgets_budget" "monthly" {
   }
 }
 
+output "payments_address" { value = local.inbox == 0 ? "" : local.inbox_address }
 output "deploy_role_arn" { value = aws_iam_role.deploy.arn }
 output "state_bucket_name" { value = aws_s3_bucket.state.id }
 output "region" { value = var.region }

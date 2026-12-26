@@ -41,8 +41,8 @@ export function emailText(body: string): string {
 
 const after = (text: string, label: string) => text.match(new RegExp(`${label}\\s*\\n+\\s*([^\\n]+)`, 'i'))?.[1]?.trim();
 
-/** Read a payment out of a Venmo or PayPal email body. Undefined when it is not a "paid you" email. */
-export function parsePaymentEmail(body: string): ParsedPayment | undefined {
+/** Read a payment out of a Venmo or PayPal email. Undefined when it is not a "paid you" email. */
+export function parsePaymentEmail(body: string, subject = ''): ParsedPayment | undefined {
   const text = emailText(body);
   const paypal = text.match(/^\s*(.+?) sent you \$\s*([\d,]+(?:\.\d{2})?)\s*(?:USD)?/im);
   if (paypal) {
@@ -63,6 +63,14 @@ export function parsePaymentEmail(body: string): ParsedPayment | undefined {
     const note = venmo[4]!.trim();
     return { provider: 'VENMO', payerName: venmo[1]!.trim(), amountCents, date, transactionId, ...(note && !/^see transaction/i.test(note) ? { note: note.slice(0, 300) } : {}) };
   }
+  // If the body's layout is not what we expect, Venmo's subject still says who paid how much.
+  const inSubject = subject.match(/^(?:fwd?:\s*)?(.+?) paid you \$\s*([\d,]+(?:\.\d{2})?)/i);
+  if (inSubject) {
+    const amountCents = parseCents(inSubject[2]);
+    const date = isoDate(after(text, 'Date') ?? '');
+    const transactionId = after(text, 'Transaction ID');
+    if (amountCents && date && transactionId) return { provider: 'VENMO', payerName: inSubject[1]!.trim(), amountCents, date, transactionId };
+  }
   return undefined;
 }
 
@@ -73,25 +81,37 @@ export interface InboundEmail {
   from: string;
   subject?: string;
   text: string;
-  /** From the mail receiver's own checks: only mail that passed DKIM is trusted. */
-  dkimPass: boolean;
+  /** The HTML body, tried when the plain text one cannot be read. */
+  html?: string;
+  /** From the mail receiver's own checks: the sender's domain really sent this (DMARC passed). */
+  verified: boolean;
+}
+
+async function addNotice(subject: string, text: string) {
+  const id = createHash('sha1').update(`${subject}|${text}`).digest('hex').slice(0, 16);
+  const notice: Record<string, unknown> = { id, subject: subject.slice(0, 200), text: text.slice(0, 2000), receivedAt: new Date().toISOString() };
+  await putItem({ ...keys.inboxNotice(id), ...notice });
 }
 
 /**
  * Called for each email that reaches the payments inbox. Returns what it did, for the log.
- * Only DKIM-verified mail from venmo.com or paypal.com becomes a pending payment. Gmail's forwarding
- * confirmation is kept as a notice so the commissioner can read the code on the dues page.
+ * Only verified mail from venmo.com or paypal.com becomes a pending payment. Gmail's forwarding
+ * confirmation is kept as a notice so the commissioner can read the code on the dues page, and so is a
+ * payment email that could not be read, so no money goes missing quietly.
  */
 export async function ingestEmail(mail: InboundEmail): Promise<'PENDING' | 'DUPLICATE' | 'NOTICE' | 'IGNORED'> {
-  if (/@(mail-noreply|forwarding-noreply)\.google\.com>?\s*$|forwarding-noreply@google\.com/i.test(mail.from)) {
-    const id = createHash('sha1').update(`${mail.subject}|${mail.text}`).digest('hex').slice(0, 16);
-    const notice: Record<string, unknown> = { id, subject: (mail.subject ?? '').slice(0, 200), text: emailText(mail.text).slice(0, 2000), receivedAt: new Date().toISOString() };
-    await putItem({ ...keys.inboxNotice(id), ...notice });
+  if (!mail.verified) return 'IGNORED';
+  if (/(^|<)forwarding-noreply@google\.com>?\s*$/i.test(mail.from.trim())) {
+    await addNotice(mail.subject ?? '', emailText(mail.text || mail.html || ''));
     return 'NOTICE';
   }
-  if (!mail.dkimPass || !senderOk(mail.from)) return 'IGNORED';
-  const p = parsePaymentEmail(mail.text);
-  if (!p) return 'IGNORED';
+  if (!senderOk(mail.from)) return 'IGNORED';
+  const p = parsePaymentEmail(mail.text, mail.subject) ?? (mail.html ? parsePaymentEmail(mail.html, mail.subject) : undefined);
+  if (!p) {
+    if (!/\b(paid|sent) you\b/i.test(mail.subject ?? '')) return 'IGNORED';
+    await addNotice('Could not read a payment email', `${mail.subject}\nRecord this one by hand.`);
+    return 'NOTICE';
+  }
   const key = keys.pendingPayment(p.provider, p.transactionId);
   if (await getItem(key)) return 'DUPLICATE'; // forwarded twice, or already approved
   const players = await loadPlayers();

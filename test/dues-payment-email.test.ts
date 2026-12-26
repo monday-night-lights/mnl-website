@@ -116,15 +116,15 @@ describe('payment emails', () => {
   });
 
   it('only trusts verified mail from Venmo or PayPal', async () => {
-    expect(await ingestEmail({ from: 'Venmo <venmo@venmo.com>', text: VENMO, dkimPass: false })).toBe('IGNORED');
-    expect(await ingestEmail({ from: 'Evil <pay@venmo.com.evil.example>', text: VENMO, dkimPass: true })).toBe('IGNORED');
-    expect(await ingestEmail({ from: 'x@example.com', text: PAYPAL, dkimPass: true })).toBe('IGNORED');
+    expect(await ingestEmail({ from: 'Venmo <venmo@venmo.com>', text: VENMO, verified: false })).toBe('IGNORED');
+    expect(await ingestEmail({ from: 'Evil <pay@venmo.com.evil.example>', text: VENMO, verified: true })).toBe('IGNORED');
+    expect(await ingestEmail({ from: 'x@example.com', text: PAYPAL, verified: true })).toBe('IGNORED');
     expect((await call('GET', '/admin/dues/pending', boss)).body.pending).toHaveLength(0);
   });
 
   it('queues a payment once, and only the commissioner can see or approve it', async () => {
-    expect(await ingestEmail({ from: 'Venmo <venmo@venmo.com>', text: VENMO, dkimPass: true })).toBe('PENDING');
-    expect(await ingestEmail({ from: 'Venmo <venmo@venmo.com>', text: VENMO, dkimPass: true })).toBe('DUPLICATE');
+    expect(await ingestEmail({ from: 'Venmo <venmo@venmo.com>', text: VENMO, verified: true })).toBe('PENDING');
+    expect(await ingestEmail({ from: 'Venmo <venmo@venmo.com>', text: VENMO, verified: true })).toBe('DUPLICATE');
     expect((await call('GET', '/admin/dues/pending', ann)).status).toBe(403);
     const list = (await call('GET', '/admin/dues/pending', boss)).body.pending;
     expect(list).toHaveLength(1);
@@ -134,7 +134,7 @@ describe('payment emails', () => {
 
   it('approving records the payment and remembers the payer', async () => {
     await call('POST', '/admin/dues', boss, { kind: 'CHARGE', amount: 310, label: 'Dues', playerIds: ['ann'] });
-    await ingestEmail({ from: 'Venmo <venmo@venmo.com>', text: VENMO, dkimPass: true });
+    await ingestEmail({ from: 'Venmo <venmo@venmo.com>', text: VENMO, verified: true });
     const id = (await call('GET', '/admin/dues/pending', boss)).body.pending[0].id;
     expect((await call('POST', `/admin/dues/pending/${id}/approve`, boss, { playerId: 'nobody' })).status).toBe(400);
     expect((await call('POST', `/admin/dues/pending/${id}/approve`, boss, { playerId: 'ann' })).status).toBe(200);
@@ -144,13 +144,13 @@ describe('payment emails', () => {
     expect(mine.entries.find((e: { kind: string }) => e.kind === 'PAYMENT')).toMatchObject({ kind: 'PAYMENT', method: 'Venmo', note: 'Hockey', date: '2026-12-21' });
     expect((await call('GET', '/admin/dues/pending', boss)).body.pending).toHaveLength(0);
     // The same payer next time is matched without asking, and a repeat of the same email is not queued again.
-    expect(await ingestEmail({ from: 'Venmo <venmo@venmo.com>', text: VENMO, dkimPass: true })).toBe('DUPLICATE');
-    await ingestEmail({ from: 'Venmo <venmo@venmo.com>', text: VENMO.replace('111222333', '444'), dkimPass: true });
+    expect(await ingestEmail({ from: 'Venmo <venmo@venmo.com>', text: VENMO, verified: true })).toBe('DUPLICATE');
+    await ingestEmail({ from: 'Venmo <venmo@venmo.com>', text: VENMO.replace('111222333', '444'), verified: true });
     expect((await call('GET', '/admin/dues/pending', boss)).body.pending[0].suggestedPlayerId).toBe('ann');
   });
 
   it('suggests a player when the payer name matches exactly, and dismiss removes it from the list', async () => {
-    await ingestEmail({ from: 'service@paypal.com', text: PAYPAL.replace('Pat Example', 'ANN'), dkimPass: true });
+    await ingestEmail({ from: 'service@paypal.com', text: PAYPAL.replace('Pat Example', 'ANN'), verified: true });
     const [p] = (await call('GET', '/admin/dues/pending', boss)).body.pending;
     expect(p.suggestedPlayerId).toBe('ann');
     await call('POST', `/admin/dues/pending/${p.id}/dismiss`, boss);
@@ -159,14 +159,14 @@ describe('payment emails', () => {
   });
 
   it('keeps Gmail forwarding confirmations as notices for the commissioner', async () => {
-    expect(await ingestEmail({ from: 'Gmail Team <forwarding-noreply@google.com>', subject: 'Forwarding Confirmation', text: 'Confirmation code: 123456', dkimPass: true })).toBe('NOTICE');
+    expect(await ingestEmail({ from: 'Gmail Team <forwarding-noreply@google.com>', subject: 'Forwarding Confirmation', text: 'Confirmation code: 123456', verified: true })).toBe('NOTICE');
     const r = await call('GET', '/admin/dues/pending', boss);
     expect(r.body.notices[0].text).toContain('123456');
     expect((await call('GET', '/admin/dues/pending', ann)).status).toBe(403);
   });
 
   it('splits one payment between two players and offers the same split next time', async () => {
-    await ingestEmail({ from: 'venmo@venmo.com', text: VENMO, dkimPass: true });
+    await ingestEmail({ from: 'venmo@venmo.com', text: VENMO, verified: true });
     const id = (await call('GET', '/admin/dues/pending', boss)).body.pending[0].id;
     const short = { parts: [{ playerId: 'ann', amount: 100 }, { playerId: 'bob', amount: 100 }] };
     expect((await call('POST', `/admin/dues/pending/${id}/approve`, boss, short)).status).toBe(400);
@@ -177,19 +177,27 @@ describe('payment emails', () => {
       expect(mine.balanceCents).toBe(-15500);
       expect(mine.entries[0].note).toBeUndefined();
     }
-    await ingestEmail({ from: 'venmo@venmo.com', text: VENMO.replace('111222333', '999'), dkimPass: true });
+    await ingestEmail({ from: 'venmo@venmo.com', text: VENMO.replace('111222333', '999'), verified: true });
     expect((await call('GET', '/admin/dues/pending', boss)).body.pending[0].lastSplit).toEqual(['ann', 'bob']);
   });
 
   it('never guesses who an admin paid for, and lets them call it cash', async () => {
     putPlayer('boss', { email: boss, isAdmin: true, displayName: 'Sam Sample' });
     forgetPlayers();
-    await ingestEmail({ from: 'venmo@venmo.com', text: VENMO, dkimPass: true });
+    await ingestEmail({ from: 'venmo@venmo.com', text: VENMO, verified: true });
     const [p] = (await call('GET', '/admin/dues/pending', boss)).body.pending;
     expect(p.suggestedPlayerId).toBeUndefined();
     await call('POST', `/admin/dues/pending/${p.id}/approve`, boss, { playerId: 'ann', method: 'Cash' });
     expect((await call('GET', '/me/dues', ann)).body.entries[0].method).toBe('Cash');
-    await ingestEmail({ from: 'venmo@venmo.com', text: VENMO.replace('111222333', '999'), dkimPass: true });
+    await ingestEmail({ from: 'venmo@venmo.com', text: VENMO.replace('111222333', '999'), verified: true });
     expect((await call('GET', '/admin/dues/pending', boss)).body.pending[0].suggestedPlayerId).toBeUndefined();
+  });
+
+  it('falls back to the subject, and keeps a notice for a payment it cannot read', async () => {
+    const odd = 'Date\nDec 21, 2026\nTransaction ID\n555';
+    expect(parsePaymentEmail(odd, 'Sam Sample paid you $310.00')).toMatchObject({ payerName: 'Sam Sample', amountCents: 31000, transactionId: '555' });
+    expect(await ingestEmail({ from: 'venmo@venmo.com', subject: 'Sam Sample paid you $5.00', text: 'nothing here', verified: true })).toBe('NOTICE');
+    expect(await ingestEmail({ from: 'venmo@venmo.com', subject: 'Your statement', text: 'nothing here', verified: true })).toBe('IGNORED');
+    expect(await ingestEmail({ from: 'venmo@venmo.com', subject: 'x', text: '', html: venmoHtml, verified: true })).toBe('PENDING');
   });
 });

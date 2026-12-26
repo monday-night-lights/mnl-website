@@ -735,6 +735,10 @@ body.has-hero main { padding-top: 0; }
 .pend-how { display: flex; align-items: center; gap: 8px; }
 .quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 .pf.quick-form { padding: 14px; margin: 0 0 16px; }
+.card td.row-add { width: 1%; white-space: nowrap; padding-left: 4px; }
+.card td.row-add .btn { padding: 5px 8px; font-size: 12px; }
+.card .quick-row td { padding: 0; white-space: normal; text-align: left; }
+.quick-row .pf.quick-form { margin: 0; max-width: none; border: 0; border-radius: 0; }
 .quick-act { display: flex; justify-content: flex-end; gap: 8px; }
 .pick { display: grid; gap: 6px; }
 .pick-head { display: flex; justify-content: space-between; align-items: center; }

@@ -208,27 +208,32 @@ describe('fantasy API', () => {
     expect((await save(asEntrant, D, skaters.slice(0, 5), 'g1')).body.code).toBe('OFF');
   });
 
-  it('pays a prize once, to the balance or by hand, and can undo it', async () => {
+  it('adds up each player\'s winnings and pays them once the season is over', async () => {
     const adm = 'adm@example.com';
     const url = `/admin/fantasy/${S}/payouts`;
-    const night = { game: 'daily', slot: D, playerId: 'e1' };
+    const e1 = { playerId: 'e1' };
     await save(asEntrant, D, skaters.slice(0, 5), 'g1');
     vi.setSystemTime(new Date('2026-09-15T02:00:00Z'));
-    const view = (await call('GET', `/admin/fantasy/${S}`, adm)).body;
-    expect(view.daily.payouts).toMatchObject([{ ...night, amountCents: 500 }]);
-    expect(view.daily.over).toBe(false);
-    expect((await call('POST', url, asEntrant, { ...night, how: 'credit' })).status).toBe(403);
-    expect((await call('POST', url, adm, { ...night, slot: 'season', how: 'credit' })).status).toBe(404);
-    expect((await call('POST', url, adm, { ...night, how: 'credit' })).body.daily.payouts[0].how).toBe('credit');
-    expect((await call('POST', url, adm, { ...night, how: 'manual' })).status).toBe(409);
-    const mine = async () => (await call('GET', '/me/dues', asEntrant)).body;
-    expect((await mine()).balanceCents).toBe(-500);
+    const running = (await call('GET', `/admin/fantasy/${S}`, adm)).body;
+    expect(running).toMatchObject({ over: false, payouts: [{ ...e1, amountCents: 500, items: [{ label: '1 weekly win', amountCents: 500 }] }] });
+    expect((await call('POST', url, adm, { ...e1, how: 'credit' })).body.code).toBe('NOT_OVER');
+    // The last night goes final, so the season places join the weekly prize.
+    for (const i of table.values()) if (i.id === 'g-2') i.status = 'FINAL';
+    const done = (await call('GET', `/admin/fantasy/${S}`, adm)).body;
+    expect(done.over).toBe(true);
+    const mine = done.payouts.find((p: { playerId: string }) => p.playerId === 'e1');
+    expect(mine.items.map((i: { label: string }) => i.label)).toContain('Daily 1st');
+    expect((await call('POST', url, asEntrant, { ...e1, how: 'credit' })).status).toBe(403);
+    expect((await call('POST', url, adm, { ...e1, how: 'credit' })).status).toBe(200);
+    expect((await call('POST', url, adm, { ...e1, how: 'manual' })).status).toBe(409);
+    const balance = async () => (await call('GET', '/me/dues', asEntrant)).body.balanceCents;
+    expect(await balance()).toBe(-mine.amountCents);
     // A credit is not money that came in.
     expect((await call('GET', '/admin/dues/payments', adm)).body.payments).toEqual([]);
-    expect((await call('GET', base)).body.standings[0].payout).toBe(5);
-    await call('POST', url, adm, { ...night, how: 'undo' });
-    expect((await mine()).balanceCents).toBe(0);
-    await call('POST', url, adm, { ...night, how: 'manual' });
-    expect((await mine()).balanceCents).toBe(0);
+    expect((await call('GET', base)).body.standings[0].payout).toBe(mine.amountCents / 100);
+    await call('POST', url, adm, { ...e1, how: 'undo' });
+    expect(await balance()).toBe(0);
+    await call('POST', url, adm, { ...e1, how: 'manual' });
+    expect(await balance()).toBe(0);
   });
 });

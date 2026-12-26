@@ -30,7 +30,7 @@
  *   SEASON#<id>      FSETTINGS                                 FantasySettings (entry fee, weekly prize, how to pay)
  *   SEASON#<id>      PSETTINGS                                 Pick'Em entry fee (0 = free)
  *   SEASON#<id>      PENTRY#<playerId>                         Who signed up for a paid Pick'Em
- *   SEASON#<id>      PAYOUT#<game>#<slot>#<playerId>           A fantasy or Pick'Em prize that has been paid
+ *   SEASON#<id>      PAYOUT#<playerId>                         A player's fantasy and Pick'Em prizes, once paid
  *   SEASON#<id>      PICKEM#<date>#<playerId>                  PickemPicks (one player's winner picks for a game night)
  *   DUES             <playerId>#<date>#<entryId>               DuesEntry (a charge or payment; private, only the player and admins can read it)
  *   DUESIN           PENDING#<provider>#<transactionId>        PendingPayment (a Venmo or PayPal email waiting to be approved)
@@ -106,7 +106,7 @@ export const keys = {
   fantasySettings: (seasonId: string) => ({ PK: `SEASON#${seasonId}`, SK: 'FSETTINGS' }),
   pickemSettings: (seasonId: string) => ({ PK: `SEASON#${seasonId}`, SK: 'PSETTINGS' }),
   pickemEntry: (seasonId: string, playerId: string) => ({ PK: `SEASON#${seasonId}`, SK: `PENTRY#${playerId}` }),
-  payout: (seasonId: string, game: string, slot: string, playerId: string) => ({ PK: `SEASON#${seasonId}`, SK: `PAYOUT#${game}#${slot}#${playerId}` }),
+  payout: (seasonId: string, playerId: string) => ({ PK: `SEASON#${seasonId}`, SK: `PAYOUT#${playerId}` }),
   fantasyEntry: (seasonId: string, playerId: string) => ({ PK: `SEASON#${seasonId}`, SK: `FENTRY#${playerId}` }),
 
   award: (year: number, awardId: string) => ({ PK: LEAGUE_PK, SK: `AWARD#${year}#${awardId}` }),

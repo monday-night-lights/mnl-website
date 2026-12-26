@@ -5,7 +5,6 @@ import { gate, toast } from './account.js';
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (dollars) => `$${Number(dollars).toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(dollars) ? 0 : 2, maximumFractionDigits: 2 })}`;
-const night = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const GAMES = [['daily', 'Daily fantasy'], ['pickem', "Pick'Em"]];
 
 let st = null;
@@ -41,23 +40,27 @@ function settings(game, g) {
     <div class="quick-act"><button class="btn small primary" type="submit">Save</button></div></form>`;
 }
 
-function payouts(game, g) {
-  const rows = g.payouts.map((p) => {
-    const what = p.slot === 'season' ? `Season ${['', '1st', '2nd', '3rd'][p.place] || 'prize'}` : `Week of ${night(p.slot)}`;
-    const data = `data-game="${game}" data-slot="${esc(p.slot)}" data-player="${esc(p.playerId)}"`;
+// One line per player, for everything they won in either game.
+function payouts({ over, payouts: list }) {
+  const rows = list.map((p) => {
+    const data = `data-player="${esc(p.playerId)}"`;
     const act = p.how
       ? `<span class="tag good">${p.how === 'credit' ? 'Credited' : 'Paid'}</span> <button type="button" class="pend-link" data-fz-pay="undo" ${data}>Undo</button>`
-      : `<button type="button" class="btn small" data-fz-pay="manual" ${data}>Mark paid</button> <button type="button" class="btn small primary" data-fz-pay="credit" ${data} data-name="${esc(p.displayName)}" data-amount="${p.amountCents / 100}">Credit balance</button>`;
-    return `<div class="fz-pay"><div><b>${esc(p.displayName)}</b> <span class="muted">${what}</span></div><b>${money(p.amountCents / 100)}</b><div class="fz-act">${act}</div></div>`;
+      : over
+        ? `<button type="button" class="btn small" data-fz-pay="manual" ${data}>Mark paid</button> <button type="button" class="btn small primary" data-fz-pay="credit" ${data} data-name="${esc(p.displayName)}" data-amount="${p.amountCents / 100}">Credit balance</button>`
+        : '';
+    return `<div class="fz-pay"><div><b>${esc(p.displayName)}</b><br><span class="muted">${p.items.map((i) => `${esc(i.label)} ${money(i.amountCents / 100)}`).join(' \u00b7 ')}</span></div><b>${money(p.amountCents / 100)}</b>${act ? `<div class="fz-act">${act}</div>` : ''}</div>`;
   }).join('');
-  const waiting = g.over ? '' : '<div class="fz-pay muted">Season prizes can be paid once every game is final.</div>';
-  return `<h3>Payouts</h3><div class="card">${rows}${waiting || (rows ? '' : '<div class="fz-pay muted">Nothing to pay out.</div>')}</div>`;
+  const note = over
+    ? (rows ? '' : '<div class="fz-pay muted">Nothing to pay out.</div>')
+    : '<div class="fz-pay muted">Winnings add up here. Pay them once every game of the season is final; season places are added then.</div>';
+  return `<h2>Payouts</h2><div class="card">${rows}${note}</div>`;
 }
 
 function draw() {
   app.innerHTML = `<div class="sk" style="max-width:760px"><h1>Fantasy</h1>
     <div class="bar"><select class="field" data-fz-season aria-label="Season" style="width:auto">${st.seasons.map((s) => `<option value="${esc(s.id)}"${s.id === st.id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
-    ${GAMES.map(([game, title]) => `<h2>${title}</h2>${settings(game, st.data[game])}${payouts(game, st.data[game])}`).join('')}</div>`;
+    ${GAMES.map(([game, title]) => `<h2>${title}</h2>${settings(game, st.data[game])}`).join('')}${payouts(st.data)}</div>`;
 }
 
 const url = (tail) => `/admin/fantasy/${encodeURIComponent(st.id)}/${tail}`;
@@ -85,12 +88,12 @@ document.addEventListener('submit', async (e) => {
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-fz-pay]');
   if (!st || !b || !app.contains(b)) return;
-  const { fzPay: how, game, slot, player: playerId, name, amount } = b.dataset;
+  const { fzPay: how, player: playerId, name, amount } = b.dataset;
   if (how === 'credit' && !confirm(`Credit ${money(Number(amount))} to ${name}'s balance?`)) return;
-  if (how === 'undo' && !confirm('Mark this prize as not paid? A balance credit is taken back.')) return;
+  if (how === 'undo' && !confirm('Mark them as not paid? A balance credit is taken back.')) return;
   b.disabled = true;
   try {
-    st.data = await call('POST', url('payouts'), { game, slot, playerId, how });
+    st.data = await call('POST', url('payouts'), { playerId, how });
     draw();
   } catch (err) {
     b.disabled = false;

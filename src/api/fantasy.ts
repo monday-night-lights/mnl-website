@@ -225,7 +225,7 @@ const seasonRoute: Handler = async (_event, { id }) => {
   await getSeason(id!);
   const [r, paidOut] = await Promise.all([dailyResults(id!), payoutsFor(id!)]);
   const prizes = new Map<string, number>();
-  for (const p of paidOut) if (p.game === 'daily') prizes.set(p.playerId, (prizes.get(p.playerId) ?? 0) + p.amountCents / 100);
+  for (const p of paidOut) if (p.dailyCents > 0) prizes.set(p.playerId, p.dailyCents / 100);
   return respond(200, {
     standings: r.table.map((row) => ({
       ...row,

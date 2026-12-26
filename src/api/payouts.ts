@@ -1,19 +1,17 @@
 /**
- * Records of prizes that have been paid. A prize is either credited to the player's dues balance, or marked as paid
- * by hand. A credit whose ledger entry was later removed no longer counts as paid.
+ * Records of prizes that have been paid: one per player per season, for everything they won. A prize is either
+ * credited to the player's dues balance, or marked as paid by hand. A credit whose ledger entry was later removed
+ * no longer counts as paid.
  */
 import type { DuesEntry } from '../model/types.js';
 import { DUES_PK, prefixes } from '../model/keys.js';
 import { query, strip } from './db.js';
 
-export type Game = 'daily' | 'pickem';
-
 export interface Payout {
-  game: Game;
-  /** 'season', or the game night for a weekly prize. */
-  slot: string;
   playerId: string;
   amountCents: number;
+  /** The Daily fantasy part of it, shown on the public standings. */
+  dailyCents: number;
   how: 'credit' | 'manual';
   entryId?: string;
   paidAt: string;

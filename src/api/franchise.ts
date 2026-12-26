@@ -22,7 +22,7 @@ type Handler = (event: HttpEvent, params: Params) => Promise<HttpResult>;
 
 const CACHE_SECONDS = 60;
 
-interface SeasonData {
+export interface SeasonData {
   season: Season;
   seasonTeams: SeasonTeam[];
   games: Game[];
@@ -118,7 +118,7 @@ async function loadSeason(season: Season, champions: Map<string, string>): Promi
 }
 
 /** Every public season, read once and shared by every team's franchise page for a minute. */
-const allSeasons = () =>
+export const allSeasons = () =>
   cached('franchise:all', CACHE_SECONDS * 1000, async () => {
     const seasons = (await listSeasons()).filter((s) => !s.unlisted);
     const awards = await query<Award>(LEAGUE_PK, { prefix: prefixes.awards });

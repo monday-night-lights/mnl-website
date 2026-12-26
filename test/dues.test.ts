@@ -168,4 +168,15 @@ describe('dues', () => {
       expect(JSON.stringify(mine)).not.toContain('movedFrom');
     }
   });
+
+  it('accepts whole rows copied with the sheet name column in front', async () => {
+    const T = '\t';
+    const text = [
+      ['Name in your sheet', 'Player id', 'Type', 'Amount', 'Date', 'What for', 'Note'],
+      ['Annie', 'ann', 'CHARGE', '190', '2026-03-01', 'Spring dues', ''],
+      ['Annie', 'ann', 'PAYMENT', '190', '2026-03-16', 'Payment', '', '3/16/26', ''],
+    ].map((r) => r.join(T)).join('\n');
+    const r = await call('POST', '/admin/dues/import', boss, { text, commit: true });
+    expect(r.body.ledger).toMatchObject({ ok: 2, problemCount: 0, chargeCents: 19000, paymentCents: 19000 });
+  });
 });

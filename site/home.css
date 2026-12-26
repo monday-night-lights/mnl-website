@@ -145,3 +145,37 @@ body.is-home main { width: 100%; }
 .hg-watch { display: block; text-align: center; margin: 0 22px 18px; padding: 10px 14px; border-radius: 8px; background: #9146ff; color: #fff; font-family: Oswald, sans-serif; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; }
 .hg-watch:hover { filter: brightness(1.1); color: #fff; }
 .po-banner .po-stream { flex-basis: 100%; }
+
+/* Finals night: the Twitch player sits in the hero beside the headline (below it on narrow screens).
+   Twitch asks for at least 300px of height. */
+.hero-top.has-live { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 32px; align-items: center; margin-bottom: 28px; }
+.has-live .intro { margin-bottom: 0; }
+.has-live .intro-h { font-size: clamp(30px, 3.8vw, 46px); }
+.live { background: rgba(19, 29, 50, .92); border: 1px solid #2c3a5c; border-radius: 12px; padding: 12px; }
+.live[hidden] { display: none; }
+.live p { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 10px; }
+.live p b { display: flex; align-items: center; gap: 8px; font-family: Oswald, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #fff; }
+.live p i { width: 10px; height: 10px; border-radius: 50%; background: #ff4d50; }
+.live p a { color: #d5dbe6; text-decoration: underline; }
+.live iframe { display: block; width: 100%; aspect-ratio: 16 / 9; min-height: 300px; border: 0; border-radius: 6px; background: #000; }
+@media (max-width: 900px) { .hero-top.has-live { grid-template-columns: minmax(0, 1fr); gap: 20px; } .live { padding: 8px; } }
+
+/* Live: the headline becomes a LIVE NOW board and the player is lit up in red. */
+.live-stage:empty { display: none; }
+.hero-top.is-over .intro-h, .hero-top.is-over .intro-d { display: none; }
+.ls-flag { display: inline-flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 8px 18px; border-radius: 8px; background: #5b6478; color: #fff; font: 700 clamp(26px, 3.4vw, 40px)/1.1 Oswald, "Arial Narrow", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.ls-flag i { display: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+.is-live .ls-flag { background: #e0262b; }
+.is-live .ls-flag i { display: block; animation: live-blink 1.2s ease-in-out infinite; }
+.ls-title { margin: 0 0 14px; font: 700 clamp(34px, 4.6vw, 58px)/1.05 Oswald, "Arial Narrow", sans-serif; text-transform: uppercase; color: #fff; }
+.ls-team { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 0; border-top: 1px solid rgba(255, 255, 255, .25); font: 600 clamp(24px, 2.8vw, 34px)/1.2 Oswald, "Arial Narrow", sans-serif; text-transform: uppercase; color: #fff; }
+.ls-team b { font-size: 1.3em; }
+.is-live .live { border: 2px solid #ff3b40; animation: live-glow 2s ease-in-out infinite; }
+.is-live .live p b { color: #ff6b6e; font-size: 22px; }
+.is-live .live p i { animation: live-blink 1.2s ease-in-out infinite; }
+@keyframes live-blink { 50% { opacity: .2; } }
+@keyframes live-glow { 0%, 100% { box-shadow: 0 0 14px rgba(255, 59, 64, .45); } 50% { box-shadow: 0 0 34px rgba(255, 59, 64, .85); } }
+@media (prefers-reduced-motion: reduce) { .is-live .live, .is-live .ls-flag i, .is-live .live p i { animation: none; } .is-live .live { box-shadow: 0 0 22px rgba(255, 59, 64, .65); } }
+.live-wait { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; aspect-ratio: 16 / 9; min-height: 220px; border-radius: 6px; background: #0b1220; text-align: center; }
+.live-wait span { font: 600 18px Oswald, "Arial Narrow", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #8f9bb0; }
+.live-wait strong { font: 700 clamp(40px, 6vw, 72px)/1.05 Oswald, "Arial Narrow", sans-serif; color: #fff; }

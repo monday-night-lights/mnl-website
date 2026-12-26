@@ -145,7 +145,7 @@ function importForm() {
 }
 
 function ledgerPreview(l) {
-  return `<div class="card"><table><tbody>
+  return `<div class="card imp"><table><tbody>
     <tr><td class="l">Entries ready</td><td>${l.ok} for ${l.players} players</td></tr>
     <tr><td class="l">Charges</td><td>${money(l.chargeCents)}</td></tr><tr><td class="l">Payments</td><td>${money(l.paymentCents)}</td></tr>
     <tr><td class="l">Owed after import</td><td>${money(l.chargeCents - l.paymentCents)}</td></tr>

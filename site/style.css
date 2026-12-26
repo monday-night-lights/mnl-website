@@ -698,6 +698,15 @@ body.has-hero main { padding-top: 0; }
   .a-email { width: 100%; display: block; margin-bottom: 6px; }
 }
 
+/* Record book */
+.rb-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.rb-card h3 { margin: 0; }
+.rb-card .rb-note { margin: 0; padding: 6px 12px 0; font-size: 13px; }
+.rb-card td.who small { display: inline-block; margin-left: 6px; }
+.rb-card td.muted { text-align: right; }
+.rb-card td.muted small { display: block; margin: 0; }
+.rb-h { margin: 22px 0 10px; font-size: 18px; }
+.rb-foot { margin-top: 18px; font-size: 13px; }
 /* Dues alert shown at the top of the site to a player who owes money */
 .dues-alert { display: flex; flex-wrap: nowrap; gap: 6px 12px; align-items: center; background: #2a2412; border: 1px solid #5a4a1a; color: #f0dca0; border-radius: 8px; padding: 8px 12px; margin: 10px auto; max-width: 1100px; font-size: 14px; }
 .dues-alert a { color: inherit; font-weight: 700; }
@@ -706,6 +715,7 @@ body.has-hero main { padding-top: 0; }
 .dues-alert span { flex: 1 1 auto; }
 .dues-alert a { white-space: nowrap; }
 
+<<<<<<< HEAD
 .pend { padding: 10px 12px; display: grid; gap: 8px; }
 .pend + .pend { border-top: 1px solid var(--line); }
 .pend-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -717,3 +727,32 @@ body.has-hero main { padding-top: 0; }
 .pend select, .pend input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: var(--field); }
 .row-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .card td .row-act { white-space: normal; }
+=======
+.cal-links { display: inline-flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.cal-links .btn { text-decoration: none; }
+.cal-body { padding: 14px 16px 18px; }
+.cal-alert { display: flex; align-items: center; gap: 10px; margin: 8px 0 12px; font-weight: 600; }
+.pp-cal { position: absolute; top: 0; right: 0; z-index: 2; }
+.cal-icon { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.25); color: #fff; cursor: pointer; }
+.cal-icon:hover { background: rgba(0,0,0,.45); }
+
+/* Player hero: room for the calendar icon, and the team logo centred on the name line. */
+.ph-player { padding-top: 34px; padding-bottom: 28px; }
+.ph-player .ph-in { min-height: 84px; }
+.ph-player .pp-head { margin-top: 22px; }
+.ph-player .pp-cal { top: -26px; right: 2px; }
+.ph-player .cal-icon { width: 38px; height: 38px; }
+.ph-player .pp-cal { display: flex; gap: 8px; }
+.cal-icon { text-decoration: none; }
+.ph-player .pp-title h1 { line-height: 1; }
+.ph-player .pp-title { align-items: center; }
+.ph-player .pp-team { align-self: center; line-height: 0; position: relative; top: 2px; }
+@media (max-width: 480px) { .ph-player .pp-team { top: 4.5px; } } /* the number is smaller on phones, and the logo sits beside it */
+
+/* Long names: the logo drops to the next line instead of overlapping the number. */
+.ph-player .pp-title { flex-wrap: wrap; }
+.ph-player .pp-title h1 { white-space: normal; flex: 0 1 auto; }
+@media (max-width: 480px) { .ph-player .pp-id h1 { font-size: clamp(24px, 7vw, 32px); } }
+/* Import preview: long pasted lines wrap so the totals and reasons stay on screen */
+.card.imp td { white-space: normal; overflow-wrap: anywhere; }
+>>>>>>> origin/main

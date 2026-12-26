@@ -20,7 +20,9 @@ import { pageAdmin } from './admin.js';
 import { pageDues, pageDuesAdmin, duesAlert } from './dues.js';
 import { pageSeasons } from './seasons.js';
 import { pageScheduleBuilder } from './schedule-admin.js';
+import { subscribeButton } from './calendar.js';
 import { pageAwards } from './awards.js';
+import { pageRecords } from './records.js';
 import { pageAwardsAdmin } from './awards-admin.js';
 import { pageTeamStyles } from './team-admin.js';
 import { pageFranchise, teamPicker } from './franchise.js';
@@ -121,7 +123,7 @@ function pageHero({ kicker = '', title, sub = '', controls = '' }) {
 
 // Pages that start with a plain <h1> get the shared hero without each one being rewritten: the title and the
 // season/filter bar right under it move into it, and team pages take the team's color.
-const HERO_PAGES = new Set(['stats', 'leaders', 'schedule', 'team', 'players', 'history', 'trades', 'draft', 'awards', 'stars', 'fantasy', 'admin', 'signin', 'account', 'dues']);
+const HERO_PAGES = new Set(['stats', 'leaders', 'schedule', 'team', 'players', 'history', 'trades', 'draft', 'awards', 'records', 'stars', 'fantasy', 'admin', 'signin', 'account', 'dues']);
 function heroify(page, a, b) {
   let h1 = app.firstElementChild;
   let sk = null;
@@ -250,6 +252,7 @@ async function pageSchedule(id, mode = {}) {
     <div class="bar one-line">${seasonPicker(seasons, season, 'schedule')}
       ${hasPlayoffs ? `<button class="flip" data-go="${link({ playoffs: !mode.playoffs, team: teamFilter })}">${mode.playoffs ? 'Playoffs' : 'Regular season'} \u21C6</button>` : ''}
       <select data-team-filter="${esc(link({ playoffs: mode.playoffs }))}" aria-label="Team"><option value="">All teams</option>${teamOptions.map(([tid, n]) => `<option value="${esc(tid)}"${tid === teamFilter ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+    <div class="bar">${subscribeButton('/calendar/league.ics', { title: 'Subscribe: all teams', note: "Every team's games. They update on their own. For just one player's games, with an optional reminder, open their player page." })}</div>
     ${list.length || slotItems.length ? `<div class="bar"><span class="seg" id="view-seg"><button type="button" data-view="up">Upcoming</button><button type="button" data-view="res">Results</button></span></div><div id="sched-list"></div>` : '<p class="muted">No games for this selection.</p>'}`;
   const seg = document.getElementById('view-seg');
   if (!seg) return;
@@ -474,6 +477,7 @@ async function route() {
     else if (page === 'signin' || page === 'account') pageSignIn();
     else if (page === 'score') (a === 'announcers' ? await pageAnnouncers() : a === 'season' ? await pageScoreList(b) : a ? await pageScoreGame(a) : await pageScoreList());
     else if (page === 'awards') await pageAwards({ app, api, esc, shortDate }, a);
+    else if (page === 'records') await pageRecords({ app, api, esc, shortDate }, a, b, c, d);
     else if (page === 'dues') await pageDues();
     else if (page === 'admin') (a === 'dues' ? await pageDuesAdmin(b) : a === 'seasons' ? (c === 'schedule' ? await pageScheduleBuilder(b) : await pageSeasons(b)) : a === 'awards' ? await pageAwardsAdmin() : a === 'teams' ? await pageTeamStyles(b) : await pageAdmin());
     else notFound();

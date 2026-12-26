@@ -98,10 +98,10 @@ resource "aws_cloudfront_distribution" "site" {
     origin_access_control_id = aws_cloudfront_origin_access_control.site.id
   }
 
-  # The API, reached only for calendar subscriptions so the address people add to their calendar
+  # The calendar function, reached only for calendar subscriptions so the address people add to their calendar
   # is on the league's own domain (https://<site>/calendar/...) and not a long AWS address.
   origin {
-    domain_name = trimsuffix(trimprefix(aws_lambda_function_url.api.function_url, "https://"), "/")
+    domain_name = trimsuffix(trimprefix(aws_lambda_function_url.calendar.function_url, "https://"), "/")
     origin_id   = "api"
     custom_origin_config {
       http_port              = 80

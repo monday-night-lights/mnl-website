@@ -21,6 +21,13 @@ describe('calendar engine', () => {
     expect(out).toContain('SUMMARY:MNL: B at A');
   });
 
+  it('does not say Week twice', () => {
+    const g = { id: 'g1', date: '2027-04-05', time: '21:00', homeTeamId: 'a', awayTeamId: 'b', type: 'REGULAR', week: 'Week 3' } as Game;
+    const out = buildCalendar([g], { name: 'T', teamName: (i) => i });
+    expect(out).toContain('Week 3');
+    expect(out).not.toContain('Week Week');
+  });
+
   it('adds a reminder only when asked', () => {
     const g = { id: 'g1', date: '2027-04-05', time: '21:00', homeTeamId: 'a', awayTeamId: 'b', type: 'REGULAR' } as Game;
     const base = { name: 'T', teamName: (i: string) => i };

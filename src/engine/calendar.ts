@@ -85,7 +85,7 @@ export function buildCalendar(games: Game[], opts: CalendarOptions): string {
         ? `MNL: ${home} vs ${away}`
         : `MNL: ${away} at ${home}`
       : `MNL: ${away} at ${home}`;
-    const desc = [`${away} at ${home}`, g.type === 'PLAYOFF' ? 'Playoffs' : '', g.week ? `Week ${g.week}` : ''].filter(Boolean).join('\n');
+    const desc = [`${away} at ${home}`, g.type === 'PLAYOFF' ? 'Playoffs' : '', g.week ? (/^week\b/i.test(g.week) ? g.week : `Week ${g.week}`) : ''].filter(Boolean).join('\n');
     lines.push('BEGIN:VEVENT', `UID:${g.id}@mnlhl.com`, `DTSTAMP:${now}`);
     if (g.time) {
       const start = zonedToUtc(g.date, g.time);

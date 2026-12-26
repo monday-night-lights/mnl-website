@@ -722,7 +722,6 @@ body.has-hero main { padding-top: 0; }
 .pp-cal { position: absolute; top: 0; right: 0; z-index: 2; }
 .cal-icon { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.25); color: #fff; cursor: pointer; }
 .cal-icon:hover { background: rgba(0,0,0,.45); }
-.ph-team .pp-head .pp-id { padding-right: 50px; }
 
 /* Player hero: room for the calendar icon, and the team logo centred on the name line. */
 .ph-player { padding-top: 34px; padding-bottom: 28px; }
@@ -736,3 +735,8 @@ body.has-hero main { padding-top: 0; }
 .ph-player .pp-title { align-items: center; }
 .ph-player .pp-team { align-self: center; line-height: 0; position: relative; top: 2px; }
 @media (max-width: 480px) { .ph-player .pp-team { top: 4.5px; } } /* the number is smaller on phones, and the logo sits beside it */
+
+/* Long names: the logo drops to the next line instead of overlapping the number. */
+.ph-player .pp-title { flex-wrap: wrap; }
+.ph-player .pp-title h1 { white-space: normal; flex: 0 1 auto; }
+@media (max-width: 480px) { .ph-player .pp-id h1 { font-size: clamp(24px, 7vw, 32px); } }

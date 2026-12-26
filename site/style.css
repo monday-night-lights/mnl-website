@@ -733,6 +733,9 @@ body.has-hero main { padding-top: 0; }
 .pend-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pend-act .pend-go { margin-left: auto; display: flex; gap: 8px; }
 .pend-how { display: flex; align-items: center; gap: 8px; }
+.quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.pf.quick-form { padding: 14px; margin: 0 0 16px; }
+.quick-act { display: flex; justify-content: flex-end; gap: 8px; }
 .pick { display: grid; gap: 6px; }
 .pick-head { display: flex; justify-content: space-between; align-items: center; }
 .pick-list { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }

@@ -71,7 +71,10 @@ export async function pageDuesAdmin(playerId) {
     return;
   }
   const [{ players }, all, inbox] = await Promise.all([call('GET', '/admin/players'), call('GET', '/admin/dues'), call('GET', '/admin/dues/pending')]);
-  st = { players, rows: all.players, owed: all.owedCents, pending: inbox.pending, notices: inbox.notices, q: '', mode: playerId ? 'player' : 'list', playerId, detail: null, preview: null };
+  const history = playerId === 'payments';
+  if (history) playerId = undefined;
+  st = { players, rows: all.players, owed: all.owedCents, pending: inbox.pending, notices: inbox.notices, q: '', mode: history ? 'history' : playerId ? 'player' : 'list', playerId, detail: null, preview: null };
+  if (history) Object.assign(st, { paid: (await call('GET', '/admin/dues/payments')).payments, only: false, shown: PAGE, editing: null });
   if (playerId) st.detail = await call('GET', `/admin/dues/${encodeURIComponent(playerId)}`);
   draw();
 }
@@ -81,13 +84,14 @@ const playerOptions = () => st.players.filter((p) => !p.hidden).sort((a, b) => a
 
 function draw() {
   if (st.mode === 'player') return drawPlayer();
+  if (st.mode === 'history') return drawHistory();
   const needle = st.q.trim().toLowerCase();
   const rows = st.rows.filter((r) => !needle || r.displayName.toLowerCase().includes(needle));
   app.innerHTML = `<div class="sk" style="max-width:760px"><h1>Dues</h1>
     <p class="muted">Players can see only their own balance. Total owed across the league: <b>${money(st.owed)}</b>.</p>
     ${pendingBlock()}
     <div class="bar"><input type="search" data-d-q placeholder="Search by name" value="${esc(st.q)}" autocomplete="off">
-      <button class="btn" data-d-mode="add">Record a charge or payment</button> <button class="btn" data-d-mode="import">Import balances</button></div>
+      <button class="btn" data-d-mode="add">Record a charge or payment</button> <button class="btn" data-d-mode="import">Import balances</button> <a class="btn" href="#/admin/dues/payments">Payment history</a></div>
     <div class="card"><table><tbody>${rows.map((r) => `<tr><td class="l"><a href="#/admin/dues/${esc(r.playerId)}">${esc(r.displayName)}</a></td><td>${status(r.balanceCents)}</td></tr>`).join('') || '<tr><td class="l muted">No one has dues recorded yet.</td></tr>'}</tbody></table></div>
     ${st.mode === 'add' ? addForm() : ''}${st.mode === 'import' ? importForm() : ''}</div>`;
 }
@@ -155,6 +159,36 @@ function ledgerPreview(l) {
     ${l.problemCount > l.problems.length ? `<tr><td class="l muted" colspan="2">and ${l.problemCount - l.problems.length} more with problems</td></tr>` : ''}</tbody></table></div>`;
 }
 
+const PAGE = 40;
+
+function historyRows() {
+  const needle = st.q.trim().toLowerCase();
+  return st.paid.filter((p) => (!st.only || p.status !== 'RECORDED') && (!needle || [p.payerName, p.method, p.note, ...p.parts.map((x) => x.displayName)].some((v) => v?.toLowerCase().includes(needle))));
+}
+
+function paidItem(p) {
+  const who = p.parts.map((x) => `<a href="#/admin/dues/${esc(x.playerId)}">${esc(x.displayName)}</a>${p.parts.length > 1 ? ` ${money(x.amountCents)}` : ''}`).join(', ');
+  const tag = p.status === 'RECORDED' ? '' : `<span class="tag bad">${p.status === 'DISMISSED' ? 'Dismissed' : 'Removed'}</span>`;
+  const part = p.parts.reduce((t, x) => t + x.amountCents, 0);
+  const lines = p.parts.length > 1 && part === p.amountCents ? p.parts.map((x) => partLine(x.playerId, x.amountCents)).join('') : partLine(p.parts[0]?.playerId, p.amountCents);
+  return `<div class="pend" data-d-item>
+    <div><div class="pend-top"><span><span class="pend-amt">${money(p.amountCents)}</span>${p.payerName ? `from <b>${esc(p.payerName)}</b>` : ''}</span><small class="muted">${p.method ? `${esc(p.method)} \u00b7 ` : ''}${day(p.date)}</small></div>
+      ${p.note ? `<p class="pend-note">\u201c${esc(p.note)}\u201d</p>` : ''}</div>
+    ${st.editing === p.id
+      ? `${partsBlock(p.amountCents, lines)}<div class="pend-act">${methodSelect(p.method || 'Cash')}<span class="pend-go"><button class="btn small" data-d-editcancel>Cancel</button><button class="btn small primary" data-d-editsave="${esc(p.id)}">Save</button></span></div>`
+      : `<div class="pend-act"><span>${tag || `<span class="pend-label">For</span> ${who}`}</span><span class="pend-go"><button class="btn small" data-d-edit="${esc(p.id)}">${p.status === 'RECORDED' ? 'Change' : 'Restore'}</button></span></div>`}</div>`;
+}
+
+function drawHistory() {
+  const rows = historyRows();
+  app.innerHTML = `<div class="sk" style="max-width:760px"><h1>Payment history</h1>
+    <p><a href="#/admin/dues">&larr; All dues</a></p>
+    <div class="bar"><input type="search" data-d-q placeholder="Search by name or note" value="${esc(st.q)}" autocomplete="off">
+      <button class="btn" data-d-only aria-pressed="${st.only}">${st.only ? 'Show all' : 'Dismissed only'}</button></div>
+    <div class="card">${rows.slice(0, st.shown).map(paidItem).join('') || '<div class="pend muted">No payments found.</div>'}</div>
+    ${rows.length > st.shown ? `<p><button class="btn" data-d-older>Show older (${rows.length - st.shown} more)</button></p>` : ''}</div>`;
+}
+
 function drawPlayer() {
   const d = st.detail;
   app.innerHTML = `<div class="sk" style="max-width:760px"><h1>${esc(d.player.displayName)}</h1>
@@ -166,6 +200,7 @@ async function refresh() {
   const all = await call('GET', '/admin/dues');
   st.rows = all.players;
   st.owed = all.owedCents;
+  if (st.mode === 'history') st.paid = (await call('GET', '/admin/dues/payments')).payments;
   if (st.mode === 'player') st.detail = await call('GET', `/admin/dues/${encodeURIComponent(st.playerId)}`);
 }
 
@@ -226,6 +261,32 @@ document.addEventListener('click', async (e) => {
     const each = Math.floor(total / ids.length);
     box.querySelectorAll('.part').forEach((r) => r.remove());
     box.querySelector('[data-d-part]').insertAdjacentHTML('beforebegin', ids.map((id, i) => partLine(id, i ? each : total - each * (ids.length - 1))).join(''));
+  } else if (d.dEdit) {
+    st.editing = d.dEdit;
+    draw();
+  } else if (d.dEditcancel !== undefined) {
+    st.editing = null;
+    draw();
+  } else if (d.dOlder !== undefined) {
+    st.shown += PAGE;
+    draw();
+  } else if (d.dOnly !== undefined) {
+    st.only = !st.only;
+    st.shown = PAGE;
+    draw();
+  } else if (d.dEditsave) {
+    const box = b.closest('[data-d-item]');
+    const parts = readParts(box);
+    if (parts.some((x) => !x.playerId)) return toast('Pick who it is for first', true);
+    try {
+      await call('POST', `/admin/dues/payments/${encodeURIComponent(d.dEditsave)}`, { parts, method: box.querySelector('[data-d-method]').value });
+      st.editing = null;
+      toast('Saved');
+      await refresh();
+      draw();
+    } catch (err) {
+      toast(err.message, true);
+    }
   } else if (d.dMove) {
     st.moving = d.dMove;
     draw();

@@ -141,7 +141,9 @@ const splitRoute: Handler = async (event, { id, entryId }) => {
   const parts = parseParts(b.parts, found.amountCents, known);
   const method = text(b.method)?.slice(0, 40) ?? found.method;
   const movedFrom = found.movedFrom ?? { playerId: found.playerId, entryId: found.id };
-  const entries = parts.map((p) => ({ ...build(p.playerId, { ...found, amountCents: p.amountCents, ...(method ? { method } : {}) }, c.email), movedFrom }));
+  // An emailed payment's note is the payer's own and can name other people, so it comes off when split.
+  const hideNote = parts.length > 1 && movedFrom.entryId.startsWith('pay-');
+  const entries = parts.map((p) => ({ ...build(p.playerId, { ...found, amountCents: p.amountCents, ...(method ? { method } : {}), ...(hideNote ? { note: undefined } : {}) }, c.email), movedFrom }));
   await batchWrite(
     [...entries.map((e) => ({ ...e, ...keys.dues(e.playerId, e.date, e.id) })), ...(fromImport(found.id) ? [gone(found.id)] : [])],
     [keys.dues(found.playerId, found.date, found.id)],

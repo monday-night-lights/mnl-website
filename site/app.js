@@ -354,8 +354,8 @@ async function pageHistory() {
   const list = (type) => seasons.filter((s) => s.type === type)
     .map((s) => `<tr><td class="l"><b>${esc(s.name)}</b></td><td><a href="#/standings/${esc(s.id)}">Standings</a></td><td><a href="#/stats/${esc(s.id)}">Stats</a></td><td><a href="#/schedule/${esc(s.id)}">Schedule</a></td><td><a href="#/draft/${esc(s.id)}">Draft</a></td><td><a href="#/trades/${esc(s.id)}">Trades</a></td><td><a href="#/awards/${esc(s.id)}">Awards</a></td></tr>`);
   app.innerHTML = `<h1>Seasons</h1>
-    <h2>Fall</h2><p class="muted">The serious season. Fall stats roll into all-time totals.</p>${table([{ t: 'Season', l: true }, ...['Standings', 'Stats', 'Schedule', 'Draft', 'Trades', 'Awards'].map((sr) => ({ t: '', sr }))], list('FALL'))}
-    <h2>Spring</h2><p class="muted">Tracked on its own and not part of all-time stats.</p>${table([{ t: 'Season', l: true }, ...['Standings', 'Stats', 'Schedule', 'Draft', 'Trades', 'Awards'].map((sr) => ({ t: '', sr }))], list('SPRING'))}`;
+    <h2>Fall</h2><p class="muted">The serious season. Fall stats roll into all-time totals.</p><div class="season-links">${table([{ t: 'Season', l: true }, ...['Standings', 'Stats', 'Schedule', 'Draft', 'Trades', 'Awards'].map((sr) => ({ t: '', sr }))], list('FALL'))}</div>
+    <h2>Spring</h2><p class="muted">Tracked on its own and not part of all-time stats.</p><div class="season-links">${table([{ t: 'Season', l: true }, ...['Standings', 'Stats', 'Schedule', 'Draft', 'Trades', 'Awards'].map((sr) => ({ t: '', sr }))], list('SPRING'))}</div>`;
 }
 
 const empty = () => (app.innerHTML = '<h1>Nothing here yet</h1><p class="muted">No seasons have been loaded.</p>');

@@ -786,3 +786,6 @@ main:has(.ph) { padding-top: 0; }
 /* Import preview: long pasted lines wrap so the totals and reasons stay on screen */
 .card.imp td { white-space: normal; overflow-wrap: anywhere; }
 .cal-hint { font-size: 13px; margin: 10px 0 0; }
+
+/* Seasons page: six link columns have to fit a 390px phone without scrolling. */
+@media (max-width: 640px) { .season-links th, .season-links td { padding: 7px 3px; font-size: 12px; } .season-links td:first-child { padding-left: 8px; } .season-links td:last-child { padding-right: 8px; } }

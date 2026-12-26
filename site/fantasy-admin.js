@@ -30,18 +30,24 @@ function settings(game, g) {
   const daily = game === 'daily';
   const input = (name, label, value, extra = '') => `<label>${label}<input name="${name}" type="number" min="0" step="1" value="${esc(value)}" ${extra}></label>`;
   const p = g.prizes;
+  // A free game has nothing to show about money beyond the fee box itself.
+  const free = !(g.entryFee > 0);
   return `<form class="pf card fz-form" data-fz-settings="${game}">
     <label class="fz-on"><input type="checkbox" name="enabled"${g.enabled ? ' checked' : ''}> <span>Running this season</span></label>
     ${input('entryFee', 'Entry fee ($)', g.entryFee)}
+    <p class="muted" data-fz-free${free ? '' : ' hidden'}>Free to play: no dues, prizes or payouts.</p>
+    <div data-fz-money${free ? ' hidden' : ''}>
     ${daily ? input('weeklyPrize', 'Weekly prize ($, each game night)', g.weeklyPrize) : ''}
     <fieldset class="fz-split"><legend>Season prize split (%)</legend>${input('s0', '1st', g.split[0])}${input('s1', '2nd', g.split[1])}${input('s2', '3rd', g.split[2])}</fieldset>
     ${daily ? `<label>How to pay (shown to players)<input name="paymentNote" maxlength="300" value="${esc(g.paymentNote || '')}" placeholder="Venmo @name"></label>` : ''}
     <p class="muted">${g.entrants} signed up, ${money(p.pool)} pool.${daily ? ` ${money(p.weeklyPrize)} a night for ${p.nights} nights.` : ''} Season: ${p.season.map(money).join(' / ')}.</p>
+    </div>
     <div class="quick-act"><button class="btn small primary" type="submit">Save</button></div></form>`;
 }
 
 // One line per player, for everything they won in either game.
-function payouts({ over, payouts: list }) {
+function payouts({ daily, pickem, over, payouts: list }) {
+  if (!list.length && !(daily.entryFee > 0) && !(pickem.entryFee > 0)) return '';
   const rows = list.map((p) => {
     const data = `data-player="${esc(p.playerId)}"`;
     const act = p.how
@@ -67,6 +73,15 @@ const url = (tail) => `/admin/fantasy/${encodeURIComponent(st.id)}/${tail}`;
 
 document.addEventListener('change', (e) => {
   if (st && e.target.matches('[data-fz-season]')) location.hash = `#/admin/fantasy/${e.target.value}`;
+});
+
+// The prize settings appear as soon as a fee is typed in.
+document.addEventListener('input', (e) => {
+  const form = e.target.name === 'entryFee' && e.target.closest('[data-fz-settings]');
+  if (!form) return;
+  const free = !(Number(e.target.value) > 0);
+  form.querySelector('[data-fz-free]').hidden = !free;
+  form.querySelector('[data-fz-money]').hidden = free;
 });
 
 document.addEventListener('submit', async (e) => {

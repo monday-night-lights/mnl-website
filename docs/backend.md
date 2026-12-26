@@ -190,6 +190,8 @@ Each player has a ledger of charges and payments in the `DUES` partition (never 
 | `POST /admin/dues` | admin | Add a charge or payment for one or many players. With a `seasonId`, a charge already on a player (same season and label) is skipped |
 | `POST /admin/dues/import` | admin | Paste `name, amount owed` lines; preview, then `commit: true` |
 | `DELETE /admin/dues/:playerId/:entryId` | admin | Remove an entry |
+| `GET`, `POST /admin/seasons/:id/dues` | admin | A season's skater and goalie fees (`{skater, goalie}`), and how many are charged |
+| `POST /admin/seasons/:id/dues/charge` | admin | Charge everyone in the season who does not have its dues yet |
 | `GET /admin/dues/payments` | admin | Every payment (emailed, hand-entered, imported) and who it was for, including dismissed ones |
 | `POST /admin/dues/payments/:id` | admin | `{parts, method}`: change who a past payment was for, or bring back a dismissed or removed one |
 

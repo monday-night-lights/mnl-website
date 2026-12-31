@@ -48,12 +48,23 @@ describe('morning Slack posts', () => {
   it('posts Elo the morning after a game night, before that day\'s games', async () => {
     table([played, game('g2', '2027-04-06')]);
     const [elo, schedule] = await morningMessages('2027-04-06', 'https://example.test');
-    expect(elo!.text).toBe('Elo ratings after Monday, April 5');
+    expect(elo!.text).toBe('MNL Elo ratings after Monday, April 5');
     const body = JSON.stringify(elo!.blocks);
-    expect(body).toContain('beat :scouts: Scouts 4-2');
-    expect(body).toMatch(/1\. :whalers: Whalers {2}\*15\d\d\* {2}\(\+\d+\)/);
+    expect(body).toContain(':whalers:');
+    expect(body).toMatch(/1\. :whalers: Whalers {2}\*15\d\d\*/);
     expect(body).toContain('https://example.test/#/standings');
     expect(schedule!.text).toContain('Scouts @ Whalers');
+  });
+
+  it('shows the chart as a picture, and lists the ratings if it cannot be drawn', async () => {
+    table([played]);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('ok')));
+    const [withPicture] = await morningMessages('2027-04-06', undefined, 'https://api.example.test/');
+    expect(JSON.stringify(withPicture!.blocks)).toContain('"image_url":"https://api.example.test/seasons/2027-spring/elo.png?date=2027-04-05"');
+    expect(JSON.stringify(withPicture!.blocks)).not.toContain('1. ');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('no', { status: 500 })));
+    const [without] = await morningMessages('2027-04-06', undefined, 'https://api.example.test/');
+    expect(JSON.stringify(without!.blocks)).toContain('1. :whalers:');
   });
 
   it('includes a playoff game whose teams are not set yet', async () => {

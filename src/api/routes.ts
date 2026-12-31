@@ -21,6 +21,7 @@ import { applyEvents, possibleDuplicateGoals, score } from '../engine/plays.js';
 import { isSubFor } from '../engine/roster.js';
 import { computeStandings } from '../engine/standings.js';
 import { computeElo } from '../engine/elo.js';
+import { eloImageRoute } from './elo-image.js';
 import { finalizeGame } from '../engine/statlines.js';
 import { threeStars, type StarVote } from '../engine/stars.js';
 import { forgetPlayers, loadPlayers, requireAdmin, requireCaller, type Caller } from './auth.js';
@@ -799,6 +800,7 @@ const castStarVoteRoute: Handler = async (event, { id, date }) => {
 const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['GET', '/seasons', listSeasonsRoute],
   ['GET', '/seasons/:id/standings', standingsRoute],
+  ['GET', '/seasons/:id/elo.png', eloImageRoute],
   ['GET', '/seasons/:id/players', seasonPlayersRoute],
   ['GET', '/seasons/:id/games', seasonGamesRoute],
   ['GET', '/seasons/:id/rosters', seasonRostersRoute],

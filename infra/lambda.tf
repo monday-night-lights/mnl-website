@@ -78,6 +78,7 @@ resource "aws_lambda_function" "api" {
       USER_POOL_CLIENT_ID = aws_cognito_user_pool_client.web.id
       ADMIN_EMAILS        = var.admin_emails
       SITE_BUCKET         = aws_s3_bucket.site.id
+      SITE_URL            = var.site_domain == "" ? "" : "https://${var.site_domain}" # team logos on the Elo picture
     }
   }
 

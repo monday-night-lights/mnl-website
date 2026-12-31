@@ -2,7 +2,7 @@
 
 One function (`src/slack/post.ts`, `infra/slack.tf`) runs every day at 8:00 AM Eastern and posts to the channel behind a Slack incoming webhook:
 
-- **Elo ratings** the morning after a regular-season game night: results, ratings and how much each team moved.
+- **Elo ratings** the morning after a regular-season game night: the winners and the season's chart as a picture, with each team's rating at the end of its line. The picture is drawn by the API (`GET /seasons/:id/elo.png`), and the ratings are listed as text if it cannot be.
 - **Today's games** on any day that has some, including playoff games whose teams are not set yet.
 
 It reads the site's own data. Unpublished seasons are never posted. A game night only counts for the ratings once its games are Final, so a game finalized after 8:00 the next morning is not announced (it still counts in later ratings). A failed run is not retried, to avoid posting twice; see the function's log.

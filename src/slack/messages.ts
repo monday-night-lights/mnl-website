@@ -68,42 +68,29 @@ export function scheduleMessage(date: string, games: Game[], slots: ScheduleSlot
   };
 }
 
-/** The ratings after one game night, best first, with what each team gained or lost that night. */
-export function eloMessage(nights: EloNight[], date: string, teamIds: string[], teamName: TeamName, siteUrl?: string): SlackMessage | undefined {
-  const i = nights.findIndex((n) => n.date === date);
-  if (i < 0) return undefined;
-  const night = nights[i]!;
-  const before = nights[i - 1]?.ratings;
+/**
+ * The ratings after one game night: who won, and the season's chart as a picture (`imageUrl`).
+ * Without a picture the ratings are listed instead, best first.
+ */
+export function eloMessage(nights: EloNight[], date: string, teamIds: string[], teamName: TeamName, links: { siteUrl?: string; imageUrl?: string } = {}): SlackMessage | undefined {
+  const night = nights.find((n) => n.date === date);
+  if (!night) return undefined;
 
-  const results = night.games.map((g) => {
-    const winnerHome = g.winnerTeamId === g.homeTeamId;
-    const loser = winnerHome ? g.awayTeamId : g.homeTeamId;
-    const score =
-      g.result !== 'FORFEIT' && g.homeScore !== undefined && g.awayScore !== undefined
-        ? ` ${Math.max(g.homeScore, g.awayScore)}-${Math.min(g.homeScore, g.awayScore)}`
-        : '';
-    const how = g.result === 'REG' ? '' : g.result === 'FORFEIT' ? ' (forfeit)' : ` (${g.result})`;
-    return `${label(teamName(g.winnerTeamId))} beat ${label(teamName(loser))}${score}${how}`;
-  });
+  const winners = night.games.map((g) => TEAM_EMOJI[teamName(g.winnerTeamId)] ?? escape(teamName(g.winnerTeamId))).join('  ');
+  const ranked = teamIds
+    .map((id) => ({ name: teamName(id), rating: Math.round(night.ratings[id] ?? ELO_START) }))
+    .sort((a, b) => b.rating - a.rating || (a.name < b.name ? -1 : 1));
 
-  const table = teamIds
-    .map((id) => ({ id, rating: night.ratings[id] ?? ELO_START, was: before?.[id] ?? ELO_START }))
-    .sort((a, b) => b.rating - a.rating || (teamName(a.id) < teamName(b.id) ? -1 : 1))
-    .map((t, n) => {
-      const change = Math.round(t.rating) - Math.round(t.was);
-      const moved = change === 0 ? '' : `  (${change > 0 ? '+' : ''}${change})`;
-      return `${n + 1}. ${label(teamName(t.id))}  *${Math.round(t.rating)}*${moved}`;
-    });
-
-  const title = `Elo ratings after ${longDate(date)}`;
+  const title = `MNL Elo ratings after ${longDate(date)}`;
   return {
     text: title,
     blocks: [
       header(title),
-      section(results.join('\n')),
-      { type: 'divider' },
-      section(table.join('\n')),
-      ...(siteUrl ? [context(`<${siteUrl}/#/standings|Standings and the season chart>`)] : []),
+      section(winners),
+      links.imageUrl
+        ? { type: 'image', image_url: links.imageUrl, alt_text: ranked.map((t) => `${t.name} ${t.rating}`).join(', ') }
+        : section(ranked.map((t, n) => `${n + 1}. ${label(t.name)}  *${t.rating}*`).join('\n')),
+      ...(links.siteUrl ? [context(`<${links.siteUrl}/#/standings|Standings and the season chart>`)] : []),
     ],
   };
 }

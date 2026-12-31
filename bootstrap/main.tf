@@ -203,6 +203,9 @@ resource "aws_iam_policy" "boundary" {
       { Sid = "OwnSitePhotos", Effect = "Allow", Action = ["s3:PutObject", "s3:DeleteObject"],
       Resource = "arn:aws:s3:::mnl-website-site-*/players/*" },
       { Sid = "OwnMailRead", Effect = "Allow", Action = "s3:GetObject", Resource = "arn:aws:s3:::mnl-website-mail-*/*" },
+      # Lets the morning schedule start the Slack function.
+      { Sid = "StartSlackPost", Effect = "Allow", Action = "lambda:InvokeFunction",
+      Resource = "arn:aws:lambda:${local.r}:${local.acct}:function:mnl-website-slack" },
       { Sid      = "OwnUserPoolAdmin", Effect = "Allow",
         Action   = ["cognito-idp:Admin*", "cognito-idp:ListUsers", "cognito-idp:ListUsersInGroup", "cognito-idp:ListGroups"],
         Resource = "arn:aws:cognito-idp:${local.r}:${local.acct}:userpool/*",
@@ -254,6 +257,10 @@ resource "aws_iam_policy" "deploy" {
       { Sid = "ReadBoundary", Effect = "Allow", Action = ["iam:GetPolicy", "iam:GetPolicyVersion"], Resource = aws_iam_policy.boundary.arn },
       { Sid = "PassOwnRolesToLambdaOnly", Effect = "Allow", Action = "iam:PassRole", Resource = "arn:aws:iam::${local.acct}:role/mnl-website-*",
       Condition = { StringEquals = { "iam:PassedToService" = "lambda.amazonaws.com" } } },
+      { Sid = "PassScheduleRoleToSchedulerOnly", Effect = "Allow", Action = "iam:PassRole", Resource = "arn:aws:iam::${local.acct}:role/mnl-website-slack-schedule",
+      Condition = { StringEquals = { "iam:PassedToService" = "scheduler.amazonaws.com" } } },
+      { Sid = "Schedules", Effect = "Allow", Action = ["scheduler:CreateSchedule", "scheduler:GetSchedule", "scheduler:UpdateSchedule", "scheduler:DeleteSchedule"],
+      Resource = "arn:aws:scheduler:${local.r}:${local.acct}:schedule/default/mnl-website-*" },
     ]
   })
 }

@@ -24,8 +24,25 @@ export interface SlackEvent {
 const dayInZone = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
 const dayBefore = (date: string) => new Date(Date.parse(`${date}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
+/**
+ * The address of the Elo picture, asked for once before posting: that draws it while there is time to
+ * spare, and a picture that cannot be drawn leaves the post with a list of ratings instead.
+ */
+async function eloPicture(apiUrl: string | undefined, seasonId: string, date: string): Promise<string | undefined> {
+  if (!apiUrl) return undefined;
+  const url = `${apiUrl.replace(/\/$/, '')}/seasons/${seasonId}/elo.png?date=${date}`;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(12_000) });
+    if (res.ok) return url;
+    console.error(`Elo picture: HTTP ${res.status}`);
+  } catch (e) {
+    console.error('Elo picture:', e);
+  }
+  return undefined;
+}
+
 /** Everything there is to say on the morning of `today`, in the order it should be posted. */
-export async function morningMessages(today: string, siteUrl?: string): Promise<SlackMessage[]> {
+export async function morningMessages(today: string, siteUrl?: string, apiUrl?: string): Promise<SlackMessage[]> {
   const [seasons, teams] = await Promise.all([listSeasons(), listTeams()]);
   const names = new Map(teams.map((t) => [t.id, t.name]));
   const teamName = (id: string) => names.get(id) ?? id;
@@ -43,7 +60,8 @@ export async function morningMessages(today: string, siteUrl?: string): Promise<
         seasonStatLines(season.id, games),
       ]);
       const ids = seasonTeams.map((t) => t.teamId);
-      const message = eloMessage(computeElo(ids, games, lines), lastNight, ids, teamName, siteUrl);
+      const imageUrl = await eloPicture(apiUrl, season.id, lastNight);
+      const message = eloMessage(computeElo(ids, games, lines), lastNight, ids, teamName, { siteUrl, imageUrl });
       if (message) elo.push(message);
     }
 
@@ -63,7 +81,7 @@ async function send(webhook: string, message: SlackMessage): Promise<void> {
 
 export async function handler(event: SlackEvent = {}) {
   const today = event.date ?? dayInZone(new Date());
-  const messages = await morningMessages(today, process.env.SITE_URL || undefined);
+  const messages = await morningMessages(today, process.env.SITE_URL || undefined, process.env.API_URL || undefined);
   if (event.dryRun) return { today, posted: 0, messages };
 
   const webhook = process.env.SLACK_WEBHOOK_URL;

@@ -26,7 +26,8 @@ export async function handler(event: HttpEvent): Promise<HttpResult> {
 /** Function URLs do not compress, and a player's history is a lot of JSON; gzip is ~10x smaller on the wire. */
 function compress(event: HttpEvent, res: HttpResult): HttpResult {
   const accepts = event.headers['accept-encoding'] ?? event.headers['Accept-Encoding'] ?? '';
-  if (!/\bgzip\b/.test(accepts) || res.body.length < 1024) return res;
+  // A picture is already compressed, and its body is already base64.
+  if (res.isBase64Encoded || !/\bgzip\b/.test(accepts) || res.body.length < 1024) return res;
   return {
     ...res,
     headers: { ...res.headers, 'content-encoding': 'gzip', vary: 'accept-encoding' },

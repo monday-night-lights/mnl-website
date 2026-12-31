@@ -69,6 +69,7 @@ resource "aws_lambda_function" "slack" {
       TABLE_NAME        = aws_dynamodb_table.main.name
       SLACK_WEBHOOK_URL = var.slack_webhook_url
       SITE_URL          = var.site_domain == "" ? "" : "https://${var.site_domain}"
+      API_URL           = aws_lambda_function_url.api.function_url # draws the Elo picture
     }
   }
 

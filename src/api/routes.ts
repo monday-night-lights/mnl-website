@@ -20,6 +20,7 @@ import { milestonesFor, sortMilestones } from '../engine/milestones.js';
 import { applyEvents, possibleDuplicateGoals, score } from '../engine/plays.js';
 import { isSubFor } from '../engine/roster.js';
 import { computeStandings } from '../engine/standings.js';
+import { computeElo } from '../engine/elo.js';
 import { finalizeGame } from '../engine/statlines.js';
 import { threeStars, type StarVote } from '../engine/stars.js';
 import { forgetPlayers, loadPlayers, requireAdmin, requireCaller, type Caller } from './auth.js';
@@ -84,7 +85,8 @@ const standingsRoute: Handler = async (_e, { id }) => {
     // SeasonTeam.order is the team's place in the draft order (tiebreaker of last resort).
     const draftPosition = Object.fromEntries(seasonTeams.filter((t) => t.order).map((t) => [t.teamId, t.order!]));
     const standings = computeStandings(season, seasonTeams.map((t) => t.teamId), games, lines, { draftPosition });
-    return { standings, teams: teams.map(strip) };
+    const elo = computeElo(seasonTeams.map((t) => t.teamId), games, lines);
+    return { standings, elo, teams: teams.map(strip) };
   });
   return respond(200, { season: strip(season), ...data }, READ_CACHE_SECONDS);
 };

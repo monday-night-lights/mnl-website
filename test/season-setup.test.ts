@@ -214,3 +214,26 @@ it('skips the draft order warning for auction seasons', async () => {
   const roster = [{ playerId: 'p', teamId: 'a', isSub: false }] as never;
   expect(setupWarnings(auction, teams, [], [], [{}], roster)).toEqual([]);
 });
+
+describe('draft lottery', () => {
+  const base = '/seasons/2026-fall/lottery';
+  beforeEach(() => {
+    for (const [i, t] of ['whalers', 'nordiques'].entries()) table.set(k('SEASON#2026-fall', `TEAM#${t}`), { seasonId: '2026-fall', teamId: t, order: i + 1, gmPlayerIds: ['ann'], ...keys.seasonTeam('2026-fall', t) });
+  });
+  it('lets only the commissioner draw, and anyone watch', async () => {
+    expect((await call('POST', base, 'ann@example.com', { teamId: 'whalers' })).status).toBe(403);
+    expect((await call('POST', base, boss, { teamId: 'tigers' })).status).toBe(400);
+    expect((await call('GET', base)).body.draws).toEqual([]);
+  });
+  it('turns a finished lottery into the draft order, keeping the GMs', async () => {
+    await call('POST', base, boss, { teamId: 'whalers' });
+    expect((await call('POST', `${base}/order`, boss)).status).toBe(409);
+    const done = await call('POST', base, boss, { teamId: 'whalers' });
+    expect(done.body.done).toBe(true);
+    expect((await call('POST', base, boss, { teamId: 'nordiques' })).status).toBe(409);
+    expect((await call('POST', `${base}/order`, boss)).status).toBe(200);
+    expect(table.get(k('SEASON#2026-fall', 'TEAM#whalers'))).toMatchObject({ order: 2, gmPlayerIds: ['ann'] });
+    expect((await call('DELETE', `${base}/last`, boss)).body.draws).toEqual(['whalers']);
+    expect((await call('DELETE', base, boss)).body.draws).toEqual([]);
+  });
+});

@@ -37,4 +37,6 @@ today's scheduled one. Dates are Detroit time.
 - The series line shows on playoff games only, counted from that season's final playoff games.
 - 6 skaters against 5 shows as EN. Strength is set by hand; penalties do not change it.
 
-Not moved over yet: draft, lottery and cast game.
+The draft lottery is here too: see [season-setup.md](season-setup.md#draft-lottery).
+
+Not moved over yet: draft and cast game.

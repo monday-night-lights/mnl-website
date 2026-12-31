@@ -22,6 +22,7 @@ import { pageDues, pageDuesAdmin, duesAlert } from './dues.js';
 import { pageFantasyAdmin } from './fantasy-admin.js';
 import { pageSeasons } from './seasons.js';
 import { pageScheduleBuilder } from './schedule-admin.js';
+import { pageLotteryAdmin } from './lottery-admin.js';
 import { subscribeButton } from './calendar.js';
 import { pageAwards } from './awards.js';
 import { pageRecords } from './records.js';
@@ -486,7 +487,7 @@ async function route() {
     else if (page === 'awards') await pageAwards({ app, api, esc, shortDate, pickSeason, seasonPicker, empty }, a);
     else if (page === 'records') await pageRecords({ app, api, esc, shortDate }, a, b, c, d);
     else if (page === 'dues') await pageDues();
-    else if (page === 'admin') (a === 'dues' ? await pageDuesAdmin(b) : a === 'fantasy' ? await pageFantasyAdmin(b) : a === 'seasons' ? (c === 'schedule' ? await pageScheduleBuilder(b) : await pageSeasons(b)) : a === 'awards' ? await pageAwardsAdmin() : a === 'teams' ? await pageTeamStyles(b) : await pageAdmin());
+    else if (page === 'admin') (a === 'dues' ? await pageDuesAdmin(b) : a === 'fantasy' ? await pageFantasyAdmin(b) : a === 'seasons' ? (c === 'schedule' ? await pageScheduleBuilder(b) : c === 'lottery' ? await pageLotteryAdmin(b) : await pageSeasons(b)) : a === 'awards' ? await pageAwardsAdmin() : a === 'teams' ? await pageTeamStyles(b) : await pageAdmin());
     else notFound();
     heroify(page, a, b);
     shown = [page, a, b];

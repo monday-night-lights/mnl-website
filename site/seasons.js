@@ -104,7 +104,8 @@ function draw() {
       <button class="btn small danger" data-ss="dropteam" data-i="${i}">Remove</button></td></tr><tr><td class="l" colspan="2">${gmPickers(t)}</td></tr>`).join('') || '<tr><td class="muted">No teams yet.</td></tr>'}</tbody></table></div>
     <div class="bar">${free.length ? `<select class="field" data-ss-addteam style="width:auto"><option value="">Add an existing team&hellip;</option>${free.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select>` : ''}
       <input class="field" data-ss-newteam placeholder="Or a brand new team name" style="width:220px"><button class="btn small" data-ss="newteam">Create team</button>
-      <button class="btn primary small" data-ss="saveteams" ${dirty ? '' : 'disabled'}>Save order</button></div>
+      <button class="btn primary small" data-ss="saveteams" ${dirty ? '' : 'disabled'}>Save order</button>
+      ${seasonTeams.length > 1 ? `<a class="btn small" href="#/admin/seasons/${esc(season.id)}/lottery">Draft lottery</a>` : ''}</div>
 
     <h2>Players</h2>
     <p class="muted">${skaters.length} skaters, ${goalies.length} goalies${unassigned ? `, ${unassigned} not on a team yet` : ''}.

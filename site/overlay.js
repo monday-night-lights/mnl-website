@@ -3,6 +3,7 @@
 //
 //   overlay.html#/scorebug               the game being played tonight
 //   overlay.html#/lower-third            whichever lower third the scorekeeper has switched on
+//   overlay.html#/lottery?season=<id>    the draft lottery: picks filling in, and the balls drawn
 //   add ?game=<id> to either             one particular game
 import { loadTeamStyles, logoSrc, logoFile, primaryFile, teamColors, playerAvatar } from './teams.js';
 
@@ -231,10 +232,49 @@ function drawLowerThird(now) {
   card.classList.add('visible');
 }
 
+// The draft lottery. Only what changed is redrawn, so an earlier pick or ball does not animate again.
+let lotteryShown = '';
+function drawLottery({ teams, draws, picks }, seasonId) {
+  const byId = new Map(teams.map((t) => [t.id, t]));
+  const key = JSON.stringify([seasonId, teams.map((t) => t.id)]);
+  if (lotteryShown !== key) {
+    lotteryShown = key;
+    root.innerHTML = `<div class="lottery"><ol class="picks">${teams.map((_, i) => `<li data-pick="${i + 1}"></li>`).join('')}</ol><div class="balls"></div></div>`;
+  }
+  const paint = (id) => {
+    const c = teamColors(id, seasonId);
+    // A white or yellow panel needs dark lettering.
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.primary.slice(i, i + 2), 16));
+    return { light: r * 0.299 + g * 0.587 + b * 0.114 > 170, style: `--team:${esc(c.primary)};--alt:${esc(c.alternate)}`, logo: `<img alt="" src="${esc(logoSrc(logoFile(id, seasonId)))}">` };
+  };
+  for (const { pick, teamId } of picks) {
+    const li = root.querySelector(`[data-pick="${pick}"]`);
+    if (li.dataset.team === (teamId ?? '-')) continue;
+    li.dataset.team = teamId ?? '-';
+    const p = teamId ? paint(teamId) : null;
+    li.className = p ? `in${p.light ? ' light' : ''}` : '';
+    li.style.cssText = p ? p.style : '';
+    li.innerHTML = `<b>${pick}</b>${p ? `${p.logo}<span>${esc(byId.get(teamId)?.name ?? teamId)}</span>` : ''}`;
+  }
+  const tray = root.querySelector('.balls');
+  while (tray.children.length > draws.length) tray.lastChild.remove();
+  draws.forEach((id, i) => {
+    if (tray.children[i]?.dataset.team === id) return;
+    const p = paint(id);
+    const ball = document.createElement('div');
+    ball.className = 'ball';
+    ball.dataset.team = id;
+    ball.style.cssText = p.style;
+    ball.innerHTML = `<i>${p.logo}</i>`;
+    if (tray.children[i]) tray.children[i].replaceWith(ball);
+    else tray.append(ball);
+  });
+}
+
 function options() {
   const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
   const q = new URLSearchParams(query);
-  return { view: path || 'scorebug', game: q.get('game'), preview: q.has('preview') };
+  return { view: path || 'scorebug', game: q.get('game'), season: q.get('season'), preview: q.has('preview') };
 }
 
 // The scorekeeper's preview (?preview=1) says which lower third to draw, on stream or not,
@@ -242,7 +282,17 @@ function options() {
 let wanted = null;
 
 async function update() {
-  const { view, game, preview } = options();
+  const { view, game, season, preview } = options();
+  if (view === 'lottery') {
+    if (!season) return;
+    try {
+      const r = await fetch(`${API}/seasons/${encodeURIComponent(season)}/lottery`, { cache: 'no-store' });
+      if (r.ok) drawLottery(await r.json(), season);
+    } catch {
+      /* try again next time */
+    }
+    return;
+  }
   if (view !== 'scorebug' && view !== 'lower-third') return;
   const asked = preview ? wanted : null;
   const query = new URLSearchParams();

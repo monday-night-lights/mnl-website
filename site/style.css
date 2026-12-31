@@ -836,3 +836,13 @@ main:has(.ph) { padding-top: 0; }
 .elo-table { margin-top: 10px; }
 .elo-table summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-bottom: 8px; }
 .elo-table .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Draft lottery admin */
+.lot-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+.lot-teams button { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-top: 6px solid var(--team); border-radius: 10px; padding: 10px; display: grid; justify-items: center; gap: 4px; cursor: pointer; touch-action: manipulation; }
+.lot-teams button img { height: 54px; width: 60px; object-fit: contain; }
+.lot-teams button span { color: var(--muted); font-size: 13px; }
+.lot-teams button.in { opacity: 0.55; }
+.lot-teams button:disabled { cursor: default; }
+.lot-preview { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #26303f; }
+.lot-preview iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; transform: scale(var(--fit, 0.45)); pointer-events: none; }

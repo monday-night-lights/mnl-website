@@ -51,7 +51,7 @@ cached for 15 seconds; writes need sign-in. Player emails are never returned.
 | Method and path | Sign-in | What it does |
 | --- | --- | --- |
 | `GET /seasons` | no | Seasons, newest first |
-| `GET /seasons/{id}/standings` | no | Standings table and teams |
+| `GET /seasons/{id}/standings` | no | Standings table, teams, and Elo ratings after each game night |
 | `GET /seasons/{id}/players?gameType=REGULAR\|PLAYOFF` | no | Player stats by player and team, rostered and sub apart |
 | `GET /seasons/{id}/games` | no | Schedule and results |
 | `GET /seasons/{id}/rosters` | no | Each team's roster stints with player names, for the scorekeeper's lineup screen |

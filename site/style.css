@@ -801,3 +801,39 @@ main:has(.ph) { padding-top: 0; }
 
 /* Seasons page: six link columns have to fit a 390px phone without scrolling. */
 @media (max-width: 640px) { .season-links th, .season-links td { padding: 7px 3px; font-size: 12px; } .season-links td:first-child { padding-left: 8px; } .season-links td:last-child { padding-right: 8px; } }
+
+/* Team Elo chart under the standings */
+.elo { margin-top: 28px; }
+.elo-card { overflow: visible; padding: 10px 10px 12px; }
+.elo-plot { position: relative; min-height: 300px; }
+.elo-plot svg { display: block; touch-action: pan-y; }
+.elo-grid { stroke: var(--line); stroke-width: 1; }
+.elo-grid.mid { stroke: var(--muted); stroke-dasharray: 4 4; opacity: .7; }
+.elo-tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.elo-po { fill: var(--muted); opacity: .08; }
+.elo-cross { stroke: var(--muted); stroke-width: 1; }
+.elo-path { fill: none; stroke: var(--tc); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.elo-hit { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
+.elo-lead { fill: none; stroke: var(--tc); stroke-width: 1; opacity: .6; }
+.elo-end { cursor: pointer; }
+.elo-end circle { fill: #fff; stroke: var(--tc); stroke-width: 2; }
+.elo-line.dim, .elo-end.dim { opacity: .18; }
+[data-theme="light"] .elo-path, [data-theme="light"] .elo-lead, [data-theme="light"] .elo-end circle { stroke: color-mix(in srgb, var(--tc) 82%, #000); }
+.elo-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; margin-top: 8px; }
+.elo-keys button { display: flex; align-items: center; gap: 8px; font: inherit; font-size: 14px; text-align: left; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-left: 4px solid var(--tc); border-radius: 6px; padding: 7px 10px; cursor: pointer; }
+.elo-keys button[aria-pressed="true"] { border-color: var(--tc); box-shadow: inset 0 0 0 1px var(--tc); }
+.elo-keys span:not(.up, .down, .muted) { flex: 1; min-width: 0; }
+.elo-keys b { font-variant-numeric: tabular-nums; }
+.elo .up, .elo .down, .elo-keys .muted { font-size: 12px; min-width: 30px; text-align: right; font-variant-numeric: tabular-nums; }
+.elo .up { color: var(--good); }
+.elo .down { color: var(--bad); }
+.elo-tip { position: absolute; top: 4px; z-index: 2; pointer-events: none; width: max-content; max-width: min(280px, 80vw); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 6px 20px rgb(0 0 0 / .35); }
+.elo-row { display: flex; align-items: center; gap: 6px; }
+.elo-row.on { font-weight: 700; }
+.elo-row i { width: 10px; height: 3px; border-radius: 2px; flex: none; }
+.elo-row span:not(.up, .down, .muted) { flex: 1; margin-right: 6px; }
+.elo-row .muted { min-width: 30px; text-align: right; }
+.elo-games { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; color: var(--muted); }
+.elo-table { margin-top: 10px; }
+.elo-table summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-bottom: 8px; }
+.elo-table .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

@@ -8,6 +8,7 @@ import { pageGame } from './game.js';
 import { pageStars } from './stars.js';
 import { pageFantasy } from './fantasy.js';
 import { setupNavPill } from './navpill.js';
+import { drawElo } from './elo.js';
 import { themeToggle } from './theme.js';
 import { teamLogo, playerAvatar, loadTeamStyles, accentColor } from './teams.js';
 import { pageDraft } from './draft.js';
@@ -190,7 +191,9 @@ async function pageStandings(id) {
       <li><b>1 pt</b> for an overtime or shootout loss</li>
       <li><b>Ties</b> are broken by head to head, points per game, regulation wins, goal differential, fewest penalty minutes, then draft position</li>
       ${live ? '<li><b>Magic #</b> is the clinch number, like the MLB magic number: points the team earns plus points its rivals fail to earn that still add up to a playoff spot (x means clinched), counting those tiebreakers</li>' : ''}
-    </ul>`;
+    </ul>
+    <section id="elo"></section>`;
+  drawElo(app.querySelector('#elo'), { nights: data.elo, names, season, esc, shortDate });
 }
 
 // Combine a player's per-team rows into one row per player.

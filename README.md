@@ -8,6 +8,7 @@ The most recent iteration of the MNL Website
 - `src/import` - season sheet import
 - `test` - engine tests, including a full check against the Fall 2026 sheet
 - `src/api` - Lambda API ([docs/backend.md](docs/backend.md))
+- `src/slack` - morning Slack posts ([docs/slack.md](docs/slack.md))
 - `infra` - OpenTofu for the table, API and sign-in
 - `bootstrap` - one-time AWS setup for GitHub Actions deploys
 

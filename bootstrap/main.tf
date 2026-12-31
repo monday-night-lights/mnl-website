@@ -201,7 +201,7 @@ resource "aws_iam_policy" "boundary" {
       { Sid = "OwnLogs", Effect = "Allow", Action = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
       Resource = ["arn:aws:logs:${local.r}:${local.acct}:log-group:/aws/lambda/mnl-website-*", "arn:aws:logs:${local.r}:${local.acct}:log-group:/aws/lambda/mnl-website-*:*"] },
       { Sid = "OwnSitePhotos", Effect = "Allow", Action = ["s3:PutObject", "s3:DeleteObject"],
-      Resource = "arn:aws:s3:::mnl-website-site-*/players/*" },
+      Resource = ["arn:aws:s3:::mnl-website-site-*/players/*", "arn:aws:s3:::mnl-website-site-*/team-logos/*"] },
       { Sid = "OwnMailRead", Effect = "Allow", Action = "s3:GetObject", Resource = "arn:aws:s3:::mnl-website-mail-*/*" },
       # Lets the morning schedule start the Slack function.
       { Sid = "StartSlackPost", Effect = "Allow", Action = "lambda:InvokeFunction",

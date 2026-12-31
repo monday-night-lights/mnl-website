@@ -43,6 +43,12 @@ describe('team Elo', () => {
     expect(first!.last).toBeGreaterThan(0);
   });
 
+  it('leaves playoff games out', () => {
+    const playoff: Game = { ...game('2', '2027-06-07', 'REG', 'blue', 0, 6), type: 'PLAYOFF' };
+    const nights = computeElo(['red', 'blue'], [game('1', '2027-04-05', 'REG', 'red', 3, 2), playoff]);
+    expect(nights.map((n) => n.date)).toEqual(['2027-04-05']);
+  });
+
   it('keeps end labels apart and on the chart', () => {
     expect(spreadLabels([100, 99, 101], 20, 0, 110)).toEqual([90, 70, 110]);
   });

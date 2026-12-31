@@ -2,7 +2,7 @@
  * Team Elo ratings over one season. Same math as the old Slack Elo bot
  * (after hockeyanalytics.com/2016/07/elo-ratings-for-the-nhl): every team
  * starts at 1500, K = 13, a bigger win moves the rating more, and an overtime
- * or shootout win counts for less than a regulation win. Playoff games count.
+ * or shootout win counts for less than a regulation win. Regular season only.
  */
 import type { Game, StatLine } from '../model/types.js';
 import { scoreFromLines } from './scores.js';
@@ -25,7 +25,6 @@ export interface EloGame {
 
 export interface EloNight {
   date: string;
-  playoff: boolean;
   games: EloGame[];
   /** Every team's rating after this night's games. */
   ratings: Record<string, number>;
@@ -40,14 +39,14 @@ export function computeElo(teamIds: string[], games: Game[], statLines: StatLine
     else linesByGame.set(l.gameId, [l]);
   }
   const finals = games
-    .filter((g) => g.status === 'FINAL' && g.result && g.winnerTeamId && g.homeTeamId in ratings && g.awayTeamId in ratings)
+    .filter((g) => g.type === 'REGULAR' && g.status === 'FINAL' && g.result && g.winnerTeamId && g.homeTeamId in ratings && g.awayTeamId in ratings)
     .sort((a, b) => (a.date + (a.time ?? '') < b.date + (b.time ?? '') ? -1 : 1));
 
   const nights: EloNight[] = [];
   for (const g of finals) {
     let night = nights[nights.length - 1];
     if (night?.date !== g.date) {
-      night = { date: g.date, playoff: false, games: [], ratings: {} };
+      night = { date: g.date, games: [], ratings: {} };
       nights.push(night);
     }
     const lines = linesByGame.get(g.id);
@@ -65,7 +64,6 @@ export function computeElo(teamIds: string[], games: Game[], statLines: StatLine
     ratings[winner]! += change;
     ratings[loser]! -= change;
 
-    night.playoff ||= g.type === 'PLAYOFF';
     night.games.push({ homeTeamId: g.homeTeamId, awayTeamId: g.awayTeamId, winnerTeamId: winner, ...score, result: g.result!, change });
     night.ratings = { ...ratings };
   }

@@ -40,11 +40,11 @@ export function drawElo(box, { nights, names, season, esc, shortDate }) {
 
   box.className = 'elo';
   box.innerHTML = `<h2>Team ratings</h2>
-    <p class="muted">Elo rating after each game night. Everyone starts at ${START}. Beating a stronger team, or winning by more, moves you further; overtime and shootout wins count for less. Tap a team to follow it.</p>
+    <p class="muted">Elo rating after each regular season game night. Everyone starts at ${START}. Beating a stronger team, or winning by more, moves you further; overtime and shootout wins count for less. Tap a team to follow it.</p>
     <div class="card elo-card"><div class="elo-plot"></div>
       <div class="elo-keys">${series.map((s) => `<button type="button" data-elo="${esc(s.id)}" aria-pressed="false" style="--tc:${accentColor(s.id, season.id)}">${teamLogo(s.id, 'tl-row', season.id)}<span>${esc(name(s.id))}</span><b>${fmt(s.now)}</b>${delta(s.last)}</button>`).join('')}</div></div>
     <details class="elo-table"><summary>Ratings by night</summary><div class="card"><table><thead><tr><th class="l">Night</th>${series.map((s) => `<th title="${esc(name(s.id))}">${teamLogo(s.id, 'tl-row', season.id)}<span class="sr">${esc(name(s.id))}</span></th>`).join('')}</tr></thead>
-      <tbody>${nights.map((n, i) => `<tr><td class="l">${esc(shortDate(n.date))}${n.playoff ? ' <span class="muted">Playoffs</span>' : ''}</td>${series.map((s) => `<td>${fmt(s.values[i + 1])}</td>`).join('')}</tr>`).reverse().join('')}</tbody></table></div></details>`;
+      <tbody>${nights.map((n, i) => `<tr><td class="l">${esc(shortDate(n.date))}</td>${series.map((s) => `<td>${fmt(s.values[i + 1])}</td>`).join('')}</tr>`).reverse().join('')}</tbody></table></div></details>`;
 
   const plot = box.querySelector('.elo-plot');
   const highlight = () => {
@@ -78,13 +78,11 @@ export function drawElo(box, { nights, names, season, esc, shortDate }) {
     // As many dates as fit without touching, always including the latest.
     const every = Math.max(1, Math.ceil(nights.length / Math.max(2, Math.floor((W - L - R) / 62))));
     const dates = nights.map((n, i) => ({ n, i })).filter(({ i }) => (nights.length - 1 - i) % every === 0);
-    const firstPlayoff = nights.findIndex((n) => n.playoff);
     const size = small ? 20 : 24;
     const ends = spreadLabels(series.map((s) => y(s.now)), size + 1, T + size / 2, H - B - size / 2);
     const colors = (id) => `--tc:${accentColor(id, season.id)};--tc2:${teamColors(id, season.id).alternate}`;
 
     plot.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="Line chart of each team's Elo rating by game night. ${esc(series.map((s) => `${name(s.id)} ${fmt(s.now)}`).join(', '))}">
-      ${firstPlayoff >= 0 ? `<rect class="elo-po" x="${x(firstPlayoff + 0.5)}" y="${T}" width="${x(nights.length) - x(firstPlayoff + 0.5)}" height="${H - T - B}"/><text class="elo-tick" x="${x(firstPlayoff + 0.5) + 6}" y="${T + 12}">Playoffs</text>` : ''}
       ${ticks.map((v) => `<line class="elo-grid${v === START ? ' mid' : ''}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="elo-tick" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('')}
       ${dates.map(({ n, i }) => `<text class="elo-tick" x="${x(i + 1)}" y="${H - 8}" text-anchor="${i === nights.length - 1 ? 'end' : 'middle'}">${esc(shortDate(n.date))}</text>`).join('')}
       <line class="elo-cross" y1="${T}" y2="${H - B}" visibility="hidden"/>
@@ -121,7 +119,7 @@ export function drawElo(box, { nights, names, season, esc, shortDate }) {
         const how = { OT: ' (OT)', SO: ' (SO)', FORFEIT: ' (forfeit)' }[g.result] || '';
         return `<div>${esc(name(g.winnerTeamId))} beat ${esc(name(loser))}${a === undefined ? '' : ` ${a}-${b}`}${how}</div>`;
       };
-      tip.innerHTML = `<b>${esc(shortDate(n.date))}${n.playoff ? ' · Playoffs' : ''}</b>
+      tip.innerHTML = `<b>${esc(shortDate(n.date))}</b>
         ${rows.map((r) => `<div class="elo-row${r.id === picked ? ' on' : ''}"><i style="background:${accentColor(r.id, season.id)}"></i><span>${esc(name(r.id))}</span><b>${fmt(r.v)}</b>${delta(r.d)}</div>`).join('')}
         <div class="elo-games">${n.games.map(scoreLine).join('')}</div>`;
       tip.hidden = false;

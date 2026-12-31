@@ -810,7 +810,6 @@ main:has(.ph) { padding-top: 0; }
 .elo-grid { stroke: var(--line); stroke-width: 1; }
 .elo-grid.mid { stroke: var(--muted); stroke-dasharray: 4 4; opacity: .7; }
 .elo-tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.elo-po { fill: var(--muted); opacity: .08; }
 .elo-cross { stroke: var(--muted); stroke-width: 1; }
 .elo-path { fill: none; stroke: var(--tc); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .elo-hit { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }

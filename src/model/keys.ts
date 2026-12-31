@@ -12,6 +12,7 @@
  *   SEASON#<id>      META                                      Season
  *   SEASON#<id>      TEAM#<teamId>                             SeasonTeam
  *   SEASON#<id>      ENTRY#<playerId>                          SeasonEntry (signed up for the season)
+ *   SEASON#<id>      LOTTERY                                   Draft lottery balls, in the order drawn
  *   SEASON#<id>      DPICK#<overall>                           DraftPickInfo (keeper, note, acquired from)
  *   SEASON#<id>      DTRADE#<tradeId>                          DraftTrade
  *   SEASON#<id>      PTRADE#<date>#<tradeId>                   PlayerTrade (in-season player trade)
@@ -76,6 +77,7 @@ export const keys = {
   draftTrade: (seasonId: string, tradeId: string) => ({ PK: `SEASON#${seasonId}`, SK: `DTRADE#${tradeId}` }),
   playerTrade: (seasonId: string, date: string, tradeId: string) => ({ PK: `SEASON#${seasonId}`, SK: `PTRADE#${date}#${tradeId}` }),
   scheduleSlot: (seasonId: string, date: string, slotId: string) => ({ PK: `SEASON#${seasonId}`, SK: `SLOT#${date}#${slotId}` }),
+  lottery: (seasonId: string) => ({ PK: `SEASON#${seasonId}`, SK: 'LOTTERY' }),
   scheduleDraft: (seasonId: string) => ({ PK: `SEASON#${seasonId}`, SK: 'SCHED#DRAFT' }),
   seasonGame: (seasonId: string, date: string, gameId: string) => ({
     PK: `SEASON#${seasonId}`,

@@ -24,12 +24,27 @@ Admin page: `#/admin/seasons` (header link "Seasons" for admins).
 5. **Schedule.** The **Schedule builder** button opens a page for laying out
    the weeks and games; see [schedule-builder.md](schedule-builder.md).
 
+## Draft lottery
+
+`#/admin/seasons/<id>/lottery` (the **Draft lottery** button under the draft
+order). Balls are drawn by hand. Tap the team on each one: a team's second
+ball gives it the latest pick still open, so with seven teams the first to get
+two balls picks 7th. When one team is left it takes the first pick. Balls for a
+team that already has its pick can be entered and change nothing.
+
+**Use as the draft order** saves the result over the season's draft order.
+
+For the stream, add `overlay.html#/lottery?season=<id>` as a 1920x1080 browser
+source (the admin page shows the link and a preview). It is public, and so
+shows the team names even while the season is hidden.
+
 ## Data
 
 | Item | Key | Notes |
 | --- | --- | --- |
 | SeasonEntry | `SEASON#id` / `ENTRY#player` | In the pool: position, salary, note |
 | RosterStint | `SEASON#id` / `STINT#...` | Team, round, pick, jersey. Draft assignments start on the season start date (`YYYY-01-01` if unset); a stint starting later is a trade and cannot be moved here |
+| Lottery | `SEASON#id` / `LOTTERY` | Balls in the order drawn |
 | SeasonTeam | `SEASON#id` / `TEAM#team` | `order` = draft order |
 
 ## API (admin only unless noted)

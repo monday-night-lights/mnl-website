@@ -59,6 +59,7 @@ import { fantasyRoutes } from './fantasy.js';
 import { pickemRoutes } from './pickems.js';
 import { calendarRoutes } from './calendar.js';
 import { broadcastRoutes, streamState } from './broadcast.js';
+import { lotteryRoutes } from './lottery.js';
 
 type Params = Record<string, string>;
 type Handler = (event: HttpEvent, params: Params) => Promise<HttpResult>;
@@ -839,7 +840,7 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ...recordsRoutes,
   ...fantasyRoutes,
   ...pickemRoutes,
-  ...broadcastRoutes,
+  ...broadcastRoutes, ...lotteryRoutes,
   ...calendarRoutes,
 ];
 
